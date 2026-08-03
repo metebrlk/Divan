@@ -21,7 +21,6 @@ export type Team = {
   id: number;
   name: string;
   description: string;
-  visibility: 'private' | 'public';
   color: string;
   members: any[];
   projects?: any[];
@@ -33,6 +32,7 @@ export type Project = {
   name: string;
   description: string;
   team_id: number;
+  visibility: 'private' | 'public';
   totalTasks: number;
   completedTasks: number;
   columns: any[];
@@ -53,13 +53,18 @@ export default function TeamDetailPage() {
   // New Project Form State
   const [projectName, setProjectName] = useState('');
   const [projectDesc, setProjectDesc] = useState('');
+  const [projectVisibility, setProjectVisibility] = useState<'public' | 'private'>('public');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Fetch Team Info and Projects from PostgreSQL API
   const fetchTeamData = useCallback(async () => {
     try {
+      const storedUserStr = localStorage.getItem('currentUser');
+      const currentUser = storedUserStr ? JSON.parse(storedUserStr) : null;
+      if (!currentUser) return;
+
       // 1. Fetch Teams
-      const teamsRes = await fetch('/api/teams');
+      const teamsRes = await fetch(`/api/teams?userId=${currentUser.id}`);
       if (teamsRes.ok) {
         const teamsData = await teamsRes.json();
         const found = teamsData.find((t: any) => t.id === Number(teamId));
@@ -68,7 +73,6 @@ export default function TeamDetailPage() {
             id: found.id,
             name: found.name,
             description: found.description || '',
-            visibility: found.visibility || 'private',
             color: '#6366f1',
             members: found.members?.map((m: any) => ({
               role: m.role.name,
@@ -82,7 +86,7 @@ export default function TeamDetailPage() {
       }
 
       // 2. Fetch Projects for this Team
-      const projRes = await fetch(`/api/projects?team_id=${teamId}`);
+      const projRes = await fetch(`/api/projects?team_id=${teamId}&userId=${currentUser.id}`);
       if (projRes.ok) {
         const data = await projRes.json();
         if (Array.isArray(data)) {
@@ -91,6 +95,7 @@ export default function TeamDetailPage() {
             name: p.name,
             description: p.description || '',
             team_id: p.team_id,
+            visibility: p.visibility || 'public',
             totalTasks: 0, // TaskPhase 2
             completedTasks: 0, // TaskPhase 2
             columns: [],
@@ -127,7 +132,6 @@ export default function TeamDetailPage() {
     id: Number(teamId),
     name: 'Yükleniyor...',
     description: '',
-    visibility: 'private' as const,
     color: '#6366f1',
     members: [],
     projects: [],
@@ -160,6 +164,7 @@ export default function TeamDetailPage() {
           name: projectName,
           description: projectDesc,
           team_id: Number(teamId),
+          visibility: projectVisibility,
           created_by: currentUser.id,
         }),
       });
@@ -220,9 +225,6 @@ export default function TeamDetailPage() {
             <div className={styles.bannerInfo}>
               <div className={styles.bannerTitleRow}>
                 <h2>{team.name}</h2>
-                <span className={`badge ${team.visibility === 'public' ? 'badge-success' : 'badge-warning'}`}>
-                  {team.visibility === 'public' ? <><Globe size={10} /> Public</> : <><Lock size={10} /> Private</>}
-                </span>
               </div>
               <p className={styles.bannerDesc}>{team.description}</p>
               <div className={styles.bannerStats}>
@@ -277,11 +279,16 @@ export default function TeamDetailPage() {
                 return (
                   <Link
                     key={project.id}
-                    href={`/teams/${teamId}/projects/${project.id}`}
+                    href={`/projects/${project.id}`}
                     className={styles.projectCard}
                   >
                     <div className={styles.projectInfo}>
-                      <h4>{project.name}</h4>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                        <h4 style={{ margin: 0 }}>{project.name}</h4>
+                        <span className={`badge ${project.visibility === 'public' ? 'badge-success' : 'badge-warning'}`} style={{ padding: '0.1rem 0.4rem', fontSize: '0.7rem' }}>
+                          {project.visibility === 'public' ? <><Globe size={10} /> Public</> : <><Lock size={10} /> Private</>}
+                        </span>
+                      </div>
                       <p>{project.description}</p>
                     </div>
                     <div className={styles.projectProgress}>
@@ -389,6 +396,27 @@ export default function TeamDetailPage() {
                     value={projectDesc}
                     onChange={e => setProjectDesc(e.target.value)}
                   />
+                </div>
+                <div className="input-group">
+                  <label className="input-label">Görünürlük</label>
+                  <div className="button-group">
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${projectVisibility === 'public' ? 'btn-primary' : 'btn-ghost'}`}
+                      onClick={() => setProjectVisibility('public')}
+                      style={{ flex: 1 }}
+                    >
+                      <Globe size={16} /> Public (Ekibe Açık)
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${projectVisibility === 'private' ? 'btn-primary' : 'btn-ghost'}`}
+                      onClick={() => setProjectVisibility('private')}
+                      style={{ flex: 1 }}
+                    >
+                      <Lock size={16} /> Private (Gizli)
+                    </button>
+                  </div>
                 </div>
               </div>
               <div className="modal-footer">

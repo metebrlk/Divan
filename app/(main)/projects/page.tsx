@@ -1,51 +1,75 @@
 'use client';
-
+import { useState, useEffect } from 'react';
+import { Folder, Users, Star, Plus, Shield, Globe } from 'lucide-react';
 import Link from 'next/link';
-import { FolderKanban } from 'lucide-react';
-import TopBar from '@/app/components/layout/TopBar/TopBar';
-import { projects, teams } from '@/app/lib/mockData';
 import styles from './projects.module.css';
 
-export default function ProjectsPage() {
-  return (
-    <>
-      <TopBar title="Projeler" />
-      <div className={styles.content}>
-        <div className={styles.projectsList}>
-          {projects.map((project, i) => {
-            const team = teams.find(t => t.id === project.teamId);
-            const progress = project.totalTasks > 0
-              ? Math.round((project.completedTasks / project.totalTasks) * 100)
-              : 0;
+export default function GlobalProjectsPage() {
+  const [projects, setProjects] = useState<any[]>([]);
+  const [currentUser, setCurrentUser] = useState<any>(null);
 
-            return (
-              <Link
-                key={project.id}
-                href={`/teams/${project.teamId}/projects/${project.id}`}
-                className={`${styles.projectCard} animate-slide-up delay-${i + 1}`}
-              >
-                <div className={styles.projectIcon} style={{ background: team?.color || '#6366f1' }}>
-                  <FolderKanban size={20} />
-                </div>
-                <div className={styles.projectInfo}>
-                  <h3>{project.name}</h3>
-                  <p>{project.description}</p>
-                  <span className={styles.projectTeam}>{team?.name}</span>
-                </div>
-                <div className={styles.projectProgress}>
-                  <div className={styles.progressStats}>
-                    <span>{project.completedTasks}/{project.totalTasks}</span>
-                    <span>{progress}%</span>
-                  </div>
-                  <div className="progress-bar">
-                    <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+  useEffect(() => {
+    const stored = localStorage.getItem('currentUser');
+    if (stored) {
+      const user = JSON.parse(stored);
+      setCurrentUser(user);
+      
+      fetch(`/api/projects?userId=${user.id}`)
+        .then(res => res.json())
+        .then(data => setProjects(Array.isArray(data) ? data : []))
+        .catch(e => console.error(e));
+    }
+  }, []);
+
+  if (!currentUser) return <div>Yükleniyor...</div>;
+
+  return (
+    <div className={styles.pageContainer}>
+      <div className={styles.header}>
+        <h2 className={styles.pageTitle}>Tüm Projeler</h2>
+        <button className={styles.newProjectBtn}>
+          <Plus size={18} />
+          Yeni Proje
+        </button>
       </div>
-    </>
+
+      <div className={styles.projectsGrid}>
+        {projects.length === 0 && (
+          <p style={{ color: 'var(--text-muted)' }}>Dahil olduğunuz bir proje bulunamadı.</p>
+        )}
+        {projects.map(project => (
+          <Link href={`/projects/${project.id}`} key={project.id} className={styles.projectCard}>
+            <div className={styles.cardHeader}>
+              <div className={styles.iconWrapper}>
+                <Folder size={24} />
+              </div>
+              {project.visibility === 'public' ? (
+                <Globe size={16} color="#94a3b8" title="Herkese Açık (Public)" />
+              ) : (
+                <Shield size={16} color="#f59e0b" title="Özel (Private)" />
+              )}
+            </div>
+            
+            <h4 className={styles.projectTitle}>{project.name}</h4>
+            <p className={styles.projectDesc}>
+              {project.description || 'Bu proje için henüz bir açıklama eklenmemiş.'}
+            </p>
+
+            <div className={styles.cardFooter}>
+              <span className={styles.teamBadge}>
+                {project.team?.name || 'Bireysel'}
+              </span>
+              
+              <div className={styles.metaInfo}>
+                <div className={styles.metaItem} title="Proje Üyeleri">
+                  <Users size={14} />
+                  <span>{project._count?.members || 1}</span>
+                </div>
+              </div>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </div>
   );
 }

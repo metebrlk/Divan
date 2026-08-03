@@ -31,6 +31,15 @@ model User {
   project_memberships ProjectMember[]
   created_teams       Team[]          @relation("TeamCreator")
   created_projects    Project[]       @relation("ProjectCreator")
+  assigned_tasks      Task[]          @relation("TaskAssignee")
+  created_tasks       Task[]          @relation("TaskCreator")
+  task_comments       TaskComment[]
+  attachments         Attachment[]    @relation("AttachmentUploader")
+  
+  // Phase 4 Relations
+  created_meetings    Meeting[]             @relation("MeetingCreator")
+  meeting_participations MeetingParticipant[]
+  meeting_comments    MeetingComment[]
 
   @@map("users")
 }
@@ -75,7 +84,6 @@ model RolePermission {
 model Team {
   id         Int       @id @default(autoincrement())
   name       String    @db.VarChar(150)
-  visibility String    @default("private") @db.VarChar(20)
   created_by Int
   created_at DateTime  @default(now())
   updated_at DateTime? @updatedAt
@@ -110,6 +118,7 @@ model Project {
   team_id     Int
   name        String    @db.VarChar(150)
   description String?
+  visibility  String    @default("public") @db.VarChar(20)
   created_by  Int
   created_at  DateTime  @default(now())
   updated_at  DateTime? @updatedAt
@@ -119,6 +128,9 @@ model Project {
   team    Team            @relation(fields: [team_id], references: [id], onDelete: Cascade)
   creator User            @relation("ProjectCreator", fields: [created_by], references: [id])
   members ProjectMember[]
+  tasks   Task[]
+  labels  Label[]
+  meetings Meeting[]
 
   @@map("projects")
 }
@@ -136,4 +148,128 @@ model ProjectMember {
 
   @@id([project_id, user_id])
   @@map("project_members")
+}
+
+// ─── Tasks ───────────────────────────────────
+model Task {
+  id             Int       @id @default(autoincrement())
+  project_id     Int
+  parent_task_id Int?      // For subtasks
+  title          String    @db.VarChar(200)
+  description    String?
+  assigned_to    Int?
+  status         String    @db.VarChar(30) // 'todo', 'in_progress', 'review', 'done'
+  priority       String?   @db.VarChar(20) // 'low', 'medium', 'high'
+  due_date       DateTime?
+  created_by     Int
+  created_at     DateTime  @default(now())
+  updated_at     DateTime? @updatedAt
+  deleted_at     DateTime?
+
+  // Relations
+  project     Project       @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  parent_task Task?         @relation("Subtasks", fields: [parent_task_id], references: [id])
+  subtasks    Task[]        @relation("Subtasks")
+  assignee    User?         @relation("TaskAssignee", fields: [assigned_to], references: [id])
+  creator     User          @relation("TaskCreator", fields: [created_by], references: [id])
+  comments    TaskComment[]
+  labels      TaskLabel[]
+
+  @@map("tasks")
+}
+
+// ─── Task_Comments ───────────────────────────
+model TaskComment {
+  id         Int      @id @default(autoincrement())
+  task_id    Int
+  user_id    Int
+  content    String
+  created_at DateTime @default(now())
+
+  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("task_comments")
+}
+
+// ─── Labels ──────────────────────────────────
+model Label {
+  id         Int     @id @default(autoincrement())
+  name       String  @db.VarChar(50)
+  color      String? @db.VarChar(20)
+  project_id Int?    // NULL if global label
+
+  project Project?    @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  tasks   TaskLabel[]
+
+  @@map("labels")
+}
+
+// ─── Task_Labels (junction) ──────────────────
+model TaskLabel {
+  task_id  Int
+  label_id Int
+
+  task  Task  @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  label Label @relation(fields: [label_id], references: [id], onDelete: Cascade)
+
+  @@id([task_id, label_id])
+  @@map("task_labels")
+}
+
+// ─── Attachments (Polymorphic) ───────────────
+model Attachment {
+  id          Int      @id @default(autoincrement())
+  entity_type String   @db.VarChar(30) // 'task', 'project', 'meeting'
+  entity_id   Int
+  file_url    String   @db.VarChar(500)
+  uploaded_by Int
+  uploaded_at DateTime @default(now())
+
+  uploader    User     @relation("AttachmentUploader", fields: [uploaded_by], references: [id], onDelete: Cascade)
+
+  @@map("attachments")
+}
+
+// ─── Meetings (Phase 4) ──────────────────────
+model Meeting {
+  id          Int      @id @default(autoincrement())
+  project_id  Int
+  title       String   @db.VarChar(200)
+  description String?
+  date        DateTime
+  created_by  Int
+  created_at  DateTime @default(now())
+
+  project      Project              @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  creator      User                 @relation("MeetingCreator", fields: [created_by], references: [id])
+  participants MeetingParticipant[]
+  comments     MeetingComment[]
+
+  @@map("meetings")
+}
+
+model MeetingParticipant {
+  meeting_id Int
+  user_id    Int
+  attended   Boolean @default(false)
+
+  meeting Meeting @relation(fields: [meeting_id], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([meeting_id, user_id])
+  @@map("meeting_participants")
+}
+
+model MeetingComment {
+  id         Int      @id @default(autoincrement())
+  meeting_id Int
+  user_id    Int
+  content    String
+  created_at DateTime @default(now())
+
+  meeting Meeting @relation(fields: [meeting_id], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("meeting_comments")
 }

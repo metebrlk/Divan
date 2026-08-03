@@ -1,10 +1,20 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 
-// GET /api/teams — List all teams (soft delete filter in middleware)
-export async function GET() {
+// GET /api/teams — List teams (strictly filter by user)
+export async function GET(request: Request) {
   try {
+    const { searchParams } = new URL(request.url);
+    const userId = searchParams.get('userId');
+
+    const where: any = { deleted_at: null };
+    
+    if (userId) {
+      where.members = { some: { user_id: Number(userId) } };
+    }
+
     const teams = await prisma.team.findMany({
+      where,
       include: {
         creator: { select: { id: true, name: true, email: true } },
         members: {
@@ -37,7 +47,7 @@ export async function GET() {
 // POST /api/teams — Create new team
 export async function POST(request: Request) {
   try {
-    const { name, visibility, created_by } = await request.json();
+    const { name, created_by } = await request.json();
 
     if (!name || !created_by) {
       return NextResponse.json(
@@ -49,7 +59,6 @@ export async function POST(request: Request) {
     const team = await prisma.team.create({
       data: {
         name,
-        visibility: visibility || 'private',
         created_by,
         members: {
           create: {

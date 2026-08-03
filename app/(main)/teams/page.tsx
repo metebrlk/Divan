@@ -11,7 +11,6 @@ export type Team = {
   id: number;
   name: string;
   description: string;
-  visibility: 'private' | 'public';
   color: string;
   members: any[];
   projects?: any[];
@@ -23,12 +22,15 @@ export default function TeamsPage() {
   const [teamsList, setTeamsList] = useState<Team[]>([]);
   const [filter, setFilter] = useState('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newTeam, setNewTeam] = useState({ name: '', description: '', visibility: 'private' as 'private' | 'public' });
+  const [newTeam, setNewTeam] = useState({ name: '', description: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchTeams = useCallback(async () => {
     try {
-      const res = await fetch('/api/teams');
+      const stored = localStorage.getItem('currentUser');
+      const user = stored ? JSON.parse(stored) : null;
+      const url = user ? `/api/teams?userId=${user.id}` : '/api/teams';
+      const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
@@ -36,7 +38,6 @@ export default function TeamsPage() {
               id: t.id,
               name: t.name,
               description: t.description || '',
-              visibility: t.visibility || 'private',
               color: '#6366f1',      // Removed from DB, defaulting for UI
               members: t.members?.map((m: any) => ({
                 role: m.role,
@@ -78,7 +79,6 @@ export default function TeamsPage() {
         body: JSON.stringify({
           name: newTeam.name,
           description: newTeam.description,
-          visibility: newTeam.visibility,
           created_by: currentUser.id,
         }),
       });
@@ -97,7 +97,7 @@ export default function TeamsPage() {
       }
 
       setShowCreateModal(false);
-      setNewTeam({ name: '', description: '', visibility: 'private' });
+      setNewTeam({ name: '', description: '' });
     } catch (err) {
       console.error('Create team error:', err);
     } finally {
@@ -105,12 +105,7 @@ export default function TeamsPage() {
     }
   };
 
-  const filteredTeams = teamsList.filter(team => {
-    if (filter === 'all') return true;
-    if (filter === 'public') return team.visibility === 'public';
-    if (filter === 'private') return team.visibility === 'private';
-    return true;
-  });
+  const filteredTeams = teamsList; // All teams are now private, no need for filter
 
   return (
     <>
@@ -119,19 +114,9 @@ export default function TeamsPage() {
         {/* Header */}
         <div className={styles.header}>
           <div className={styles.filters}>
-            {[
-              { key: 'all', label: 'Tüm Ekipler' },
-              { key: 'private', label: 'Private' },
-              { key: 'public', label: 'Public' },
-            ].map(f => (
-              <button
-                key={f.key}
-                className={`${styles.filterBtn} ${filter === f.key ? styles.filterActive : ''}`}
-                onClick={() => setFilter(f.key)}
-              >
-                {f.label}
-              </button>
-            ))}
+            <button className={`${styles.filterBtn} ${styles.filterActive}`}>
+              Tüm Ekiplerim
+            </button>
           </div>
           <button className="btn btn-primary" onClick={() => setShowCreateModal(true)}>
             <Plus size={18} />
@@ -151,13 +136,6 @@ export default function TeamsPage() {
                 <div className={styles.teamIcon} style={{ background: team.color }}>
                   {team.name.charAt(0)}
                 </div>
-                <span className={`badge ${team.visibility === 'public' ? 'badge-success' : 'badge-warning'}`}>
-                  {team.visibility === 'public' ? (
-                    <><Globe size={10} /> Public</>
-                  ) : (
-                    <><Lock size={10} /> Private</>
-                  )}
-                </span>
               </div>
 
               <h3 className={styles.teamName}>{team.name}</h3>
@@ -225,33 +203,6 @@ export default function TeamsPage() {
                     value={newTeam.description}
                     onChange={e => setNewTeam({ ...newTeam, description: e.target.value })}
                   />
-                </div>
-                <div className="input-group">
-                  <label className="input-label">Görünürlük</label>
-                  <div className={styles.visibilityOptions}>
-                    <button
-                      type="button"
-                      className={`${styles.visibilityBtn} ${newTeam.visibility === 'private' ? styles.visibilityActive : ''}`}
-                      onClick={() => setNewTeam({ ...newTeam, visibility: 'private' })}
-                    >
-                      <Lock size={16} />
-                      <div>
-                        <strong>Private</strong>
-                        <span>Sadece davet ile katılım</span>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      className={`${styles.visibilityBtn} ${newTeam.visibility === 'public' ? styles.visibilityActive : ''}`}
-                      onClick={() => setNewTeam({ ...newTeam, visibility: 'public' })}
-                    >
-                      <Globe size={16} />
-                      <div>
-                        <strong>Public</strong>
-                        <span>Herkes görebilir ve katılabilir</span>
-                      </div>
-                    </button>
-                  </div>
                 </div>
               </div>
               <div className="modal-footer">

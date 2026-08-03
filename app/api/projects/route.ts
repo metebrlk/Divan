@@ -1,17 +1,54 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 
-// GET /api/projects?team_id=X — List projects
+// GET /api/projects?team_id=X&userId=Y — List projects (or /api/projects?userId=Y for all user projects)
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const teamId = searchParams.get('team_id');
+    const userId = searchParams.get('userId');
 
-    const where: Record<string, unknown> = {};
-    if (teamId) where.team_id = parseInt(teamId);
+    if (!userId) {
+      return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+    }
 
+    const uId = parseInt(userId);
+
+    let whereClause: any = { deleted_at: null };
+
+    if (teamId) {
+      const tId = parseInt(teamId);
+      // 1. Check if user is in the team
+      const teamMember = await prisma.teamMember.findUnique({
+        where: { team_id_user_id: { team_id: tId, user_id: uId } }
+      });
+
+      if (!teamMember) {
+        return NextResponse.json({ error: 'Bu ekibe erişim yetkiniz yok' }, { status: 403 });
+      }
+      
+      whereClause.team_id = tId;
+      whereClause.OR = [
+        { visibility: 'public' },
+        { members: { some: { user_id: uId } } }
+      ];
+    } else {
+      // Fetch ALL projects across all teams that the user is a member of, or public projects in teams they belong to
+      // For simplicity, let's just fetch projects where user is a ProjectMember OR where the project is public AND user is a TeamMember of that project's team.
+      
+      // Get teams user is part of
+      const userTeams = await prisma.teamMember.findMany({ where: { user_id: uId }, select: { team_id: true } });
+      const teamIds = userTeams.map(t => t.team_id);
+
+      whereClause.OR = [
+        { members: { some: { user_id: uId } } },
+        { team_id: { in: teamIds }, visibility: 'public' }
+      ];
+    }
+
+    // 2. Fetch projects
     const projects = await prisma.project.findMany({
-      where,
+      where: whereClause,
       include: {
         team: { select: { id: true, name: true } },
         creator: { select: { id: true, name: true } },
@@ -39,7 +76,7 @@ export async function GET(request: Request) {
 // POST /api/projects — Create new project
 export async function POST(request: Request) {
   try {
-    const { team_id, name, description, created_by } = await request.json();
+    const { team_id, name, description, visibility, created_by } = await request.json();
 
     if (!team_id || !name || !created_by) {
       return NextResponse.json(
@@ -60,6 +97,7 @@ export async function POST(request: Request) {
         team_id,
         name,
         description: description || null,
+        visibility: visibility || 'public',
         created_by,
         members: {
           create: {

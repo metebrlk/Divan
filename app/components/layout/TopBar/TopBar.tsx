@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { Search, Bell, X } from 'lucide-react';
-import { notifications, currentUser, formatRelativeTime } from '@/app/lib/mockData';
+import { formatRelativeTime } from '@/app/lib/mockData';
 import styles from './TopBar.module.css';
 
 interface TopBarProps {
@@ -16,7 +16,9 @@ export default function TopBar({ title, breadcrumb }: TopBarProps) {
   const [user, setUser] = useState<any>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  // Disable mock notifications for now
+  const notifications: any[] = [];
+  const unreadCount = 0;
 
   useEffect(() => {
     const u = localStorage.getItem('currentUser');

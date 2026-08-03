@@ -17,12 +17,19 @@ import {
 import { currentUser } from '@/app/lib/mockData';
 import styles from './Sidebar.module.css';
 
-const navItems = [
+type NavItem = {
+  href: string;
+  icon: any;
+  label: string;
+  badge?: string;
+};
+
+const navItems: NavItem[] = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Ana Sayfa' },
   { href: '/teams', icon: Users, label: 'Ekiplerim' },
   { href: '/projects', icon: FolderKanban, label: 'Projeler' },
   { href: '/meetings', icon: Calendar, label: 'Toplantılar' },
-  { href: '/notifications', icon: Bell, label: 'Bildirimler', badge: 3 },
+  { href: '/notifications', icon: Bell, label: 'Bildirimler' },
   { href: '/settings', icon: Settings, label: 'Ayarlar' },
 ];
 

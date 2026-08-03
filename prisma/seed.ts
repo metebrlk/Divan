@@ -152,58 +152,7 @@ async function main() {
   });
   console.log('✅ 3 test users created');
 
-  // ─── 5. Test Team ──────────────────────────
-  const team = await prisma.team.upsert({
-    where: { id: 1 },
-    update: {},
-    create: {
-      name: 'Software Team',
-      created_by: admin.id,
-    },
-  });
-
-  // Add members
-  await prisma.teamMember.upsert({
-    where: { team_id_user_id: { team_id: team.id, user_id: admin.id } },
-    update: {},
-    create: { team_id: team.id, user_id: admin.id, role_id: 1 }, // Admin
-  });
-  await prisma.teamMember.upsert({
-    where: { team_id_user_id: { team_id: team.id, user_id: user2.id } },
-    update: {},
-    create: { team_id: team.id, user_id: user2.id, role_id: 2 }, // Project Manager
-  });
-  await prisma.teamMember.upsert({
-    where: { team_id_user_id: { team_id: team.id, user_id: user3.id } },
-    update: {},
-    create: { team_id: team.id, user_id: user3.id, role_id: 3 }, // Member
-  });
-  console.log('✅ Test team + 3 members created');
-
-  // ─── 6. Test Project ─────────────────────────
-  const project = await prisma.project.upsert({
-    where: { id: 1 },
-    update: {},
-    create: {
-      team_id: team.id,
-      name: 'TaskFlow MVP',
-      description: 'First release of workflow platform',
-      created_by: admin.id,
-    },
-  });
-
-  // Add members
-  await prisma.projectMember.upsert({
-    where: { project_id_user_id: { project_id: project.id, user_id: admin.id } },
-    update: {},
-    create: { project_id: project.id, user_id: admin.id, role_id: 1 },
-  });
-  await prisma.projectMember.upsert({
-    where: { project_id_user_id: { project_id: project.id, user_id: user2.id } },
-    update: {},
-    create: { project_id: project.id, user_id: user2.id, role_id: 2 },
-  });
-  console.log('✅ Test project + 2 members created');
+  // Skipped creating mock teams, projects, and tasks per user request.
 
   console.log('🎉 Seed completed!');
 }

@@ -1,0 +1,256 @@
+.content {
+  display: flex;
+  min-height: calc(100vh - var(--topbar-height));
+  animation: fadeIn 0.3s ease;
+}
+
+/* ── Settings Sidebar ── */
+.sidebar {
+  width: 240px;
+  padding: 24px 16px;
+  border-right: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.sidebarItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  transition: all var(--transition-base);
+  text-align: left;
+}
+
+.sidebarItem:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.sidebarActive {
+  background: rgba(99, 102, 241, 0.1);
+  color: var(--accent-primary-hover) !important;
+}
+
+/* ── Main Content ── */
+.main {
+  flex: 1;
+  padding: 28px 36px;
+  max-width: 640px;
+}
+
+.section h2 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.section > p {
+  margin-bottom: 28px;
+}
+
+/* ── Avatar Section ── */
+.avatarSection {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 28px;
+  padding: 20px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+}
+
+.avatarLarge {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: white;
+  flex-shrink: 0;
+  position: relative;
+  cursor: pointer;
+}
+
+.avatarOverlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity var(--transition-base);
+}
+
+.avatarLarge:hover .avatarOverlay {
+  opacity: 1;
+}
+
+/* ── Form ── */
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.formActions {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-default);
+}
+
+/* ── Theme ── */
+.themeOptions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.themeCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  background: var(--bg-secondary);
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  transition: all var(--transition-base);
+  text-align: center;
+}
+
+.themeCard:hover {
+  border-color: var(--border-hover);
+}
+
+.themeActive {
+  border-color: var(--accent-primary) !important;
+  background: rgba(99, 102, 241, 0.05);
+}
+
+.themeEmoji {
+  font-size: 2rem;
+}
+
+.themeCard strong {
+  font-size: 0.875rem;
+}
+
+.themeDesc {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+
+.accentSection {
+  margin-top: 32px;
+}
+
+.accentSection h3 {
+  font-size: 1rem;
+  margin-bottom: 12px;
+}
+
+.accentColors {
+  display: flex;
+  gap: 10px;
+}
+
+.accentColor {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  cursor: pointer;
+  transition: all var(--transition-base);
+}
+
+.accentColor:hover {
+  transform: scale(1.15);
+}
+
+.accentActive {
+  border-color: white;
+  box-shadow: 0 0 0 2px var(--accent-primary);
+}
+
+/* ── Notifications ── */
+.notifOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.notifOption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.notifOption strong {
+  font-size: 0.875rem;
+  display: block;
+  margin-bottom: 2px;
+}
+
+/* ── Security ── */
+.securitySection {
+  margin-bottom: 32px;
+}
+
+.securitySection h3 {
+  font-size: 1rem;
+  margin-bottom: 16px;
+}
+
+.dangerZone {
+  padding-top: 24px;
+  border-top: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.dangerZone h3 {
+  color: var(--accent-danger);
+  font-size: 1rem;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 768px) {
+  .content {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    flex-direction: row;
+    border-right: none;
+    border-bottom: 1px solid var(--border-default);
+    overflow-x: auto;
+    padding: 12px 16px;
+  }
+
+  .main {
+    padding: 20px 16px;
+  }
+
+  .formGrid,
+  .themeOptions {
+    grid-template-columns: 1fr;
+  }
+}

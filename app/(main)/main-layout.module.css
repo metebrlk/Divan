@@ -1,0 +1,11 @@
+.layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.main {
+  flex: 1;
+  transition: margin-left var(--transition-slow);
+  height: 100vh;
+  overflow-y: auto;
+}

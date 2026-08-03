@@ -1,0 +1,68 @@
+import { NextResponse } from 'next/server';
+import { prisma } from '@/app/lib/prisma';
+
+// GET /api/tasks?projectId=X — Fetch tasks for a project
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const projectId = searchParams.get('projectId');
+
+    if (!projectId) {
+      return NextResponse.json({ error: 'projectId is required' }, { status: 400 });
+    }
+
+    const tasks = await prisma.task.findMany({
+      where: { project_id: parseInt(projectId), deleted_at: null },
+      include: {
+        assignee: { select: { id: true, name: true, email: true } },
+        creator: { select: { id: true, name: true } },
+        labels: { include: { label: true } },
+        subtasks: true,
+        _count: { select: { comments: true, attachments: true, subtasks: true } }
+      },
+      orderBy: { created_at: 'desc' }
+    });
+
+    return NextResponse.json(tasks);
+  } catch (error) {
+    console.error('Tasks GET error:', error);
+    return NextResponse.json({ error: 'Error loading tasks' }, { status: 500 });
+  }
+}
+
+// POST /api/tasks — Create a new task
+export async function POST(request: Request) {
+  try {
+    const { project_id, title, description, status, priority, due_date, assigned_to, created_by, parent_task_id } = await request.json();
+
+    if (!project_id || !title || !created_by) {
+      return NextResponse.json({ error: 'project_id, title, and created_by are required.' }, { status: 400 });
+    }
+
+    const task = await prisma.task.create({
+      data: {
+        project_id: parseInt(project_id),
+        title,
+        description: description || null,
+        status: status || 'todo',
+        priority: priority || null,
+        due_date: due_date ? new Date(due_date) : null,
+        assigned_to: assigned_to ? parseInt(assigned_to) : null,
+        created_by: parseInt(created_by),
+        parent_task_id: parent_task_id ? parseInt(parent_task_id) : null,
+      },
+      include: {
+        assignee: { select: { id: true, name: true, email: true } },
+        creator: { select: { id: true, name: true } },
+        labels: { include: { label: true } },
+        subtasks: true,
+        _count: { select: { comments: true, attachments: true, subtasks: true } }
+      }
+    });
+
+    return NextResponse.json(task, { status: 201 });
+  } catch (error) {
+    console.error('Tasks POST error:', error);
+    return NextResponse.json({ error: 'Error creating task' }, { status: 500 });
+  }
+}

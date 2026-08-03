@@ -41,6 +41,14 @@ model User {
   meeting_participations MeetingParticipant[]
   meeting_comments    MeetingComment[]
 
+  // Phase 3 Relations
+  invitations_sent    Invitation[]          @relation("InvitationInviter")
+
+  // Phase 5 Relations
+  conversations_participated ConversationParticipant[]
+  messages_sent       Message[]             @relation("MessageSender")
+  notifications       Notification[]
+
   @@map("users")
 }
 
@@ -53,6 +61,7 @@ model Role {
   role_permissions RolePermission[]
   team_members     TeamMember[]
   project_members  ProjectMember[]
+  invitations      Invitation[]
 
   @@map("roles")
 }
@@ -93,6 +102,7 @@ model Team {
   creator  User         @relation("TeamCreator", fields: [created_by], references: [id])
   members  TeamMember[]
   projects Project[]
+  invitations Invitation[]
 
   @@map("teams")
 }
@@ -125,12 +135,13 @@ model Project {
   deleted_at  DateTime?
 
   // Relations
-  team    Team            @relation(fields: [team_id], references: [id], onDelete: Cascade)
-  creator User            @relation("ProjectCreator", fields: [created_by], references: [id])
-  members ProjectMember[]
-  tasks   Task[]
-  labels  Label[]
-  meetings Meeting[]
+  team        Team            @relation(fields: [team_id], references: [id], onDelete: Cascade)
+  creator     User            @relation("ProjectCreator", fields: [created_by], references: [id])
+  members     ProjectMember[]
+  tasks       Task[]
+  labels      Label[]
+  meetings    Meeting[]
+  invitations Invitation[]
 
   @@map("projects")
 }
@@ -272,4 +283,79 @@ model MeetingComment {
   user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@map("meeting_comments")
+}
+
+// ─── Conversations (Phase 5) ─────────────────
+model Conversation {
+  id         Int      @id @default(autoincrement())
+  is_group   Boolean  @default(false)
+  created_at DateTime @default(now())
+
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  conversation_id Int
+  user_id         Int
+
+  conversation Conversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([conversation_id, user_id])
+  @@map("conversation_participants")
+}
+
+model Message {
+  id              Int      @id @default(autoincrement())
+  conversation_id Int
+  sender_id       Int
+  content         String   @db.Text
+  sent_at         DateTime @default(now())
+  is_read         Boolean  @default(false)
+
+  conversation Conversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  sender       User         @relation("MessageSender", fields: [sender_id], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}
+
+// ─── Notifications (Phase 5) ─────────────────
+model Notification {
+  id                  Int      @id @default(autoincrement())
+  user_id             Int
+  content             String   @db.Text
+  type                String   @db.VarChar(30)
+  is_read             Boolean  @default(false)
+  email_sent          Boolean  @default(false)
+  related_entity_type String?  @db.VarChar(30)
+  related_entity_id   Int?
+  created_at          DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+// ─── Invitations (Phase 3) ─────────────────
+model Invitation {
+  id            Int      @id @default(autoincrement())
+  team_id       Int
+  project_id    Int?     // Optional: If invite is specifically for a project
+  invited_email String?  @db.VarChar(255) // Optional: If generating a generic link
+  invited_by    Int
+  role_id       Int
+  token         String   @unique @db.VarChar(255)
+  status        String   @default("pending") @db.VarChar(20) // pending, accepted, expired
+  expires_at    DateTime
+  created_at    DateTime @default(now())
+
+  team    Team     @relation(fields: [team_id], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  inviter User     @relation("InvitationInviter", fields: [invited_by], references: [id], onDelete: Cascade)
+  role    Role     @relation(fields: [role_id], references: [id])
+
+  @@map("invitations")
 }

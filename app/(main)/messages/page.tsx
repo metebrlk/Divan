@@ -1,0 +1,260 @@
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+import { Send, MessageSquareOff, User as UserIcon } from 'lucide-react';
+import io, { Socket } from 'socket.io-client';
+import styles from './messages.module.css';
+
+export default function MessagesPage() {
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [users, setUsers] = useState<any[]>([]);
+  const [conversations, setConversations] = useState<any[]>([]);
+  const [activeConversation, setActiveConversation] = useState<any>(null);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [inputValue, setInputValue] = useState('');
+  
+  const socketRef = useRef<Socket | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // 1. Get currentUser from local storage
+  useEffect(() => {
+    const u = localStorage.getItem('currentUser');
+    if (u) {
+      setCurrentUser(JSON.parse(u));
+    }
+  }, []);
+
+  // 2. Fetch users and conversations once currentUser is loaded
+  useEffect(() => {
+    if (!currentUser) return;
+
+    fetchUsers();
+    fetchConversations();
+
+    // Initialize Socket.io
+    const socket = io();
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      console.log('Connected to socket server');
+      socket.emit('join_user', currentUser.id);
+    });
+
+    socket.on('new_message', (message) => {
+      setMessages((prev) => {
+        // Only append if it's not already there (prevent duplicates if we sent it)
+        const exists = prev.find(m => m.id === message.id);
+        if (exists) return prev;
+        return [...prev, message];
+      });
+      // Scroll to bottom
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+      
+      // We should also update the conversations list to show the latest message
+      fetchConversations();
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [currentUser]);
+
+  // Join conversation room when activeConversation changes
+  useEffect(() => {
+    if (activeConversation && socketRef.current) {
+      socketRef.current.emit('join_conversation', activeConversation.id);
+      fetchMessages(activeConversation.id);
+    }
+  }, [activeConversation]);
+
+  const fetchUsers = async () => {
+    try {
+      const res = await fetch('/api/users');
+      const data = await res.json();
+      setUsers(data.filter((u: any) => u.id !== currentUser?.id));
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const fetchConversations = async () => {
+    try {
+      const res = await fetch(`/api/conversations?userId=${currentUser?.id}`);
+      const data = await res.json();
+      setConversations(data);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const fetchMessages = async (convId: number) => {
+    try {
+      const res = await fetch(`/api/conversations/${convId}/messages`);
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        setMessages(data);
+      } else {
+        console.error('Invalid messages response:', data);
+        setMessages([]);
+      }
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+      }, 100);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleStartChat = async (targetUserId: number) => {
+    try {
+      const res = await fetch('/api/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentUserId: currentUser.id,
+          targetUserId: targetUserId
+        })
+      });
+      const conv = await res.json();
+      
+      // Update conversations list if new
+      if (!conversations.find(c => c.id === conv.id)) {
+        setConversations([conv, ...conversations]);
+      }
+      setActiveConversation(conv);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inputValue.trim() || !activeConversation || !currentUser) return;
+
+    const content = inputValue;
+    setInputValue('');
+
+    try {
+      // Save to database
+      const res = await fetch(`/api/conversations/${activeConversation.id}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          senderId: currentUser.id,
+          content: content
+        })
+      });
+      
+      const newMessage = await res.json();
+
+      // Emit via socket
+      if (socketRef.current) {
+        socketRef.current.emit('send_message', newMessage);
+      }
+
+      // Optimistically add to local state
+      setMessages(prev => [...prev, newMessage]);
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+      
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const getOtherParticipant = (conv: any) => {
+    return conv.participants.find((p: any) => p.user_id !== currentUser?.id)?.user;
+  };
+
+  if (!currentUser) return null;
+
+  return (
+    <div className={styles.container}>
+      {/* Sidebar: Users & Conversations */}
+      <div className={styles.sidebar}>
+        <div className={styles.sidebarHeader}>
+          <h2>Mesajlar</h2>
+          <input 
+            type="text" 
+            placeholder="Kişi ara..." 
+            className={styles.searchInput}
+          />
+        </div>
+        <div className={styles.userList}>
+          {users.map(user => (
+            <div 
+              key={user.id} 
+              className={`${styles.userItem} ${activeConversation && getOtherParticipant(activeConversation)?.id === user.id ? styles.active : ''}`}
+              onClick={() => handleStartChat(user.id)}
+            >
+              <div className={styles.userAvatar}>
+                {user.name.charAt(0)}
+              </div>
+              <div className={styles.userInfo}>
+                <span className={styles.userName}>{user.name}</span>
+                <span className={styles.userStatus}>
+                  {conversations.find(c => getOtherParticipant(c)?.id === user.id)?.messages?.[0]?.content || "Yeni mesaj gönder"}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Chat Area */}
+      <div className={styles.chatArea}>
+        {activeConversation ? (
+          <>
+            <div className={styles.chatHeader}>
+              <div className={styles.userAvatar} style={{ background: '#10b981', width: '36px', height: '36px', fontSize: '1rem' }}>
+                {getOtherParticipant(activeConversation)?.name.charAt(0)}
+              </div>
+              <div className={styles.chatTitle}>
+                {getOtherParticipant(activeConversation)?.name}
+              </div>
+            </div>
+            
+            <div className={styles.messageList}>
+              {messages.map(msg => {
+                const isSentByMe = msg.sender_id === currentUser.id;
+                return (
+                  <div key={msg.id} className={`${styles.messageWrapper} ${isSentByMe ? styles.sent : styles.received}`}>
+                    <div className={styles.messageBubble}>
+                      {msg.content}
+                    </div>
+                    <div className={styles.messageTime}>
+                      {new Date(msg.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </div>
+                  </div>
+                );
+              })}
+              <div ref={messagesEndRef} />
+            </div>
+
+            <form className={styles.inputArea} onSubmit={handleSendMessage}>
+              <input 
+                type="text" 
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                placeholder="Mesajınızı yazın..." 
+                className={styles.messageInput}
+              />
+              <button type="submit" className={styles.sendBtn} disabled={!inputValue.trim()}>
+                <Send size={20} />
+              </button>
+            </form>
+          </>
+        ) : (
+          <div className={styles.emptyState}>
+            <MessageSquareOff size={64} className={styles.emptyIcon} />
+            <h3>Sohbet Seçin</h3>
+            <p>Mesajlaşmaya başlamak için sol taraftan bir kişi seçin.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

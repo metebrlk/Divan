@@ -16,15 +16,32 @@ export default function TopBar({ title, breadcrumb }: TopBarProps) {
   const [user, setUser] = useState<any>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Disable mock notifications for now
-  const notifications: any[] = [];
-  const unreadCount = 0;
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const unreadCount = notifications.filter(n => !n.is_read).length;
+
+  const fetchNotifications = async (uId: number) => {
+    try {
+      const res = await fetch(`/api/notifications?userId=${uId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(Array.isArray(data) ? data : []);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   useEffect(() => {
     const u = localStorage.getItem('currentUser');
     if (u) {
       try {
-        setUser(JSON.parse(u));
+        const uObj = JSON.parse(u);
+        setUser(uObj);
+        fetchNotifications(uObj.id);
+        
+        // Polling for demo purposes
+        const interval = setInterval(() => fetchNotifications(uObj.id), 10000);
+        return () => clearInterval(interval);
       } catch (e) {}
     }
     
@@ -37,9 +54,20 @@ export default function TopBar({ title, breadcrumb }: TopBarProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const handleMarkAllRead = async () => {
+    if (!user) return;
+    try {
+      await fetch(`/api/notifications?userId=${user.id}`, { method: 'PATCH' });
+      fetchNotifications(user.id);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   const getNotificationIcon = (type: string) => {
     switch (type) {
       case 'task_assigned': return '📋';
+      case 'meeting_invite': return '📅';
       case 'comment': return '💬';
       case 'mention': return '🏷️';
       case 'team_invite': return '👥';
@@ -89,19 +117,24 @@ export default function TopBar({ title, breadcrumb }: TopBarProps) {
             <div className={styles.notifDropdown}>
               <div className={styles.notifHeader}>
                 <h4>Bildirimler</h4>
-                <button className={styles.markAllRead}>Tümünü okundu işaretle</button>
+                <button className={styles.markAllRead} onClick={handleMarkAllRead}>Tümünü okundu işaretle</button>
               </div>
               <div className={styles.notifList}>
+                {notifications.length === 0 && (
+                  <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-tertiary)', fontSize: '0.875rem' }}>
+                    Henüz bildiriminiz yok.
+                  </div>
+                )}
                 {notifications.map((notif) => (
                   <div
                     key={notif.id}
-                    className={`${styles.notifItem} ${!notif.read ? styles.notifUnread : ''}`}
+                    className={`${styles.notifItem} ${!notif.is_read ? styles.notifUnread : ''}`}
                   >
                     <span className={styles.notifIcon}>{getNotificationIcon(notif.type)}</span>
                     <div className={styles.notifContent}>
-                      <p className={styles.notifMessage}>{notif.message}</p>
+                      <p className={styles.notifMessage}>{notif.content}</p>
                       <span className={styles.notifTime}>
-                        {formatRelativeTime(notif.createdAt)}
+                        {new Date(notif.created_at).toLocaleString('tr-TR')}
                       </span>
                     </div>
                   </div>

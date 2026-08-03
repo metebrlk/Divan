@@ -6,6 +6,8 @@
 
 /* ── Design Tokens ── */
 :root {
+  color-scheme: dark;
+  
   /* Background */
   --bg-primary: #0f172a;
   --bg-secondary: #1e293b;

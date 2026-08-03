@@ -14,7 +14,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       where: { id: projectId },
       include: {
         team: {
-          select: { id: true, name: true }
+          include: {
+            members: {
+              include: {
+                user: { select: { id: true, name: true, email: true } },
+                role: { select: { id: true, name: true } }
+              }
+            }
+          }
         },
         members: {
           include: {

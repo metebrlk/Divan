@@ -1,0 +1,13 @@
+-Rollerin ne yapıp yapamayacağını belirleyeceğiz veya rol oluşturma eklenecek seçenkleri olucak işte kendi rolüne terfi ettirebilir mi görev oluşturabilir mi görev atayabilir mi gibi gibi
+-Ekibe davet et seçeneği sadece yönetici rolündeki kişiler için geçerli olucak
+
+-hiyerarşi tablosu iste
+
+-Proje ekle butonu çalışır hale getirilecek kendi içinde 
+
+-Görevler birden fazla kişiye atanbilmeli , projede birden fazla ekip varsa 
+
+-ana sayfayı oluşturucaz . sayfayı yanlamasına bir kesik diklemesine 2 kesik olucak şekilde 
+
+
+

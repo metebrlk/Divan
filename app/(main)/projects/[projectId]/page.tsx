@@ -14,6 +14,8 @@ import {
   Clock,
   User,
   Tag,
+  Link as LinkIcon,
+  Copy,
 } from 'lucide-react';
 import {
   DndContext,
@@ -230,10 +232,24 @@ export default function KanbanBoardPage() {
   const [isDeletingTask, setIsDeletingTask] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
+  const [projectTeamId, setProjectTeamId] = useState<number | null>(null);
+
+  // Invite Modal State
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [inviteRole, setInviteRole] = useState(3);
+  const [showMembersModal, setShowMembersModal] = useState(false);
+  const [projectMembersList, setProjectMembersList] = useState<any[]>([]);
+  const [isUpdatingRole, setIsUpdatingRole] = useState(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
   );
+
+  const myRole = useMemo(() => {
+    if (!user || !projectMembersList.length) return 4;
+    const me = projectMembersList.find(m => m.user.id === user.id);
+    return me ? me.project_role_id : 4;
+  }, [user, projectMembersList]);
 
   // Fetch project tasks from PostgreSQL API
   const fetchProjectData = useCallback(async () => {
@@ -244,12 +260,25 @@ export default function KanbanBoardPage() {
 
       let activeCols: BoardColumn[] = DEFAULT_COLUMNS;
 
-      // 0. Fetch project details and members for assignee dropdown
+      // 0. Fetch project details
       const projRes = await fetch(`/api/projects/${projectId}`);
       if (projRes.ok) {
         const projData = await projRes.json();
         setProjectName(projData.name);
-        setTeamMembers(projData.members || []);
+        setProjectTeamId(projData.team_id);
+      }
+
+      // 1. Fetch unified team/project members
+      const memRes = await fetch(`/api/projects/${projectId}/members`);
+      if (memRes.ok) {
+        const membersData = await memRes.json();
+        // projectMembersList will contain { user, team_role_id, project_role_id, project_role_name }
+        setProjectMembersList(membersData);
+        // We pass this same array to TaskDetailPanel as teamMembers, but we format it so it matches what TaskDetailPanel expects: { user, role: { name: project_role_name } }
+        setTeamMembers(membersData.map((m: any) => ({
+          user: m.user,
+          role: { name: m.project_role_name, id: m.project_role_id }
+        })));
       }
 
       // 2. Fetch tasks for this project
@@ -435,6 +464,49 @@ export default function KanbanBoardPage() {
     }
   };
 
+  const handleInviteToProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!projectTeamId) return;
+
+    setIsInviting(true);
+    setInviteLink('');
+
+    try {
+      const storedUserStr = localStorage.getItem('currentUser');
+      const currentUser = storedUserStr ? JSON.parse(storedUserStr) : null;
+      if (!currentUser) return;
+
+      const res = await fetch('/api/invitations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          teamId: projectTeamId,
+          projectId: Number(projectId),
+          invitedBy: currentUser.id,
+          roleId: inviteRole,
+        }),
+      });
+
+      const data = await res.json();
+      
+      if (res.ok) {
+        setInviteLink(data.inviteUrl);
+      } else {
+        alert(data.error || 'Link oluşturulamadı.');
+      }
+    } catch (err) {
+      console.error('Invite error:', err);
+    } finally {
+      setIsInviting(false);
+    }
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(inviteLink);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   const getPriorityLabel = (p: string) => {
     switch (p) {
       case 'urgent': return 'Acil';
@@ -457,12 +529,17 @@ export default function KanbanBoardPage() {
         </div>
         
         <div className={styles.boardActions}>
+          <button className="btn btn-secondary btn-sm" onClick={() => setShowMembersModal(true)}>
+            <User size={14} /> {myRole <= 2 ? 'Üyeleri Yönet' : 'Üyeleri Gör'}
+          </button>
           <button className="btn btn-secondary btn-sm">
             <Filter size={14} /> Filtrele
           </button>
-          <button className="btn btn-primary btn-sm" onClick={() => handleOpenAddTaskModal('col1')}>
-            <Plus size={16} /> Yeni Görev
-          </button>
+          {myRole <= 3 && (
+            <button className="btn btn-primary btn-sm" onClick={() => handleOpenAddTaskModal('col1')}>
+              <Plus size={16} /> Yeni Görev
+            </button>
+          )}
         </div>
       </div>
 
@@ -568,6 +645,90 @@ export default function KanbanBoardPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Manage Members Modal */}
+      {showMembersModal && (
+        <div className="modal-overlay" onClick={() => setShowMembersModal(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '90%' }}>
+            <div className="modal-header">
+              <h3>{myRole <= 2 ? 'Proje Üyelerini Yönet' : 'Proje Üyeleri'}</h3>
+              <button className="modal-close" onClick={() => setShowMembersModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ maxHeight: '450px', overflowY: 'auto', padding: '20px' }}>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
+                Ekip üyelerinin bu projedeki yetkilerini ayarlayın. İzleyiciler projeyi görebilir ancak görev oluşturamaz veya atanamazlar.
+              </p>
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {projectMembersList.map((m, idx) => {
+                  const adminCount = projectMembersList.filter(pm => pm.project_role_id === 1).length;
+                  const roleColors: Record<number, { bg: string, border: string, color: string }> = {
+                    1: { bg: '#2e1065', border: '1px solid #8b5cf6', color: '#ddd6fe' }, // Yönetici (Koyu Mor)
+                    2: { bg: '#1e3a8a', border: '1px solid #3b82f6', color: '#bfdbfe' }, // Proje Yöneticisi (Koyu Mavi)
+                    3: { bg: '#064e3b', border: '1px solid #10b981', color: '#a7f3d0' }, // Üye (Koyu Yeşil)
+                    4: { bg: '#374151', border: '1px solid #6b7280', color: '#e5e7eb' }  // İzleyici (Koyu Gri)
+                  };
+                  const colors = roleColors[m.project_role_id] || roleColors[4];
+
+                  return (
+                  <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: 'var(--surface)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                    <div style={{ flex: 1, marginRight: '24px', overflow: 'hidden' }}>
+                      <div style={{ fontWeight: 500, fontSize: '14px' }}>{m.user.name}</div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.user.email}</div>
+                    </div>
+                    <select
+                      className="select select-sm"
+                      style={{ 
+                        width: '180px', 
+                        flexShrink: 0, 
+                        backgroundColor: colors.bg, 
+                        border: colors.border,
+                        color: colors.color,
+                        fontWeight: 500
+                      }}
+                      value={m.project_role_id}
+                      disabled={(() => {
+                        if (isUpdatingRole || !user || myRole > 2) return true;
+                        if (m.user.id === user.id) {
+                          if (myRole === 1) return adminCount < 2;
+                          return true;
+                        }
+                        return m.project_role_id <= myRole;
+                      })()}
+                      onChange={async (e) => {
+                        setIsUpdatingRole(true);
+                        try {
+                          await fetch(`/api/projects/${projectId}/members`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              user_id: m.user.id,
+                              role_id: e.target.value,
+                              current_user_id: user?.id
+                            })
+                          });
+                          await fetchProjectData();
+                        } catch (err) {
+                          console.error('Error updating role:', err);
+                        } finally {
+                          setIsUpdatingRole(false);
+                        }
+                      }}
+                    >
+                      {(myRole === 1 || m.project_role_id === 1) && <option value={1} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>Yönetici</option>}
+                      {(myRole < 2 || m.project_role_id === 2) && <option value={2} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>Proje Yöneticisi</option>}
+                      {(myRole < 3 || m.project_role_id === 3) && <option value={3} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>Üye</option>}
+                      <option value={4} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>İzleyici</option>
+                    </select>
+                  </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       )}

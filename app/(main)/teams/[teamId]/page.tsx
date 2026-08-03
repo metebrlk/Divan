@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -56,11 +56,24 @@ export default function TeamDetailPage() {
   const [projectVisibility, setProjectVisibility] = useState<'public' | 'private'>('public');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Invite Modal State
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [inviteRole, setInviteRole] = useState(3);
+  const [isInviting, setIsInviting] = useState(false);
+  const [inviteLink, setInviteLink] = useState('');
+
+  const storedUserStr = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
+  const currentUser = storedUserStr ? JSON.parse(storedUserStr) : null;
+
+  const myTeamRole = useMemo(() => {
+    if (!currentUser || !teamInfo) return '';
+    const me = teamInfo.members.find(m => m.user?.id === currentUser.id);
+    return me ? me.role : '';
+  }, [currentUser, teamInfo]);
+
   // Fetch Team Info and Projects from PostgreSQL API
   const fetchTeamData = useCallback(async () => {
     try {
-      const storedUserStr = localStorage.getItem('currentUser');
-      const currentUser = storedUserStr ? JSON.parse(storedUserStr) : null;
       if (!currentUser) return;
 
       // 1. Fetch Teams
@@ -192,6 +205,47 @@ export default function TeamDetailPage() {
     }
   };
 
+  const handleInviteMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    setIsInviting(true);
+    setInviteLink('');
+
+    try {
+      const storedUserStr = localStorage.getItem('currentUser');
+      const currentUser = storedUserStr ? JSON.parse(storedUserStr) : null;
+      if (!currentUser) return;
+
+      const res = await fetch('/api/invitations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          teamId: Number(teamId),
+          invitedBy: currentUser.id,
+          roleId: inviteRole,
+        }),
+      });
+
+      const data = await res.json();
+      
+      if (res.ok) {
+        setInviteLink(data.inviteUrl);
+      } else {
+        alert(data.error || 'Link oluşturulamadı.');
+      }
+    } catch (err) {
+      console.error('Invite member error:', err);
+    } finally {
+      setIsInviting(false);
+    }
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(inviteLink);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   const getRoleBadgeClass = (role: string) => {
     switch (role) {
       case 'Admin': return 'badge-danger';
@@ -321,9 +375,11 @@ export default function TeamDetailPage() {
           <div className={styles.membersTab}>
             <div className={styles.tabHeader}>
               <h3>Üyeler ({team.members.length})</h3>
-              <button className="btn btn-primary btn-sm">
-                <Plus size={16} /> Davet Et
-              </button>
+              {myTeamRole === 'Admin' && (
+                <button className="btn btn-primary btn-sm" onClick={() => setShowInviteModal(true)}>
+                  <Plus size={16} /> Davet Et
+                </button>
+              )}
             </div>
             <div className={styles.membersTable}>
               <div className={styles.tableHeader}>
@@ -424,6 +480,69 @@ export default function TeamDetailPage() {
                 <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
                   {isSubmitting ? 'Oluşturuluyor...' : 'Oluştur'}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Invite Member Modal */}
+      {showInviteModal && (
+        <div className="modal-overlay" onClick={() => setShowInviteModal(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Ekibe Davet Et</h3>
+              <button className="modal-close" onClick={() => setShowInviteModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleInviteMember}>
+              <div className="modal-body">
+                <div className="input-group">
+                  <label className="input-label">Rol Seçin</label>
+                  <select
+                    className="input"
+                    value={inviteRole}
+                    onChange={e => setInviteRole(Number(e.target.value))}
+                    disabled={!!inviteLink}
+                  >
+                    <option value={1} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>Yönetici</option>
+                    <option value={2} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>Proje Yöneticisi</option>
+                    <option value={3} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>Üye</option>
+                    <option value={4} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>İzleyici</option>
+                  </select>
+                </div>
+
+                {inviteLink && (
+                  <div style={{ marginTop: '16px', padding: '12px', background: 'rgba(99, 102, 241, 0.1)', borderRadius: '8px', border: '1px solid rgba(99, 102, 241, 0.3)' }}>
+                    <label className="input-label" style={{ color: '#818cf8', marginBottom: '8px' }}>Davet Linki (Kopyala)</label>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <input 
+                        type="text" 
+                        readOnly 
+                        value={inviteLink} 
+                        className="input" 
+                        style={{ flex: 1, fontFamily: 'monospace', fontSize: '13px' }} 
+                      />
+                      <button 
+                        type="button" 
+                        className="btn btn-primary"
+                        onClick={copyToClipboard}
+                      >
+                        <Copy size={16} />
+                      </button>
+                    </div>
+                    {copied && <span style={{ color: '#10b981', fontSize: '12px', marginTop: '4px', display: 'block' }}>Kopyalandı!</span>}
+                  </div>
+                )}
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => { setShowInviteModal(false); setInviteLink(''); }}>Kapat</button>
+                {!inviteLink && (
+                  <button type="submit" className="btn btn-primary" disabled={isInviting}>
+                    {isInviting ? 'Oluşturuluyor...' : 'Link Oluştur'}
+                  </button>
+                )}
               </div>
             </form>
           </div>

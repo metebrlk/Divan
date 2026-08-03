@@ -36,9 +36,10 @@ export default function TaskDetailPanel({
   const [isCreatingLabel, setIsCreatingLabel] = useState(false);
   const [newLabelName, setNewLabelName] = useState('');
 
-  // Check if current user is admin
-  const currentUserRole = teamMembers.find(m => m.user.id === currentUser.id)?.role?.name;
-  const isAdmin = currentUserRole?.toLowerCase().includes('admin') || currentUserRole?.toLowerCase().includes('yönetici');
+  // Allow assignment if user is task creator, or has an active role (admin, manager, member)
+  const currentUserRole = teamMembers.find(m => m.user.id === currentUser.id)?.role?.name || '';
+  const isCreator = task.created_by === currentUser.id;
+  const isAdmin = isCreator || /admin|yönetici|üye|member|manager/i.test(currentUserRole);
 
   // Labels & Attachments state
   const [labels, setLabels] = useState<any[]>([]);
@@ -285,7 +286,7 @@ export default function TaskDetailPanel({
                   onBlur={() => setIsAssigning(false)}
                 >
                   <option value="" disabled>Kullanıcı Seç...</option>
-                  {teamMembers.map((m: any) => (
+                  {teamMembers.filter(m => m.role && m.role.id < 4).map((m: any) => (
                     <option key={m.user.id} value={m.user.id}>{m.user.name}</option>
                   ))}
                 </select>

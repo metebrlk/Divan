@@ -15,6 +15,9 @@ export default function GlobalMeetingsPage() {
   const [description, setDescription] = useState('');
   const [date, setDate] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState('');
+  const [selectedTeamId, setSelectedTeamId] = useState('');
+  const [notifyOnlyManagers, setNotifyOnlyManagers] = useState(false);
+  const [teams, setTeams] = useState<any[]>([]);
 
   const fetchMeetings = async (user: any) => {
     try {
@@ -43,20 +46,28 @@ export default function GlobalMeetingsPage() {
         .then(res => res.json())
         .then(data => setProjects(Array.isArray(data) ? data : []))
         .catch(e => console.error(e));
+
+      fetch(`/api/teams?userId=${user.id}`)
+        .then(res => res.json())
+        .then(data => setTeams(Array.isArray(data) ? data : []))
+        .catch(e => console.error(e));
     }
   }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || !date || !selectedProjectId) return;
+    if (!title || !date || !selectedTeamId) return;
     try {
-      const res = await fetch(`/api/projects/${selectedProjectId}/meetings`, {
+      const res = await fetch(`/api/meetings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title,
           description,
           date,
+          project_id: selectedProjectId || null,
+          team_id: selectedTeamId,
+          notify_only_managers: notifyOnlyManagers,
           created_by: currentUser.id
         })
       });
@@ -66,6 +77,8 @@ export default function GlobalMeetingsPage() {
         setDescription('');
         setDate('');
         setSelectedProjectId('');
+        setSelectedTeamId('');
+        setNotifyOnlyManagers(false);
         fetchMeetings(currentUser);
       }
     } catch (e) {
@@ -116,9 +129,9 @@ export default function GlobalMeetingsPage() {
                   <User size={14} />
                   {meeting.creator?.name?.split(' ')[0]}
                 </div>
-                <div className={styles.metaItem} title="Tarih">
+                <div className={styles.metaItem} title="Tarih ve Saat">
                   <Clock size={14} />
-                  {new Date(meeting.date).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
+                  {new Date(meeting.date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} - {new Date(meeting.date).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
                 </div>
                 <div className={styles.metaItem} title="Yorumlar/Notlar">
                   <MessageSquare size={14} />
@@ -148,19 +161,35 @@ export default function GlobalMeetingsPage() {
             </div>
             
             <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>Proje Seçimi</label>
-                <select 
-                  className="input" 
-                  value={selectedProjectId} 
-                  onChange={e => setSelectedProjectId(e.target.value)}
-                  required
-                >
-                  <option value="">Proje Seçin</option>
-                  {projects.map(p => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </select>
+              <div style={{ display: 'flex', gap: '16px' }}>
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>Ekip Seçimi (Zorunlu)</label>
+                  <select 
+                    className="input" 
+                    value={selectedTeamId} 
+                    onChange={e => setSelectedTeamId(e.target.value)}
+                    required
+                  >
+                    <option value="">Ekip Seçin</option>
+                    {teams.map(t => (
+                      <option key={t.id} value={t.id}>{t.name}</option>
+                    ))}
+                  </select>
+                </div>
+                
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>Proje (İsteğe Bağlı)</label>
+                  <select 
+                    className="input" 
+                    value={selectedProjectId} 
+                    onChange={e => setSelectedProjectId(e.target.value)}
+                  >
+                    <option value="">Proje Seçin</option>
+                    {projects.map(p => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
               
               <div>
@@ -197,9 +226,22 @@ export default function GlobalMeetingsPage() {
                 />
               </div>
 
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
+                <input 
+                  type="checkbox" 
+                  id="notifyManagers" 
+                  checked={notifyOnlyManagers}
+                  onChange={e => setNotifyOnlyManagers(e.target.checked)}
+                  style={{ width: '16px', height: '16px', accentColor: 'var(--accent-primary)' }}
+                />
+                <label htmlFor="notifyManagers" style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                  Sadece yöneticilere mail ve bildirim gitsin (Tüm ekibe gitmesin)
+                </label>
+              </div>
+
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '12px' }}>
                 <button type="button" className="btn btn-secondary" onClick={() => setIsCreating(false)}>İptal</button>
-                <button type="submit" className="btn btn-primary" disabled={!title || !date || !selectedProjectId}>Oluştur</button>
+                <button type="submit" className="btn btn-primary" disabled={!title || !date || !selectedTeamId}>Oluştur</button>
               </div>
             </form>
           </div>
@@ -213,7 +255,28 @@ export default function GlobalMeetingsPage() {
 function MeetingDetailPanel({ meeting, currentUser, onClose, onUpdate }: any) {
   const [newComment, setNewComment] = useState('');
   const [isSummarizing, setIsSummarizing] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [localComments, setLocalComments] = useState<any[]>(meeting.comments || []);
+
+  const handleDelete = async () => {
+    if (!confirm('Bu toplantıyı silmek istediğinizden emin misiniz?')) return;
+    setIsDeleting(true);
+    try {
+      const res = await fetch(`/api/meetings/${meeting.id}?userId=${currentUser.id}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        onClose();
+        onUpdate();
+      } else {
+        alert('Toplantı silinemedi.');
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -257,7 +320,19 @@ function MeetingDetailPanel({ meeting, currentUser, onClose, onUpdate }: any) {
       <div className={styles.detailPanel} onClick={e => e.stopPropagation()}>
         <div className={styles.detailHeader}>
           <h2 className={styles.detailTitle}>{meeting.title}</h2>
-          <button className={styles.detailClose} onClick={onClose}>X</button>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            {currentUser.id === meeting.created_by && (
+              <button 
+                className="btn btn-danger btn-sm" 
+                onClick={handleDelete}
+                disabled={isDeleting}
+                style={{ background: 'transparent', border: '1px solid var(--danger-color)', color: 'var(--danger-color)' }}
+              >
+                {isDeleting ? 'Siliniyor...' : 'Toplantıyı Sil'}
+              </button>
+            )}
+            <button className={styles.detailClose} onClick={onClose}>X</button>
+          </div>
         </div>
 
         <div className={styles.detailBody}>
@@ -282,6 +357,20 @@ function MeetingDetailPanel({ meeting, currentUser, onClose, onUpdate }: any) {
             <h4>Açıklama / Gündem</h4>
             <div style={{ background: 'rgba(255,255,255,0.03)', padding: '16px', borderRadius: '12px', fontSize: '0.875rem', border: '1px solid rgba(255,255,255,0.05)' }}>
               {meeting.description || <span style={{ color: 'var(--text-tertiary)' }}>Belirtilmemiş.</span>}
+            </div>
+          </div>
+
+          <div className={styles.detailSection}>
+            <h4>Katılımcılar</h4>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {meeting.participants?.length > 0 ? meeting.participants.map((p: any) => (
+                <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.05)', padding: '4px 10px', borderRadius: '20px', fontSize: '0.8125rem' }}>
+                  <User size={12} color="var(--accent-primary)" />
+                  {p.user?.name || 'Bilinmeyen Kullanıcı'}
+                </div>
+              )) : (
+                <span style={{ color: 'var(--text-tertiary)', fontSize: '0.8125rem' }}>Katılımcı bulunmuyor.</span>
+              )}
             </div>
           </div>
 

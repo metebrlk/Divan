@@ -1,22 +1,53 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Bell, CheckCircle2, MessageSquare, Tag, Users } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
-import { notifications, formatRelativeTime } from '@/app/lib/mockData';
 import styles from './notifications.module.css';
 
 export default function NotificationsPage() {
+  const [currentUser, setCurrentUser] = useState<any>(null);
   const [filter, setFilter] = useState('all');
-  const [notifs, setNotifs] = useState(notifications);
+  const [notifs, setNotifs] = useState<any[]>([]);
+
+  useEffect(() => {
+    const u = localStorage.getItem('currentUser');
+    if (u) {
+      const parsedUser = JSON.parse(u);
+      setCurrentUser(parsedUser);
+      fetchNotifications(parsedUser.id);
+    }
+  }, []);
+
+  const fetchNotifications = async (userId: number) => {
+    try {
+      const res = await fetch(`/api/notifications?userId=${userId}`);
+      const data = await res.json();
+      setNotifs(data);
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   const filteredNotifs = notifs.filter(n => {
-    if (filter === 'unread') return !n.read;
+    if (filter === 'unread') return !n.is_read;
     return true;
   });
 
-  const markAllRead = () => {
-    setNotifs(prev => prev.map(n => ({ ...n, read: true })));
+  const markAllRead = async () => {
+    try {
+      const unreadNotifs = notifs.filter(n => !n.is_read);
+      for (const notif of unreadNotifs) {
+        await fetch('/api/notifications', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ notificationId: notif.id })
+        });
+      }
+      setNotifs(prev => prev.map(n => ({ ...n, is_read: true })));
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   const getIcon = (type: string) => {
@@ -55,7 +86,7 @@ export default function NotificationsPage() {
               className={`${styles.filterBtn} ${filter === 'unread' ? styles.filterActive : ''}`}
               onClick={() => setFilter('unread')}
             >
-              Okunmamış ({notifs.filter(n => !n.read).length})
+              Okunmamış ({notifs.filter(n => !n.is_read).length})
             </button>
           </div>
           <button className="btn btn-secondary btn-sm" onClick={markAllRead}>
@@ -67,23 +98,20 @@ export default function NotificationsPage() {
           {filteredNotifs.map((notif) => (
             <div
               key={notif.id}
-              className={`${styles.notifItem} ${!notif.read ? styles.unread : ''}`}
+              className={`${styles.notifItem} ${!notif.is_read ? styles.unread : ''}`}
             >
               <div className={styles.notifIcon} style={{ background: `${getColor(notif.type)}15`, color: getColor(notif.type) }}>
                 {getIcon(notif.type)}
               </div>
               <div className={styles.notifBody}>
-                <div className={styles.notifUser}>
-                  <div className={styles.userAvatar} style={{ background: notif.user.color }}>
-                    {notif.user.initials}
-                  </div>
-                </div>
                 <div className={styles.notifContent}>
-                  <p className={styles.notifMessage}>{notif.message}</p>
-                  <span className={styles.notifTime}>{formatRelativeTime(notif.createdAt)}</span>
+                  <p className={styles.notifMessage}>{notif.content}</p>
+                  <span className={styles.notifTime}>
+                    {new Date(notif.created_at).toLocaleString()}
+                  </span>
                 </div>
               </div>
-              {!notif.read && <div className={styles.unreadDot} />}
+              {!notif.is_read && <div className={styles.unreadDot} />}
             </div>
           ))}
           {filteredNotifs.length === 0 && (

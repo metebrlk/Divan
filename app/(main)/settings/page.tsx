@@ -1,16 +1,130 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { User, Bell, Palette, Shield, Camera } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
-import { currentUser } from '@/app/lib/mockData';
 import styles from './settings.module.css';
 
 export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState('profile');
-  const [name, setName] = useState(currentUser.name);
-  const [email, setEmail] = useState(currentUser.email);
+  const [user, setUser] = useState<any>(null);
+  
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [bio, setBio] = useState('');
+  
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+
   const [theme, setTheme] = useState('dark');
+  const [fontSize, setFontSize] = useState('16px');
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    // Load current user from localStorage to get ID
+    const stored = localStorage.getItem('currentUser');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      fetchUserData(parsed.id);
+    }
+    
+    // Load theme preferences
+    const storedTheme = localStorage.getItem('app_theme') || 'dark';
+    const storedFontSize = localStorage.getItem('app_fontsize') || '16px';
+    setTheme(storedTheme);
+    setFontSize(storedFontSize);
+    document.documentElement.style.fontSize = storedFontSize;
+  }, []);
+
+  const fetchUserData = async (userId: number) => {
+    try {
+      const res = await fetch(`/api/user/profile?userId=${userId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data);
+        setName(data.name || '');
+        setEmail(data.email || '');
+        setBio(data.bio || '');
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleSaveProfile = async () => {
+    if (!user) return;
+    setIsSaving(true);
+    try {
+      const res = await fetch('/api/user/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user.id,
+          name,
+          email,
+          bio
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert('Profil başarıyla güncellendi.');
+        // Update local storage so top right avatar updates if needed
+        const stored = JSON.parse(localStorage.getItem('currentUser') || '{}');
+        stored.name = data.user.name;
+        stored.email = data.user.email;
+        localStorage.setItem('currentUser', JSON.stringify(stored));
+        window.dispatchEvent(new Event('storage'));
+      } else {
+        alert(data.error || 'Hata oluştu');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Sunucu hatası');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSavePassword = async () => {
+    if (!user || !currentPassword || !newPassword) return;
+    setIsSaving(true);
+    try {
+      const res = await fetch('/api/user/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user.id,
+          currentPassword,
+          newPassword
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert('Şifreniz başarıyla güncellendi.');
+        setCurrentPassword('');
+        setNewPassword('');
+      } else {
+        alert(data.error || 'Hata oluştu');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Sunucu hatası');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleThemeChange = (newTheme: string) => {
+    setTheme(newTheme);
+    localStorage.setItem('app_theme', newTheme);
+    document.documentElement.setAttribute('data-theme', newTheme);
+  };
+
+  const handleFontSizeChange = (size: string) => {
+    setFontSize(size);
+    localStorage.setItem('app_fontsize', size);
+    document.documentElement.style.fontSize = size;
+  };
 
   const sections = [
     { key: 'profile', label: 'Profil', icon: User },
@@ -18,6 +132,8 @@ export default function SettingsPage() {
     { key: 'theme', label: 'Tema', icon: Palette },
     { key: 'security', label: 'Güvenlik', icon: Shield },
   ];
+
+  const getInitials = (n: string) => n ? n.substring(0, 2).toUpperCase() : 'U';
 
   return (
     <>
@@ -46,15 +162,15 @@ export default function SettingsPage() {
               <p className="text-secondary text-sm">Kişisel bilgilerinizi güncelleyin.</p>
 
               <div className={styles.avatarSection}>
-                <div className={styles.avatarLarge} style={{ background: currentUser.color }}>
-                  {currentUser.initials}
+                <div className={styles.avatarLarge} style={{ background: '#6366f1' }}>
+                  {getInitials(name)}
                   <div className={styles.avatarOverlay}>
                     <Camera size={20} />
                   </div>
                 </div>
                 <div>
-                  <h3>{currentUser.name}</h3>
-                  <p className="text-secondary text-sm">{currentUser.email}</p>
+                  <h3>{name || 'Yükleniyor...'}</h3>
+                  <p className="text-secondary text-sm">{email}</p>
                 </div>
               </div>
 
@@ -85,11 +201,15 @@ export default function SettingsPage() {
                   className="input textarea"
                   placeholder="Kendinizi kısaca tanıtın..."
                   rows={3}
+                  value={bio}
+                  onChange={e => setBio(e.target.value)}
                 />
               </div>
 
               <div className={styles.formActions}>
-                <button className="btn btn-primary">Değişiklikleri Kaydet</button>
+                <button className="btn btn-primary" onClick={handleSaveProfile} disabled={isSaving}>
+                  {isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
+                </button>
               </div>
             </div>
           )}
@@ -103,12 +223,11 @@ export default function SettingsPage() {
                 {[
                   { key: 'dark', label: 'Koyu Tema', desc: 'Göz yormayan karanlık arayüz', emoji: '🌙' },
                   { key: 'light', label: 'Açık Tema', desc: 'Klasik aydınlık arayüz', emoji: '☀️' },
-                  { key: 'system', label: 'Sistem', desc: 'İşletim sistemi ayarını takip et', emoji: '💻' },
                 ].map(t => (
                   <button
                     key={t.key}
                     className={`${styles.themeCard} ${theme === t.key ? styles.themeActive : ''}`}
-                    onClick={() => setTheme(t.key)}
+                    onClick={() => handleThemeChange(t.key)}
                   >
                     <span className={styles.themeEmoji}>{t.emoji}</span>
                     <strong>{t.label}</strong>
@@ -117,15 +236,25 @@ export default function SettingsPage() {
                 ))}
               </div>
 
-              <div className={styles.accentSection}>
-                <h3>Accent Renk</h3>
-                <div className={styles.accentColors}>
-                  {['#6366f1', '#ec4899', '#14b8a6', '#f59e0b', '#3b82f6', '#8b5cf6', '#ef4444', '#10b981'].map(color => (
+              <div className={styles.accentSection} style={{ marginTop: '24px' }}>
+                <h3>Yazı Boyutu</h3>
+                <div style={{ display: 'flex', gap: '12px', marginTop: '12px' }}>
+                  {[
+                    { key: '14px', label: 'Küçük' },
+                    { key: '16px', label: 'Orta' },
+                    { key: '18px', label: 'Büyük' },
+                  ].map(fs => (
                     <button
-                      key={color}
-                      className={`${styles.accentColor} ${color === '#6366f1' ? styles.accentActive : ''}`}
-                      style={{ background: color }}
-                    />
+                      key={fs.key}
+                      className="btn btn-secondary"
+                      style={{ 
+                        border: fontSize === fs.key ? '2px solid var(--accent-primary)' : '1px solid var(--border-default)',
+                        padding: '8px 16px'
+                      }}
+                      onClick={() => handleFontSizeChange(fs.key)}
+                    >
+                      {fs.label}
+                    </button>
                   ))}
                 </div>
               </div>
@@ -142,8 +271,6 @@ export default function SettingsPage() {
                   { label: 'Görev atamaları', desc: 'Bir görev size atandığında bildirim alın' },
                   { label: 'Yorumlar', desc: 'Görevlerinize yorum yapıldığında bildirim alın' },
                   { label: 'Ekip davetleri', desc: 'Bir ekibe davet edildiğinizde bildirim alın' },
-                  { label: 'Etiketlemeler', desc: 'Bir yorumda etiketlendiğinizde bildirim alın' },
-                  { label: 'E-posta bildirimleri', desc: 'Önemli güncellemeler için e-posta alın' },
                 ].map((opt, i) => (
                   <div key={i} className={styles.notifOption}>
                     <div>
@@ -151,7 +278,7 @@ export default function SettingsPage() {
                       <p className="text-secondary text-sm">{opt.desc}</p>
                     </div>
                     <div
-                      className={`toggle ${i < 4 ? 'active' : ''}`}
+                      className={`toggle ${i < 2 ? 'active' : ''}`}
                       onClick={e => (e.target as HTMLElement).classList.toggle('active')}
                     />
                   </div>
@@ -170,20 +297,16 @@ export default function SettingsPage() {
                 <div className={styles.formGrid}>
                   <div className="input-group">
                     <label className="input-label">Mevcut Şifre</label>
-                    <input type="password" className="input" placeholder="••••••••" />
+                    <input type="password" className="input" placeholder="••••••••" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} />
                   </div>
                   <div className="input-group">
                     <label className="input-label">Yeni Şifre</label>
-                    <input type="password" className="input" placeholder="••••••••" />
+                    <input type="password" className="input" placeholder="••••••••" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
                   </div>
                 </div>
-                <button className="btn btn-primary" style={{ marginTop: '16px' }}>Şifreyi Güncelle</button>
-              </div>
-
-              <div className={styles.dangerZone}>
-                <h3>Tehlikeli Alan</h3>
-                <p className="text-secondary text-sm">Bu işlem geri alınamaz.</p>
-                <button className="btn btn-danger" style={{ marginTop: '12px' }}>Hesabımı Sil</button>
+                <button className="btn btn-primary" style={{ marginTop: '16px' }} onClick={handleSavePassword} disabled={isSaving || !currentPassword || !newPassword}>
+                  {isSaving ? 'Güncelleniyor...' : 'Şifreyi Güncelle'}
+                </button>
               </div>
             </div>
           )}

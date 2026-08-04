@@ -48,6 +48,14 @@ export default function DashboardPage() {
   const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
   const [isSavingNote, setIsSavingNote] = useState(false);
 
+  // Meeting modal state
+  const [selectedMeeting, setSelectedMeeting] = useState<any>(null);
+  const [personalNotes, setPersonalNotes] = useState('');
+  const [isSavingMeetingNote, setIsSavingMeetingNote] = useState(false);
+
+  // Task modal state
+  const [selectedTask, setSelectedTask] = useState<any>(null);
+
   useEffect(() => {
     const u = localStorage.getItem('currentUser');
     if (u) {
@@ -217,221 +225,283 @@ export default function DashboardPage() {
     } catch (e) { console.error(e); }
   };
 
+  const handleDeleteNotif = async (notifId: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await fetch(`/api/notifications?id=${notifId}`, { method: 'DELETE' });
+      fetchDashboardData();
+    } catch (err) { console.error(err); }
+  };
+
+  const handleDeleteMeeting = async (meetingId: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm('Bu toplantıyı silmek istediğinize emin misiniz?')) return;
+    try {
+      await fetch(`/api/meetings?id=${meetingId}`, { method: 'DELETE' });
+      fetchDashboardData();
+    } catch (err) { console.error(err); }
+  };
+
+  const openMeeting = (m: any) => {
+    setSelectedMeeting(m);
+    // Find if user has personal notes
+    const p = m.participants?.find((p: any) => p.user_id === user?.id);
+    setPersonalNotes(p?.personal_notes || '');
+  };
+
+  const closeMeeting = () => {
+    setSelectedMeeting(null);
+    setPersonalNotes('');
+  };
+
+  const handleSaveMeetingNote = async () => {
+    if (!selectedMeeting || !user) return;
+    setIsSavingMeetingNote(true);
+    try {
+      const res = await fetch('/api/meetings/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          meeting_id: selectedMeeting.id,
+          user_id: user.id,
+          personal_notes: personalNotes
+        }),
+      });
+      if (res.ok) {
+        alert('Kişisel notlarınız kaydedildi.');
+        fetchDashboardData(); // to refresh the notes in the object
+      } else {
+        alert('Hata oluştu.');
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsSavingMeetingNote(false);
+    }
+  };
+
+  const openTask = (t: any) => setSelectedTask(t);
+  const closeTask = () => setSelectedTask(null);
+
   if (!user) return <div style={{ padding: '2rem' }}>Yükleniyor...</div>;
+
+  const topStats = (
+    <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--bg-primary)', padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-default)' }}>
+        <ListTodo size={16} style={{ color: '#818cf8' }} />
+        <span style={{ fontSize: '14px', fontWeight: 600 }}>{totalTasks} <span style={{ color: 'var(--text-tertiary)', fontWeight: 400, fontSize: '13px' }}>Toplam Görev</span></span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--bg-primary)', padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-default)' }}>
+        <AlertTriangle size={16} style={{ color: '#f87171' }} />
+        <span style={{ fontSize: '14px', fontWeight: 600 }}>{overdueTasks} <span style={{ color: 'var(--text-tertiary)', fontWeight: 400, fontSize: '13px' }}>Geciken</span></span>
+      </div>
+    </div>
+  );
 
   return (
     <>
-      <TopBar title={`Hoş geldin, ${user.name.split(' ')[0]} 👋`} />
+      <TopBar leftContent={topStats} />
       <div className={styles.content}>
-        {/* ── Stat Cards ── */}
-        <div className={styles.statsGrid}>
-          <div className={styles.statCard}>
-            <div className={styles.statIcon} style={{ background: 'rgba(99,102,241,0.12)', color: '#818cf8' }}>
-              <ListTodo size={24} />
-            </div>
-            <div className={styles.statInfo}>
-              <div className={styles.statValue}>{totalTasks}</div>
-              <div className={styles.statLabel}>Toplam Görev</div>
-            </div>
-          </div>
-
-          <div className={styles.statCard}>
-            <div className={styles.statIcon} style={{ background: 'rgba(20,184,166,0.12)', color: '#2dd4bf' }}>
-              <CheckCircle2 size={24} />
-            </div>
-            <div className={styles.statInfo}>
-              <div className={styles.statValue}>{completedTasks}</div>
-              <div className={styles.statLabel}>Tamamlanan</div>
-            </div>
-          </div>
-
-          <div className={styles.statCard}>
-            <div className={styles.statIcon} style={{ background: 'rgba(239,68,68,0.12)', color: '#f87171' }}>
-              <AlertTriangle size={24} />
-            </div>
-            <div className={styles.statInfo}>
-              <div className={styles.statValue}>{overdueTasks}</div>
-              <div className={styles.statLabel}>Geciken</div>
-            </div>
-          </div>
-
-          <div className={styles.statCard}>
-            <div className={styles.statIcon} style={{ background: 'rgba(250,204,21,0.12)', color: '#facc15' }}>
-              <BellRing size={24} />
-            </div>
-            <div className={styles.statInfo}>
-              <div className={styles.statValue}>{unreadNotifs}</div>
-              <div className={styles.statLabel}>Okunmamış Bildirim</div>
-            </div>
-          </div>
-        </div>
-
         {/* ── Main Grid: 2 columns ── */}
-        <div className={styles.mainGrid}>
-          {/* ── Görevlerim ── */}
-          <div className={styles.section}>
-            <div className={styles.sectionHeader}>
-              <h3><ListTodo size={16} /> Görevlerim <span className={styles.sectionBadge}>{sortedTasks.length}</span></h3>
-              <div className={styles.sortButtons}>
-                <button
-                  className={taskSort === 'priority' ? styles.sortBtnActive : styles.sortBtn}
-                  onClick={() => setTaskSort('priority')}
-                >
-                  Öncelik
-                </button>
-                <button
-                  className={taskSort === 'date' ? styles.sortBtnActive : styles.sortBtn}
-                  onClick={() => setTaskSort('date')}
-                >
-                  Tarih
-                </button>
+
+        <div className={styles.dashboardLayout}>
+          {/* ── SOL SÜTUN ── */}
+          <div className={styles.leftColumn}>
+            
+            {/* ── Üst Satır (Toplantılar ve Bildirimler) ── */}
+            <div className={styles.topRow}>
+              
+              {/* ── Toplantılar ── */}
+              <div className={styles.topRowSection}>
+                <div className={styles.sectionHeader}>
+                  <h3><Calendar size={16} /> Yaklaşan Toplantılar <span className={styles.sectionBadge}>{meetings.length}</span></h3>
+                </div>
+                <div className={styles.meetingList} style={{ flex: 1, overflowY: 'auto' }}>
+                  {meetings.length === 0 ? (
+                    <div className={styles.emptyState}>
+                      <Calendar size={32} />
+                      <span>Yaklaşan toplantınız yok.</span>
+                    </div>
+                  ) : meetings.map(meeting => {
+                    const d = new Date(meeting.date);
+                    const isPast = d < new Date();
+                    return (
+                      <div 
+                        key={meeting.id} 
+                        className={isPast ? `${styles.meetingItem} ${styles.pastMeeting}` : styles.meetingItem}
+                        onClick={() => openMeeting(meeting)}
+                      >
+                        <div className={styles.meetingIcon}>
+                          <Calendar size={20} />
+                        </div>
+                        <div className={styles.meetingInfo}>
+                          <div className={styles.meetingTitle}>{meeting.title}</div>
+                        </div>
+                        <div className={styles.meetingDate}>
+                          <span className={styles.meetingDateDay}>{d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' })}</span>
+                          <span className={styles.meetingDateTime}>{d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                        {isPast && (
+                          <button 
+                            className={styles.deleteBtn}
+                            onClick={(e) => handleDeleteMeeting(meeting.id, e)}
+                            title="Toplantıyı Sil"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* ── Bildirimler ── */}
+              <div className={styles.topRowSection}>
+                <div className={styles.sectionHeader}>
+                  <h3><Bell size={16} /> Bildirimler {unreadNotifs > 0 && <span className={styles.sectionBadge}>{unreadNotifs} yeni</span>}</h3>
+                </div>
+                <div className={styles.notifList} style={{ flex: 1, overflowY: 'auto' }}>
+                  {notifications.length === 0 ? (
+                    <div className={styles.emptyState}>
+                      <Bell size={32} />
+                      <span>Bildiriminiz bulunmuyor.</span>
+                    </div>
+                  ) : notifications.map(notif => (
+                    <div
+                      key={notif.id}
+                      className={notif.is_read ? styles.notifItem : styles.notifUnread}
+                      onClick={() => !notif.is_read && handleMarkNotifRead(notif.id)}
+                    >
+                      <div className={notif.is_read ? styles.notifDotRead : styles.notifDot} />
+                      <div style={{ flex: 1 }}>
+                        <div className={styles.notifContent}>{notif.content}</div>
+                        <span className={styles.notifTime}>
+                          {new Date(notif.created_at).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <button 
+                        className={styles.deleteBtn}
+                        onClick={(e) => handleDeleteNotif(notif.id, e)}
+                        title="Bildirimi Sil"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-            <div className={styles.taskList}>
-              {sortedTasks.length === 0 ? (
-                <div className={styles.emptyState}>
-                  <CheckCircle2 size={32} />
-                  <span>Atanmış göreviniz yok. Harika!</span>
-                </div>
-              ) : sortedTasks.map(task => {
-                const isOverdue = task.due_date && new Date(task.due_date) < new Date() && task.status !== 'done';
-                return (
-                  <div key={task.id} className={styles.taskItem}>
-                    <div className={styles.taskPriority} style={{ background: PRIORITY_COLORS[task.priority] || '#64748b' }} />
-                    <div className={styles.taskInfo}>
-                      <div className={styles.taskTitle}>{task.title}</div>
-                      <div className={styles.taskMeta}>
-                        {task.project && <><Folder size={10} /> {task.project.name}</>}
-                        {task.priority && <span style={{ color: PRIORITY_COLORS[task.priority], fontWeight: 600, textTransform: 'capitalize' }}>{task.priority}</span>}
-                      </div>
-                    </div>
-                    {task.due_date && (
-                      <div className={isOverdue ? styles.taskDateOverdue : styles.taskDate}>
-                        <Clock size={12} />
-                        {' '}{new Date(task.due_date).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
 
-          {/* ── Bildirimler ── */}
-          <div className={styles.section}>
-            <div className={styles.sectionHeader}>
-              <h3><Bell size={16} /> Bildirimler {unreadNotifs > 0 && <span className={styles.sectionBadge}>{unreadNotifs} yeni</span>}</h3>
-            </div>
-            <div className={styles.notifList}>
-              {notifications.length === 0 ? (
-                <div className={styles.emptyState}>
-                  <Bell size={32} />
-                  <span>Bildiriminiz bulunmuyor.</span>
-                </div>
-              ) : notifications.slice(0, 8).map(notif => (
-                <div
-                  key={notif.id}
-                  className={notif.is_read ? styles.notifItem : styles.notifUnread}
-                  onClick={() => !notif.is_read && handleMarkNotifRead(notif.id)}
-                >
-                  <div className={notif.is_read ? styles.notifDotRead : styles.notifDot} />
-                  <div>
-                    <div className={styles.notifContent}>{notif.content}</div>
-                    <span className={styles.notifTime}>
-                      {new Date(notif.created_at).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* ── Toplantılar ── */}
-          <div className={styles.section}>
-            <div className={styles.sectionHeader}>
-              <h3><Calendar size={16} /> Yaklaşan Toplantılar <span className={styles.sectionBadge}>{meetings.length}</span></h3>
-            </div>
-            <div className={styles.meetingList}>
-              {meetings.length === 0 ? (
-                <div className={styles.emptyState}>
-                  <Calendar size={32} />
-                  <span>Yaklaşan toplantınız yok.</span>
-                </div>
-              ) : meetings.slice(0, 6).map(meeting => {
-                const d = new Date(meeting.date);
-                return (
-                  <div key={meeting.id} className={styles.meetingItem}>
-                    <div className={styles.meetingIcon}>
-                      <Calendar size={20} />
-                    </div>
-                    <div className={styles.meetingInfo}>
-                      <div className={styles.meetingTitle}>{meeting.title}</div>
-                      <div className={styles.meetingMeta}>
-                        {meeting.project?.name && <><Folder size={10} /> {meeting.project.name}</>}
-                      </div>
-                    </div>
-                    <div className={styles.meetingDate}>
-                      <span className={styles.meetingDateDay}>{d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' })}</span>
-                      <span className={styles.meetingDateTime}>{d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* ── Notlarım ── */}
-          <div className={styles.section}>
-            <div className={styles.sectionHeader}>
-              <h3><StickyNote size={16} /> Notlarım <span className={styles.sectionBadge}>{notes.length}</span></h3>
-              <button className={styles.viewAll} onClick={() => setShowNoteModal(true)}>
-                <Plus size={14} /> Yeni Not
-              </button>
-            </div>
-            <div className={styles.notesGrid}>
-              {notes.map(note => {
-                const colorObj = NOTE_COLORS.find(c => c.value === note.color) || NOTE_COLORS[0];
-                return (
-                  <div
-                    key={note.id}
-                    className={note.pinned ? styles.noteCardPinned : styles.noteCard}
-                    style={{
-                      background: colorObj.bg,
-                      borderColor: note.color ? colorObj.border : undefined,
-                      borderTop: note.color ? `3px solid ${colorObj.border}` : undefined,
-                    }}
-                    onClick={() => openEditNote(note)}
+            {/* ── Görevlerim (Alt Kısım) ── */}
+            <div className={styles.tasksSection}>
+              <div className={styles.sectionHeader}>
+                <h3><ListTodo size={16} /> Görevlerim <span className={styles.sectionBadge}>{sortedTasks.length}</span></h3>
+                <div className={styles.sortButtons}>
+                  <button
+                    className={taskSort === 'priority' ? styles.sortBtnActive : styles.sortBtn}
+                    onClick={() => setTaskSort('priority')}
                   >
-                    {note.pinned && <Pin size={12} style={{ position: 'absolute', top: 10, right: 10, color: '#facc15', transform: 'rotate(45deg)' }} />}
-                    <div className={styles.noteTitle}>{note.title}</div>
-                    <div className={styles.noteContent}>{note.content}</div>
-                    <div className={styles.noteFooter}>
-                      <span className={styles.noteDate}>
-                        {new Date(note.created_at).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' })}
-                      </span>
-                      <div className={styles.noteActions}>
-                        <button
-                          className={styles.noteActionBtn}
-                          onClick={(e) => { e.stopPropagation(); handlePinNote(note); }}
-                          title={note.pinned ? 'Sabitlemeyi Kaldır' : 'Sabitle'}
-                        >
-                          <Pin size={14} />
-                        </button>
-                        <button
-                          className={styles.noteActionBtn}
-                          onClick={(e) => { e.stopPropagation(); handleDeleteNote(note.id); }}
-                          title="Sil"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                    Öncelik
+                  </button>
+                  <button
+                    className={taskSort === 'date' ? styles.sortBtnActive : styles.sortBtn}
+                    onClick={() => setTaskSort('date')}
+                  >
+                    Tarih
+                  </button>
+                </div>
+              </div>
+              <div className={styles.taskList}>
+                {sortedTasks.length === 0 ? (
+                  <div className={styles.emptyState}>
+                    <CheckCircle2 size={32} />
+                    <span>Atanmış göreviniz yok. Harika!</span>
+                  </div>
+                ) : sortedTasks.map(task => {
+                  const isOverdue = task.due_date && new Date(task.due_date) < new Date() && task.status !== 'done';
+                  return (
+                    <div 
+                      key={task.id} 
+                      className={styles.taskItem}
+                      onClick={() => openTask(task)}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <div className={styles.taskPriority} style={{ background: PRIORITY_COLORS[task.priority] || '#64748b' }} />
+                      <div className={styles.taskInfo}>
+                        <div className={styles.taskTitle}>{task.title}</div>
+                        <div className={styles.taskMeta}>
+                          {task.project && <><Folder size={10} /> {task.project.name}</>}
+                          {task.priority && <span style={{ color: PRIORITY_COLORS[task.priority], fontWeight: 600, textTransform: 'capitalize' }}>{task.priority}</span>}
+                        </div>
+                      </div>
+                      {task.due_date && (
+                        <div className={isOverdue ? styles.taskDateOverdue : styles.taskDate}>
+                          <Clock size={12} />
+                          {' '}{new Date(task.due_date).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* ── SAĞ SÜTUN (Notlarım) ── */}
+          <div className={styles.rightColumn}>
+            <div className={styles.notesSection}>
+              <div className={styles.sectionHeader}>
+                <h3><StickyNote size={16} /> Notlarım <span className={styles.sectionBadge}>{notes.length}</span></h3>
+                <button className={styles.viewAll} onClick={() => setShowNoteModal(true)}>
+                  <Plus size={14} /> Yeni Not
+                </button>
+              </div>
+              <div className={styles.notesGrid}>
+                {notes.map(note => {
+                  const colorObj = NOTE_COLORS.find(c => c.value === note.color) || NOTE_COLORS[0];
+                  return (
+                    <div
+                      key={note.id}
+                      className={note.pinned ? styles.noteCardPinned : styles.noteCard}
+                      style={{
+                        background: colorObj.bg,
+                        borderColor: note.color ? colorObj.border : undefined,
+                        borderTop: note.color ? `3px solid ${colorObj.border}` : undefined,
+                      }}
+                      onClick={() => openEditNote(note)}
+                    >
+                      {note.pinned && <Pin size={12} style={{ position: 'absolute', top: 10, right: 10, color: '#facc15', transform: 'rotate(45deg)' }} />}
+                      <div className={styles.noteTitle}>{note.title}</div>
+                      <div className={styles.noteContent}>{note.content}</div>
+                      <div className={styles.noteFooter}>
+                        <span className={styles.noteDate}>
+                          {new Date(note.created_at).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' })}
+                        </span>
+                        <div className={styles.noteActions}>
+                          <button
+                            className={styles.noteActionBtn}
+                            onClick={(e) => { e.stopPropagation(); handlePinNote(note); }}
+                            title={note.pinned ? 'Sabitlemeyi Kaldır' : 'Sabitle'}
+                          >
+                            <Pin size={14} />
+                          </button>
+                          <button
+                            className={styles.noteActionBtn}
+                            onClick={(e) => { e.stopPropagation(); handleDeleteNote(note.id); }}
+                            title="Sil"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-              <div className={styles.newNoteCard} onClick={() => { closeNoteModal(); setShowNoteModal(true); }}>
-                <Plus size={24} />
-                <span>Yeni Not Ekle</span>
+                  );
+                })}
+                <div className={styles.newNoteCard} onClick={() => { closeNoteModal(); setShowNoteModal(true); }}>
+                  <Plus size={24} />
+                  <span>Yeni Not Ekle</span>
+                </div>
               </div>
             </div>
           </div>
@@ -495,6 +565,95 @@ export default function DashboardPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Meeting Modal ── */}
+      {selectedMeeting && (
+        <div className={styles.noteModalOverlay} onClick={closeMeeting}>
+          <div className={styles.noteModal} onClick={e => e.stopPropagation()} style={{ width: '600px' }}>
+            <div className={styles.noteModalHeader}>
+              <h3><Calendar size={18} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 8 }} /> Toplantı Detayı</h3>
+              <button className={styles.noteModalClose} onClick={closeMeeting}><X size={16} /></button>
+            </div>
+            <div style={{ marginBottom: 16 }}>
+              <h4 style={{ fontSize: '1.2rem', marginBottom: 8 }}>{selectedMeeting.title}</h4>
+              {selectedMeeting.description && (
+                <p style={{ color: 'var(--text-secondary)', marginBottom: 12 }}>{selectedMeeting.description}</p>
+              )}
+              <div style={{ display: 'flex', gap: 16, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                <span><Clock size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> {new Date(selectedMeeting.date).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                {selectedMeeting.project && <span><Folder size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> {selectedMeeting.project.name}</span>}
+              </div>
+            </div>
+            
+            <hr style={{ borderColor: 'var(--border-default)', margin: '16px 0' }} />
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <h4 style={{ fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <StickyNote size={16} /> Kişisel Toplantı Notlarım
+              </h4>
+              <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', marginTop: -8 }}>
+                Sadece sizin görebileceğiniz özel not alanı (Kararlar, görevler vs.)
+              </p>
+              <textarea
+                className="input"
+                rows={6}
+                placeholder="Bu toplantıdan çıkan notlarınızı buraya yazın..."
+                value={personalNotes}
+                onChange={(e) => setPersonalNotes(e.target.value)}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+                <button 
+                  className="btn btn-primary" 
+                  onClick={handleSaveMeetingNote}
+                  disabled={isSavingMeetingNote}
+                >
+                  {isSavingMeetingNote ? 'Kaydediliyor...' : 'Notlarımı Kaydet'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Task Modal ── */}
+      {selectedTask && (
+        <div className={styles.noteModalOverlay} onClick={closeTask}>
+          <div className={styles.noteModal} onClick={e => e.stopPropagation()} style={{ width: '500px' }}>
+            <div className={styles.noteModalHeader}>
+              <h3><ListTodo size={18} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 8 }} /> Görev Detayı</h3>
+              <button className={styles.noteModalClose} onClick={closeTask}><X size={16} /></button>
+            </div>
+            <div>
+              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                <span style={{ 
+                  padding: '4px 8px', borderRadius: 4, fontSize: '0.75rem', fontWeight: 600, textTransform: 'capitalize',
+                  background: PRIORITY_COLORS[selectedTask.priority] ? `${PRIORITY_COLORS[selectedTask.priority]}20` : '#ccc',
+                  color: PRIORITY_COLORS[selectedTask.priority] || '#333'
+                }}>
+                  {selectedTask.priority}
+                </span>
+                {selectedTask.project && (
+                  <span style={{ padding: '4px 8px', borderRadius: 4, fontSize: '0.75rem', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }}>
+                    <Folder size={12} style={{ display: 'inline', marginRight: 4 }} />
+                    {selectedTask.project.name}
+                  </span>
+                )}
+              </div>
+              <h4 style={{ fontSize: '1.25rem', marginBottom: 8 }}>{selectedTask.title}</h4>
+              {selectedTask.description && (
+                <p style={{ color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.5 }}>
+                  {selectedTask.description}
+                </p>
+              )}
+              {selectedTask.due_date && (
+                <div style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Clock size={14} /> Son Tarih: {new Date(selectedTask.due_date).toLocaleDateString('tr-TR')}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

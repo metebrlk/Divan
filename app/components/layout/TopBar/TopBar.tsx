@@ -8,9 +8,10 @@ import styles from './TopBar.module.css';
 interface TopBarProps {
   title?: string;
   breadcrumb?: string;
+  leftContent?: React.ReactNode;
 }
 
-export default function TopBar({ title, breadcrumb }: TopBarProps) {
+export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [user, setUser] = useState<any>(null);
@@ -80,9 +81,18 @@ export default function TopBar({ title, breadcrumb }: TopBarProps) {
       <div className={styles.left}>
         {breadcrumb && <span className={styles.breadcrumb}>{breadcrumb}</span>}
         {title && <h1 className={styles.title}>{title}</h1>}
+        {leftContent}
       </div>
 
-      <div className={styles.center}>
+      {user && (
+        <div className={styles.center}>
+          <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--text-secondary)' }}>
+            {user.name}
+          </span>
+        </div>
+      )}
+
+      <div className={styles.right}>
         <div className={styles.searchWrapper}>
           <Search size={16} className={styles.searchIcon} />
           <input
@@ -98,10 +108,7 @@ export default function TopBar({ title, breadcrumb }: TopBarProps) {
             </button>
           )}
         </div>
-      </div>
 
-      <div className={styles.right}>
-        {/* Notifications */}
         <div className={styles.notifWrapper} ref={dropdownRef}>
           <button
             className={styles.notifBtn}

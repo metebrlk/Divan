@@ -19,6 +19,7 @@ model User {
   name              String    @db.VarChar(150)
   email             String    @unique @db.VarChar(255)
   phone             String?   @db.VarChar(20)
+  bio               String?   @db.Text
   password_hash     String    @db.VarChar(255)
   email_verified_at DateTime?
   last_login_at     DateTime?
@@ -31,7 +32,7 @@ model User {
   project_memberships ProjectMember[]
   created_teams       Team[]          @relation("TeamCreator")
   created_projects    Project[]       @relation("ProjectCreator")
-  assigned_tasks      Task[]          @relation("TaskAssignee")
+  task_assignments    TaskAssignee[]
   created_tasks       Task[]          @relation("TaskCreator")
   task_comments       TaskComment[]
   attachments         Attachment[]    @relation("AttachmentUploader")
@@ -96,6 +97,7 @@ model RolePermission {
 model Team {
   id         Int       @id @default(autoincrement())
   name       String    @db.VarChar(150)
+  team_code  String?   @unique @db.VarChar(50)
   created_by Int
   created_at DateTime  @default(now())
   updated_at DateTime? @updatedAt
@@ -105,6 +107,8 @@ model Team {
   creator  User         @relation("TeamCreator", fields: [created_by], references: [id])
   members  TeamMember[]
   projects Project[]
+  guest_in_projects ProjectGuestTeam[]
+  assigned_tasks    TaskAssignedTeam[]
   invitations Invitation[]
 
   @@map("teams")
@@ -141,6 +145,7 @@ model Project {
   team        Team            @relation(fields: [team_id], references: [id], onDelete: Cascade)
   creator     User            @relation("ProjectCreator", fields: [created_by], references: [id])
   members     ProjectMember[]
+  guest_teams ProjectGuestTeam[]
   tasks       Task[]
   labels      Label[]
   meetings    Meeting[]
@@ -164,6 +169,19 @@ model ProjectMember {
   @@map("project_members")
 }
 
+// ─── Project_Guest_Teams (Phase 2.1) ─────────
+model ProjectGuestTeam {
+  project_id Int
+  team_id    Int
+  joined_at  DateTime @default(now())
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  team    Team    @relation(fields: [team_id], references: [id], onDelete: Cascade)
+
+  @@id([project_id, team_id])
+  @@map("project_guest_teams")
+}
+
 // ─── Tasks ───────────────────────────────────
 model Task {
   id             Int       @id @default(autoincrement())
@@ -171,7 +189,6 @@ model Task {
   parent_task_id Int?      // For subtasks
   title          String    @db.VarChar(200)
   description    String?
-  assigned_to    Int?
   status         String    @db.VarChar(30) // 'todo', 'in_progress', 'review', 'done'
   priority       String?   @db.VarChar(20) // 'low', 'medium', 'high'
   due_date       DateTime?
@@ -184,12 +201,39 @@ model Task {
   project     Project       @relation(fields: [project_id], references: [id], onDelete: Cascade)
   parent_task Task?         @relation("Subtasks", fields: [parent_task_id], references: [id])
   subtasks    Task[]        @relation("Subtasks")
-  assignee    User?         @relation("TaskAssignee", fields: [assigned_to], references: [id])
   creator     User          @relation("TaskCreator", fields: [created_by], references: [id])
+  assignees   TaskAssignee[]
+  assigned_teams TaskAssignedTeam[]
   comments    TaskComment[]
   labels      TaskLabel[]
 
   @@map("tasks")
+}
+
+// ─── Task_Assignees (Phase 2.1) ──────────────
+model TaskAssignee {
+  task_id    Int
+  user_id    Int
+  assigned_at DateTime @default(now())
+
+  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([task_id, user_id])
+  @@map("task_assignees")
+}
+
+// ─── Task_Assigned_Teams (Phase 2.1) ─────────
+model TaskAssignedTeam {
+  task_id    Int
+  team_id    Int
+  assigned_at DateTime @default(now())
+
+  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  team Team @relation(fields: [team_id], references: [id], onDelete: Cascade)
+
+  @@id([task_id, team_id])
+  @@map("task_assigned_teams")
 }
 
 // ─── Task_Comments ───────────────────────────
@@ -248,14 +292,14 @@ model Attachment {
 // ─── Meetings (Phase 4) ──────────────────────
 model Meeting {
   id          Int      @id @default(autoincrement())
-  project_id  Int
+  project_id  Int?
   title       String   @db.VarChar(200)
   description String?
   date        DateTime
   created_by  Int
   created_at  DateTime @default(now())
 
-  project      Project              @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  project      Project?             @relation(fields: [project_id], references: [id], onDelete: Cascade)
   creator      User                 @relation("MeetingCreator", fields: [created_by], references: [id])
   participants MeetingParticipant[]
   comments     MeetingComment[]
@@ -264,9 +308,10 @@ model Meeting {
 }
 
 model MeetingParticipant {
-  meeting_id Int
-  user_id    Int
-  attended   Boolean @default(false)
+  meeting_id     Int
+  user_id        Int
+  attended       Boolean @default(false)
+  personal_notes String? @db.Text
 
   meeting Meeting @relation(fields: [meeting_id], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)

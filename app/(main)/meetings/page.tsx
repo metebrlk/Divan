@@ -14,8 +14,8 @@ export default function GlobalMeetingsPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState('');
-  const [selectedProjectId, setSelectedProjectId] = useState('');
-  const [selectedTeamId, setSelectedTeamId] = useState('');
+  const [selectedProjectIds, setSelectedProjectIds] = useState<number[]>([]);
+  const [selectedTeamIds, setSelectedTeamIds] = useState<number[]>([]);
   const [notifyOnlyManagers, setNotifyOnlyManagers] = useState(false);
   const [teams, setTeams] = useState<any[]>([]);
 
@@ -65,8 +65,8 @@ export default function GlobalMeetingsPage() {
           title,
           description,
           date,
-          project_id: selectedProjectId || null,
-          team_id: selectedTeamId,
+          project_ids: selectedProjectIds,
+          team_ids: selectedTeamIds,
           notify_only_managers: notifyOnlyManagers,
           created_by: currentUser.id
         })
@@ -76,8 +76,8 @@ export default function GlobalMeetingsPage() {
         setTitle('');
         setDescription('');
         setDate('');
-        setSelectedProjectId('');
-        setSelectedTeamId('');
+        setSelectedProjectIds([]);
+        setSelectedTeamIds([]);
         setNotifyOnlyManagers(false);
         fetchMeetings(currentUser);
       }
@@ -156,39 +156,52 @@ export default function GlobalMeetingsPage() {
         <div className={styles.detailOverlay} onClick={() => setIsCreating(false)}>
           <div className={styles.modalPanel} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '24px' }}>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'white' }}>Yeni Toplantı Planla</h3>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)' }}>Yeni Toplantı Planla</h3>
               <button className={styles.detailClose} onClick={() => setIsCreating(false)}>X</button>
             </div>
             
             <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div style={{ display: 'flex', gap: '16px' }}>
                 <div style={{ flex: 1 }}>
-                  <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>Ekip Seçimi (Zorunlu)</label>
-                  <select 
-                    className="input" 
-                    value={selectedTeamId} 
-                    onChange={e => setSelectedTeamId(e.target.value)}
-                    required
-                  >
-                    <option value="">Ekip Seçin</option>
+                  <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>Ekip Seçimi</label>
+                  <div className="input" style={{ maxHeight: '150px', overflowY: 'auto', padding: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {teams.map(t => (
-                      <option key={t.id} value={t.id}>{t.name}</option>
+                      <label key={t.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.875rem', color: 'var(--text-primary)' }}>
+                        <input 
+                          type="checkbox"
+                          checked={selectedTeamIds.includes(t.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) setSelectedTeamIds([...selectedTeamIds, t.id]);
+                            else setSelectedTeamIds(selectedTeamIds.filter(id => id !== t.id));
+                          }}
+                          style={{ width: '16px', height: '16px', accentColor: 'var(--accent-primary)' }}
+                        />
+                        {t.name}
+                      </label>
                     ))}
-                  </select>
+                    {teams.length === 0 && <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Ekip bulunamadı.</span>}
+                  </div>
                 </div>
                 
                 <div style={{ flex: 1 }}>
-                  <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>Proje (İsteğe Bağlı)</label>
-                  <select 
-                    className="input" 
-                    value={selectedProjectId} 
-                    onChange={e => setSelectedProjectId(e.target.value)}
-                  >
-                    <option value="">Proje Seçin</option>
+                  <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>Proje Seçimi</label>
+                  <div className="input" style={{ maxHeight: '150px', overflowY: 'auto', padding: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {projects.map(p => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
+                      <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.875rem', color: 'var(--text-primary)' }}>
+                        <input 
+                          type="checkbox"
+                          checked={selectedProjectIds.includes(p.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) setSelectedProjectIds([...selectedProjectIds, p.id]);
+                            else setSelectedProjectIds(selectedProjectIds.filter(id => id !== p.id));
+                          }}
+                          style={{ width: '16px', height: '16px', accentColor: 'var(--accent-primary)' }}
+                        />
+                        {p.name}
+                      </label>
                     ))}
-                  </select>
+                    {projects.length === 0 && <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Proje bulunamadı.</span>}
+                  </div>
                 </div>
               </div>
               
@@ -208,6 +221,7 @@ export default function GlobalMeetingsPage() {
                 <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>Tarih ve Saat</label>
                 <input 
                   type="datetime-local" 
+                  max="9999-12-31T23:59"
                   className="input" 
                   value={date}
                   onChange={e => setDate(e.target.value)}
@@ -235,13 +249,13 @@ export default function GlobalMeetingsPage() {
                   style={{ width: '16px', height: '16px', accentColor: 'var(--accent-primary)' }}
                 />
                 <label htmlFor="notifyManagers" style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
-                  Sadece yöneticilere mail ve bildirim gitsin (Tüm ekibe gitmesin)
+                  Sadece yöneticilere mail ve bildirim gitsin
                 </label>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '12px' }}>
                 <button type="button" className="btn btn-secondary" onClick={() => setIsCreating(false)}>İptal</button>
-                <button type="submit" className="btn btn-primary" disabled={!title || !date || !selectedTeamId}>Oluştur</button>
+                <button type="submit" className="btn btn-primary" disabled={!title || !date || (selectedTeamIds.length === 0 && selectedProjectIds.length === 0)}>Oluştur</button>
               </div>
             </form>
           </div>
@@ -363,8 +377,8 @@ function MeetingDetailPanel({ meeting, currentUser, onClose, onUpdate }: any) {
           <div className={styles.detailSection}>
             <h4>Katılımcılar</h4>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              {meeting.participants?.length > 0 ? meeting.participants.map((p: any) => (
-                <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.05)', padding: '4px 10px', borderRadius: '20px', fontSize: '0.8125rem' }}>
+              {meeting.participants?.length > 0 ? meeting.participants.map((p: any, i: number) => (
+                <div key={p.id || i} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.05)', padding: '4px 10px', borderRadius: '20px', fontSize: '0.8125rem' }}>
                   <User size={12} color="var(--accent-primary)" />
                   {p.user?.name || 'Bilinmeyen Kullanıcı'}
                 </div>

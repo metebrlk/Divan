@@ -27,22 +27,37 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: 'Bu ekibe erişim yetkiniz yok' }, { status: 403 });
       }
       
-      whereClause.team_id = tId;
-      whereClause.OR = [
-        { visibility: 'public' },
-        { members: { some: { user_id: uId } } }
+      whereClause.AND = [
+        {
+          OR: [
+            { team_id: tId },
+            { guest_teams: { some: { team_id: tId } } }
+          ]
+        },
+        {
+          OR: [
+            { members: { some: { user_id: uId } } }
+          ]
+        }
       ];
+
+      if (teamMember.role_id < 5) {
+        whereClause.AND[1].OR.push({ visibility: 'public' });
+      }
     } else {
       // Fetch ALL projects across all teams that the user is a member of, or public projects in teams they belong to
-      // For simplicity, let's just fetch projects where user is a ProjectMember OR where the project is public AND user is a TeamMember of that project's team.
       
-      // Get teams user is part of
-      const userTeams = await prisma.teamMember.findMany({ where: { user_id: uId }, select: { team_id: true } });
+      // Get teams user is part of (excluding Kısıtlı role)
+      const userTeams = await prisma.teamMember.findMany({ 
+        where: { user_id: uId, role_id: { lt: 5 } }, 
+        select: { team_id: true } 
+      });
       const teamIds = userTeams.map(t => t.team_id);
 
       whereClause.OR = [
         { members: { some: { user_id: uId } } },
-        { team_id: { in: teamIds }, visibility: 'public' }
+        { team_id: { in: teamIds }, visibility: 'public' },
+        { guest_teams: { some: { team_id: { in: teamIds } } }, visibility: 'public' }
       ];
     }
 

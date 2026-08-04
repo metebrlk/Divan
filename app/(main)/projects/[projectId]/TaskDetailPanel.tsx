@@ -8,6 +8,7 @@ export default function TaskDetailPanel({
   onUpdate,
   onDelete,
   teamMembers,
+  projectTeams,
   currentUser,
 }: {
   task: any;
@@ -15,6 +16,7 @@ export default function TaskDetailPanel({
   onUpdate: () => void;
   onDelete: (id: string) => void;
   teamMembers: any[];
+  projectTeams: any[];
   currentUser: any;
 }) {
   const [isDeleting, setIsDeleting] = useState(false);
@@ -134,7 +136,7 @@ export default function TaskDetailPanel({
       await fetch(`/api/tasks/${task.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ [field]: value })
+        body: JSON.stringify({ [field]: value, current_user_id: currentUser.id })
       });
       onUpdate();
     } catch (e) {
@@ -241,55 +243,88 @@ export default function TaskDetailPanel({
             </div>
 
             <div className={styles.metaItem} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
-              <span className={styles.metaLabel}><User size={14} /> Atanan</span>
+              <span className={styles.metaLabel}><User size={14} /> Atananlar (Kişi/Ekip)</span>
               
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                {task.assignee ? (
+                {task.assignees?.map((a: any) => (
                   <span 
+                    key={a.id || a.user?.id}
                     className="badge" 
-                    style={{ 
-                      background: 'var(--primary)', 
-                      color: 'white', 
-                      cursor: isAdmin ? 'pointer' : 'default',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      padding: '4px 8px'
-                    }}
-                    onClick={() => {
-                      if (isAdmin) handlePatch('assigned_to', null);
-                    }}
-                    title={isAdmin ? "Atamayı kaldırmak için tıklayın" : ""}
+                    style={{ background: 'var(--primary)', color: 'white', display: 'flex', alignItems: 'center', gap: '4px', padding: '4px 8px' }}
                   >
-                    {task.assignee.name} {isAdmin && <X size={12} />}
+                    👤 {a.name || a.user?.name}
+                    {isAdmin && (
+                      <X size={12} style={{cursor:'pointer'}} onClick={() => {
+                        const current = task.assignees.map((x:any)=>x.id || x.user?.id);
+                        handlePatch('assignees', current.filter((id:number)=>id !== (a.id || a.user?.id)));
+                      }} />
+                    )}
                   </span>
-                ) : (
+                ))}
+                {task.assigned_teams?.map((at: any) => (
+                  <span 
+                    key={`team-${at.id || at.team?.id}`}
+                    className="badge" 
+                    style={{ background: '#f59e0b', color: 'white', display: 'flex', alignItems: 'center', gap: '4px', padding: '4px 8px' }}
+                  >
+                    👥 {at.name || at.team?.name}
+                    {isAdmin && (
+                      <X size={12} style={{cursor:'pointer'}} onClick={() => {
+                        const current = task.assigned_teams.map((x:any)=>x.id || x.team?.id);
+                        handlePatch('assigned_teams', current.filter((id:number)=>id !== (at.id || at.team?.id)));
+                      }} />
+                    )}
+                  </span>
+                ))}
+                {(!task.assignees?.length && !task.assigned_teams?.length) && (
                   <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Atanmamış</span>
                 )}
               </div>
 
-              {isAdmin && !isAssigning && !task.assignee && (
+              {isAdmin && !isAssigning && (
                 <button className="btn btn-secondary btn-sm" onClick={() => setIsAssigning(true)}>
-                  + Kullanıcı Ata
+                  + Atama Ekle
                 </button>
               )}
 
               {isAdmin && isAssigning && (
-                <select
-                  autoFocus
-                  className="select select-sm"
-                  value=""
-                  onChange={e => {
-                    handlePatch('assigned_to', e.target.value === '' ? null : Number(e.target.value));
-                    setIsAssigning(false);
-                  }}
-                  onBlur={() => setIsAssigning(false)}
-                >
-                  <option value="" disabled>Kullanıcı Seç...</option>
-                  {teamMembers.filter(m => m.role && m.role.id < 4).map((m: any) => (
-                    <option key={m.user.id} value={m.user.id}>{m.user.name}</option>
-                  ))}
-                </select>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <select
+                    className="select select-sm"
+                    value=""
+                    onChange={e => {
+                      if (e.target.value) {
+                        const id = Number(e.target.value);
+                        const current = task.assignees?.map((x:any)=>x.id || x.user?.id) || [];
+                        if (!current.includes(id)) handlePatch('assignees', [...current, id]);
+                      }
+                      setIsAssigning(false);
+                    }}
+                  >
+                    <option value="" disabled>Kişi Ekle...</option>
+                    {teamMembers.filter(m => m.role && m.role.id < 4).map((m: any) => (
+                      <option key={`user-${m.user.id}`} value={m.user.id}>{m.user.name}</option>
+                    ))}
+                  </select>
+                  <select
+                    className="select select-sm"
+                    value=""
+                    onChange={e => {
+                      if (e.target.value) {
+                        const id = Number(e.target.value);
+                        const current = task.assigned_teams?.map((x:any)=>x.id || x.team?.id) || [];
+                        if (!current.includes(id)) handlePatch('assigned_teams', [...current, id]);
+                      }
+                      setIsAssigning(false);
+                    }}
+                  >
+                    <option value="" disabled>Ekip Ekle...</option>
+                    {projectTeams?.map((t: any) => (
+                      <option key={`team-${t.id}`} value={t.id}>{t.name} ({t.role === 'owner' ? 'Ana Ekip' : 'Misafir'})</option>
+                    ))}
+                  </select>
+                  <button className="btn btn-secondary btn-sm" onClick={() => setIsAssigning(false)} style={{marginTop:'4px'}}>İptal</button>
+                </div>
               )}
             </div>
 
@@ -297,6 +332,7 @@ export default function TaskDetailPanel({
               <span className={styles.metaLabel}><Calendar size={14} /> Son Tarih</span>
               <input
                 type="date"
+                max="9999-12-31"
                 className="input"
                 style={{ padding: '4px 8px', fontSize: '13px' }}
                 value={task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : ''}

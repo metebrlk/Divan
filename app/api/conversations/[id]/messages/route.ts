@@ -65,6 +65,40 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       },
     });
 
+    // Handle Notifications (Debounced)
+    const conv = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: { participants: true }
+    });
+
+    if (conv) {
+      for (const p of conv.participants) {
+        if (p.user_id !== parseInt(senderId)) {
+          const existingNotif = await prisma.notification.findFirst({
+            where: {
+              user_id: p.user_id,
+              type: 'new_message',
+              related_entity_id: conversationId,
+              is_read: false
+            }
+          });
+
+          if (!existingNotif) {
+            await prisma.notification.create({
+              data: {
+                user_id: p.user_id,
+                content: `${newMessage.sender.name} size yeni bir mesaj gönderdi.`,
+                type: 'new_message',
+                related_entity_type: 'conversation',
+                related_entity_id: conversationId,
+                email_sent: true
+              }
+            });
+          }
+        }
+      }
+    }
+
     // Update conversation's updated_at (Wait, Conversation has created_at, but we can just use the latest message sent_at for ordering)
     
     return NextResponse.json(newMessage, { status: 201 });

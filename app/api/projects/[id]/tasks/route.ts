@@ -24,14 +24,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const isProjectMember = project.members.some(m => m.user_id === uId);
     const isTeamMember = project.team.members.some(m => m.user_id === uId);
     
-    if (project.visibility !== 'public' && !isProjectMember && !isTeamMember) {
-      return NextResponse.json({ error: 'Bu projeye erişim yetkiniz yok' }, { status: 403 });
+    if (project.visibility !== 'public' && !isProjectMember) {
+      return NextResponse.json({ error: 'Bu projeye erişim yetkiniz yok (Kısıtlı)' }, { status: 403 });
     }
 
     const tasks = await prisma.task.findMany({
       where: { project_id: projectId },
       include: {
-        assignee: { select: { id: true, name: true, email: true } },
+        assignees: { include: { user: { select: { id: true, name: true, email: true } } } },
+        assigned_teams: { include: { team: { select: { id: true, name: true } } } },
         labels: { include: { label: true } },
         comments: {
           include: { user: { select: { id: true, name: true } } },
@@ -56,7 +57,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!projectId) return NextResponse.json({ error: 'Geçersiz proje ID' }, { status: 400 });
 
     const body = await request.json();
-    const { title, description, assigned_to, status, priority, due_date, created_by } = body;
+    const { title, description, assignees, assigned_teams, status, priority, due_date, created_by } = body;
 
     if (!title || !created_by) {
       return NextResponse.json({ error: 'Başlık ve oluşturan kişi zorunludur' }, { status: 400 });
@@ -71,9 +72,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!project) return NextResponse.json({ error: 'Proje bulunamadı' }, { status: 404 });
     
     // Yalnızca projeye açıkça eklenen kişiler (İzleyici hariç) görev oluşturabilir
-    const isProjectMember = project.members.some(m => m.user_id === uId);
-    if (!isProjectMember) {
-      return NextResponse.json({ error: 'İzleyici rolündesiniz, görev ekleyemezsiniz' }, { status: 403 });
+    const pm = project.members.find(m => m.user_id === uId);
+    if (!pm || pm.role_id >= 4) {
+      return NextResponse.json({ error: 'İzleyici veya Kısıtlı rolündesiniz, görev ekleyemezsiniz' }, { status: 403 });
     }
 
     const newTask = await prisma.task.create({
@@ -81,42 +82,73 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         project_id: projectId,
         title,
         description: description || null,
-        assigned_to: assigned_to ? Number(assigned_to) : null,
         status: status || 'todo',
         priority: priority || 'medium',
         due_date: due_date ? new Date(due_date) : null,
         created_by: uId,
+        assignees: assignees && assignees.length > 0 ? {
+          create: assignees.map((id: number) => ({ user_id: id }))
+        } : undefined,
+        assigned_teams: assigned_teams && assigned_teams.length > 0 ? {
+          create: assigned_teams.map((id: number) => ({ team_id: id }))
+        } : undefined,
       },
       include: {
-        assignee: { select: { id: true, name: true, email: true } },
+        assignees: { include: { user: { select: { id: true, name: true, email: true } } } },
+        assigned_teams: { include: { team: { select: { id: true, name: true } } } },
         labels: { include: { label: true } },
         comments: true,
       }
     });
 
-    if (newTask.assignee && newTask.assigned_to !== uId) {
+    if (assignees && assignees.length > 0) {
       const creator = await prisma.user.findUnique({ where: { id: uId } });
-      const creatorName = creator?.name || 'Bir kullanıcı';
-      
-      // 1. Create In-App Notification
-      await prisma.notification.create({
-        data: {
-          user_id: newTask.assigned_to!,
-          content: `${creatorName} size ${project.name} projesinde "${newTask.title}" görevini atadı.`,
-          type: 'task_assigned',
-          related_entity_type: 'task',
-          related_entity_id: newTask.id,
-          email_sent: true
-        }
+      let roleName = 'Yönetici';
+      const projMem = await prisma.projectMember.findFirst({
+        where: { project_id: project.id, user_id: uId },
+        include: { role: true }
       });
+      if (projMem) {
+        roleName = projMem.role.name;
+      } else {
+        const teamMem = await prisma.teamMember.findFirst({
+          where: { team_id: project.team_id, user_id: uId },
+          include: { role: true }
+        });
+        if (teamMem) roleName = teamMem.role.name;
+      }
+      
+      const creatorName = creator?.name ? `${creator.name} (${roleName})` : `Bir yönetici`;
+      
+      const priorityMap: any = { urgent: 'Acil', high: 'Yüksek', medium: 'Orta', low: 'Düşük' };
+      const priorityText = newTask.priority ? ` [${priorityMap[newTask.priority] || newTask.priority}] öncelikle` : '';
 
-      // 2. Send Real Email (via SMTP or Ethereal)
-      await sendTaskAssignmentEmail(
-        newTask.assignee.email,
-        newTask.title,
-        project.name,
-        creatorName
-      );
+      for (const assigneeId of assignees) {
+        if (assigneeId !== uId) {
+          const userObj = newTask.assignees.find(a => a.user_id === assigneeId)?.user;
+          if (userObj) {
+            // 1. Create In-App Notification
+            await prisma.notification.create({
+              data: {
+                user_id: assigneeId,
+                content: `${creatorName} size ${project.name} projesinde "${newTask.title}" görevini${priorityText} atadı.`,
+                type: 'task_assigned',
+                related_entity_type: 'task',
+                related_entity_id: newTask.id,
+                email_sent: true
+              }
+            });
+
+            // 2. Send Real Email (via SMTP or Ethereal)
+            await sendTaskAssignmentEmail(
+              userObj.email,
+              newTask.title,
+              project.name,
+              creatorName
+            );
+          }
+        }
+      }
     }
 
     return NextResponse.json(newTask, { status: 201 });

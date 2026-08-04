@@ -17,47 +17,87 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (body.description !== undefined) updateData.description = body.description;
     if (body.status !== undefined) updateData.status = body.status;
     if (body.priority !== undefined) updateData.priority = body.priority;
-    if (body.assigned_to !== undefined) updateData.assigned_to = body.assigned_to ? Number(body.assigned_to) : null;
     if (body.due_date !== undefined) updateData.due_date = body.due_date ? new Date(body.due_date) : null;
+    if (body.assignees !== undefined) {
+      updateData.assignees = {
+        deleteMany: {},
+        create: body.assignees.map((id: number) => ({ user_id: id }))
+      };
+    }
+    if (body.assigned_teams !== undefined) {
+      updateData.assigned_teams = {
+        deleteMany: {},
+        create: body.assigned_teams.map((id: number) => ({ team_id: id }))
+      };
+    }
 
-    // Fetch current task to compare assigned_to
-    const currentTask = await prisma.task.findUnique({ where: { id: taskId }, include: { project: true } });
+    // Fetch current task to compare assignees if we want to send notifications
+    const currentTask = await prisma.task.findUnique({ where: { id: taskId }, include: { project: true, assignees: true } });
     if (!currentTask) return NextResponse.json({ error: 'Görev bulunamadı' }, { status: 404 });
 
     const updatedTask = await prisma.task.update({
       where: { id: taskId },
       data: updateData,
       include: {
-        assignee: { select: { id: true, name: true, email: true } },
+        assignees: { include: { user: { select: { id: true, name: true, email: true } } } },
+        assigned_teams: { include: { team: { select: { id: true, name: true } } } },
         labels: { include: { label: true } },
       }
     });
 
-    // If assignee was changed to a new user
-    if (updateData.assigned_to !== undefined && updateData.assigned_to !== null && updateData.assigned_to !== currentTask.assigned_to) {
-      if (updatedTask.assignee) {
-        // Try to get currentUser from request headers if possible, otherwise fallback
-        const assignerName = 'Bir yönetici'; 
-        
-        // 1. In-App Notification
-        await prisma.notification.create({
-          data: {
-            user_id: updatedTask.assigned_to!,
-            content: `${assignerName} size ${currentTask.project?.name || 'bir'} projesinde "${updatedTask.title}" görevini atadı.`,
-            type: 'task_assigned',
-            related_entity_type: 'task',
-            related_entity_id: updatedTask.id,
-            email_sent: true
+    // If assignees were changed
+    if (body.assignees !== undefined) {
+      const currentAssigneeIds = currentTask.assignees.map(a => a.user_id);
+      const newAssigneeIds = body.assignees.filter((id: number) => !currentAssigneeIds.includes(id));
+      
+      let assignerNameStr = 'Bir yönetici';
+      if (body.current_user_id) {
+        const creator = await prisma.user.findUnique({ where: { id: Number(body.current_user_id) } });
+        if (creator) {
+          let roleName = 'Yönetici';
+          if (currentTask.project_id) {
+            const projMem = await prisma.projectMember.findFirst({
+              where: { project_id: currentTask.project_id, user_id: creator.id },
+              include: { role: true }
+            });
+            if (projMem) {
+              roleName = projMem.role.name;
+            } else if (currentTask.project?.team_id) {
+              const teamMem = await prisma.teamMember.findFirst({
+                where: { team_id: currentTask.project.team_id, user_id: creator.id },
+                include: { role: true }
+              });
+              if (teamMem) roleName = teamMem.role.name;
+            }
           }
-        });
+          assignerNameStr = `${creator.name} (${roleName})`;
+        }
+      }
 
-        // 2. Email
-        await sendTaskAssignmentEmail(
-          updatedTask.assignee.email,
-          updatedTask.title,
-          currentTask.project?.name || 'Proje',
-          assignerName
-        );
+      const priorityMap: any = { urgent: 'Acil', high: 'Yüksek', medium: 'Orta', low: 'Düşük' };
+      const priorityText = updatedTask.priority ? ` [${priorityMap[updatedTask.priority] || updatedTask.priority}] öncelikle` : '';
+
+      for (const uId of newAssigneeIds) {
+        const userObj = updatedTask.assignees.find(a => a.user_id === uId)?.user;
+        if (userObj && uId !== Number(body.current_user_id)) {
+          await prisma.notification.create({
+            data: {
+              user_id: uId,
+              content: `${assignerNameStr} size ${currentTask.project?.name || 'bir'} projesinde "${updatedTask.title}" görevini${priorityText} atadı.`,
+              type: 'task_assigned',
+              related_entity_type: 'task',
+              related_entity_id: updatedTask.id,
+              email_sent: true
+            }
+          });
+
+          await sendTaskAssignmentEmail(
+            userObj.email,
+            updatedTask.title,
+            currentTask.project?.name || 'Proje',
+            assignerNameStr
+          );
+        }
       }
     }
 

@@ -56,9 +56,12 @@ export async function POST(request: Request) {
       );
     }
 
+    const team_code = 'TEAM-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+
     const team = await prisma.team.create({
       data: {
         name,
+        team_code,
         created_by,
         members: {
           create: {

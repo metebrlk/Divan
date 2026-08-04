@@ -14,12 +14,19 @@ export async function GET(request: Request) {
 
     const where: any = { deleted_at: null };
     if (projectId) where.project_id = parseInt(projectId);
-    if (userId) where.assigned_to = parseInt(userId);
+    if (userId) {
+      const uId = parseInt(userId);
+      where.OR = [
+        { assignees: { some: { user_id: uId } } },
+        { assigned_teams: { some: { team: { members: { some: { user_id: uId } } } } } }
+      ];
+    }
 
     const tasks = await prisma.task.findMany({
       where,
       include: {
-        assignee: { select: { id: true, name: true, email: true } },
+        assignees: { include: { user: { select: { id: true, name: true, email: true } } } },
+        assigned_teams: { include: { team: { select: { id: true, name: true } } } },
         creator: { select: { id: true, name: true } },
         project: { select: { id: true, name: true } },
         labels: { include: { label: true } },
@@ -39,7 +46,7 @@ export async function GET(request: Request) {
 // POST /api/tasks — Create a new task
 export async function POST(request: Request) {
   try {
-    const { project_id, title, description, status, priority, due_date, assigned_to, created_by, parent_task_id } = await request.json();
+    const { project_id, title, description, status, priority, due_date, assignees, assigned_teams, created_by, parent_task_id } = await request.json();
 
     if (!project_id || !title || !created_by) {
       return NextResponse.json({ error: 'project_id, title, and created_by are required.' }, { status: 400 });
@@ -53,12 +60,18 @@ export async function POST(request: Request) {
         status: status || 'todo',
         priority: priority || null,
         due_date: due_date ? new Date(due_date) : null,
-        assigned_to: assigned_to ? parseInt(assigned_to) : null,
         created_by: parseInt(created_by),
         parent_task_id: parent_task_id ? parseInt(parent_task_id) : null,
+        assignees: assignees && assignees.length > 0 ? {
+          create: assignees.map((id: number) => ({ user_id: id }))
+        } : undefined,
+        assigned_teams: assigned_teams && assigned_teams.length > 0 ? {
+          create: assigned_teams.map((id: number) => ({ team_id: id }))
+        } : undefined,
       },
       include: {
-        assignee: { select: { id: true, name: true, email: true } },
+        assignees: { include: { user: { select: { id: true, name: true, email: true } } } },
+        assigned_teams: { include: { team: { select: { id: true, name: true } } } },
         creator: { select: { id: true, name: true } },
         labels: { include: { label: true } },
         subtasks: true,

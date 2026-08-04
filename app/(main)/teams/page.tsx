@@ -12,6 +12,7 @@ export type Team = {
   name: string;
   description: string;
   color: string;
+  team_code?: string;
   members: any[];
   projects?: any[];
   _count?: { projects: number };
@@ -38,6 +39,7 @@ export default function TeamsPage() {
               id: t.id,
               name: t.name,
               description: t.description || '',
+              team_code: t.team_code,
               color: '#6366f1',      // Removed from DB, defaulting for UI
               members: t.members?.map((m: any) => ({
                 role: m.role,
@@ -132,10 +134,15 @@ export default function TeamsPage() {
               href={`/teams/${team.id}`}
               className={`${styles.teamCard} animate-slide-up delay-${i + 1}`}
             >
-              <div className={styles.cardHeader}>
+              <div className={styles.cardHeader} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div className={styles.teamIcon} style={{ background: team.color }}>
                   {team.name.charAt(0)}
                 </div>
+                {team.team_code && (
+                  <div style={{ fontSize: '11px', background: 'var(--bg-secondary)', padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--border-color)', color: 'var(--text-color)' }}>
+                    Kod: <strong>{team.team_code}</strong>
+                  </div>
+                )}
               </div>
 
               <h3 className={styles.teamName}>{team.name}</h3>

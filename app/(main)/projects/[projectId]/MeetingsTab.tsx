@@ -95,6 +95,7 @@ export default function MeetingsTab({
             />
             <input
               type="datetime-local"
+              max="9999-12-31T23:59"
               className="input"
               value={date}
               onChange={e => setDate(e.target.value)}

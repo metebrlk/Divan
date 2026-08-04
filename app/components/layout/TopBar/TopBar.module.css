@@ -12,8 +12,9 @@
 }
 
 .left {
-  display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
   min-width: 0;
 }
 
@@ -32,13 +33,12 @@
   flex: 1;
   display: flex;
   justify-content: center;
-  max-width: 480px;
-  margin: 0 auto;
+  align-items: center;
 }
 
 .searchWrapper {
   position: relative;
-  width: 100%;
+  width: 360px;
 }
 
 .searchIcon {
@@ -94,7 +94,8 @@
 .right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
+  margin-left: auto;
 }
 
 /* ── Notifications ── */

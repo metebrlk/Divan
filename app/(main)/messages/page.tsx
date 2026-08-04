@@ -12,6 +12,8 @@ export default function MessagesPage() {
   const [activeConversation, setActiveConversation] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [inputValue, setInputValue] = useState('');
+  const [searchEmail, setSearchEmail] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
   
   const socketRef = useRef<Socket | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -71,9 +73,11 @@ export default function MessagesPage() {
 
   const fetchUsers = async () => {
     try {
-      const res = await fetch('/api/users');
+      const res = await fetch(`/api/messages/contacts?userId=${currentUser?.id}`);
       const data = await res.json();
-      setUsers(data.filter((u: any) => u.id !== currentUser?.id));
+      if (Array.isArray(data)) {
+        setUsers(data.filter((u: any) => u.id !== currentUser?.id));
+      }
     } catch (e) {
       console.error(e);
     }
@@ -169,6 +173,33 @@ export default function MessagesPage() {
     return conv.participants.find((p: any) => p.user_id !== currentUser?.id)?.user;
   };
 
+  const handleSearchEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchEmail.trim() || !currentUser) return;
+    setIsSearching(true);
+    try {
+      const res = await fetch(`/api/messages/contacts?userId=${currentUser.id}&email=${searchEmail}`);
+      const data = await res.json();
+      if (res.ok) {
+        await fetchUsers();
+        await fetchConversations();
+        setSearchEmail('');
+        
+        // Find existing or new conversation and select it
+        const convRes = await fetch(`/api/conversations?userId=${currentUser.id}`);
+        const allConvs = await convRes.json();
+        const found = allConvs.find((c: any) => c.id === data.conversationId);
+        if (found) setActiveConversation(found);
+      } else {
+        alert(data.error || 'Kullanıcı bulunamadı.');
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
   if (!currentUser) return null;
 
   return (
@@ -177,11 +208,20 @@ export default function MessagesPage() {
       <div className={styles.sidebar}>
         <div className={styles.sidebarHeader}>
           <h2>Mesajlar</h2>
-          <input 
-            type="text" 
-            placeholder="Kişi ara..." 
-            className={styles.searchInput}
-          />
+          <form onSubmit={handleSearchEmail} style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+            <input 
+              type="email" 
+              placeholder="Mail adresini girin..." 
+              className="input input-sm"
+              style={{ flex: 1 }}
+              value={searchEmail}
+              onChange={e => setSearchEmail(e.target.value)}
+              required
+            />
+            <button type="submit" className="btn btn-primary btn-sm" disabled={isSearching}>
+              Bul
+            </button>
+          </form>
         </div>
         <div className={styles.userList}>
           {users.map(user => (

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import {
   Settings,
   Users,
@@ -22,6 +22,7 @@ export type Team = {
   name: string;
   description: string;
   color: string;
+  team_code?: string;
   members: any[];
   projects?: any[];
   createdAt: string;
@@ -41,6 +42,7 @@ export type Project = {
 
 export default function TeamDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const teamId = params.teamId as string;
 
   const [teamInfo, setTeamInfo] = useState<Team | undefined>(undefined);
@@ -56,6 +58,9 @@ export default function TeamDetailPage() {
   const [projectVisibility, setProjectVisibility] = useState<'public' | 'private'>('public');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const [isUpdatingRole, setIsUpdatingRole] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+
   // Invite Modal State
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteRole, setInviteRole] = useState(3);
@@ -64,6 +69,12 @@ export default function TeamDetailPage() {
 
   const storedUserStr = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
   const currentUser = storedUserStr ? JSON.parse(storedUserStr) : null;
+
+  const myTeamRoleId = useMemo(() => {
+    if (!currentUser || !teamInfo) return 4;
+    const me = teamInfo.members.find(m => m.user?.id === currentUser.id);
+    return me ? me.role_id : 4;
+  }, [currentUser, teamInfo]);
 
   const myTeamRole = useMemo(() => {
     if (!currentUser || !teamInfo) return '';
@@ -86,9 +97,11 @@ export default function TeamDetailPage() {
             id: found.id,
             name: found.name,
             description: found.description || '',
+            team_code: found.team_code,
             color: '#6366f1',
             members: found.members?.map((m: any) => ({
               role: m.role.name,
+              role_id: m.role.id,
               user: m.user,
               joinedAt: m.joined_at,
             })) || [],
@@ -240,6 +253,51 @@ export default function TeamDetailPage() {
     }
   };
 
+  const handleUpdateRole = async (targetUserId: number, newRoleId: number) => {
+    if (!currentUser) return;
+    setIsUpdatingRole(true);
+    try {
+      const res = await fetch(`/api/teams/${teamId}/members`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          target_user_id: targetUserId,
+          current_user_id: currentUser.id,
+          new_role_id: newRoleId
+        })
+      });
+      if (res.ok) {
+        await fetchTeamData();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Rol güncellenemedi.');
+      }
+    } catch (err) {
+      console.error('Update role error:', err);
+    } finally {
+      setIsUpdatingRole(false);
+    }
+  };
+
+  const handleKickMember = async (targetUserId: number) => {
+    if (!confirm('Bu kişiyi ekipten atmak istediğinize emin misiniz?')) return;
+    if (!currentUser) return;
+    setOpenMenuId(null);
+    try {
+      const res = await fetch(`/api/teams/${teamId}/members?target_user_id=${targetUserId}&current_user_id=${currentUser.id}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        await fetchTeamData();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Kişi atılamadı.');
+      }
+    } catch (err) {
+      console.error('Kick member error:', err);
+    }
+  };
+
   const copyToClipboard = () => {
     navigator.clipboard.writeText(inviteLink);
     setCopied(true);
@@ -277,8 +335,21 @@ export default function TeamDetailPage() {
               {team.name.charAt(0)}
             </div>
             <div className={styles.bannerInfo}>
-              <div className={styles.bannerTitleRow}>
-                <h2>{team.name}</h2>
+              <div className={styles.bannerTitleRow} style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                <h2 style={{ margin: 0 }}>{team.name}</h2>
+                {team.team_code && (myTeamRole === 'Admin' || myTeamRole === 'Project Manager') && (
+                  <span className="badge" style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-color)', display: 'flex', gap: '6px', alignItems: 'center', padding: '6px 10px' }}>
+                    Kod: <strong>{team.team_code}</strong>
+                    <Copy 
+                      size={14} 
+                      style={{ cursor: 'pointer', opacity: 0.7 }} 
+                      onClick={() => {
+                        navigator.clipboard.writeText(team.team_code!);
+                        alert('Ekip kodu kopyalandı!');
+                      }} 
+                    />
+                  </span>
+                )}
               </div>
               <p className={styles.bannerDesc}>{team.description}</p>
               <div className={styles.bannerStats}>
@@ -371,7 +442,7 @@ export default function TeamDetailPage() {
           <div className={styles.membersTab}>
             <div className={styles.tabHeader}>
               <h3>Üyeler ({team.members.length})</h3>
-              {myTeamRole === 'Admin' && (
+              {myTeamRoleId === 1 && (
                 <button className="btn btn-primary btn-sm" onClick={() => setShowInviteModal(true)}>
                   <Plus size={16} /> Davet Et
                 </button>
@@ -384,7 +455,7 @@ export default function TeamDetailPage() {
                 <span className={styles.colDate}>Katılma Tarihi</span>
                 <span className={styles.colAction}></span>
               </div>
-              {team.members.map((member) => (
+              {team.members.map((member, index) => (
                 <div key={member.user?.id} className={styles.memberRow}>
                   <div className={`${styles.colUser} ${styles.memberUser}`}>
                     <div className={styles.memberAvatar} style={{ background: '#6366f1' }}>
@@ -396,19 +467,91 @@ export default function TeamDetailPage() {
                     </div>
                   </div>
                   <div className={styles.colRole}>
-                    <span className={`badge ${getRoleBadgeClass(member.role)}`}>
-                      {getRoleLabel(member.role)}
-                    </span>
+                    <select
+                      className="select select-sm"
+                      style={{
+                        padding: '2px 8px',
+                        fontSize: '13px',
+                        borderRadius: '12px',
+                        backgroundColor: 'var(--surface)',
+                        border: '1px solid var(--border-color)',
+                        color: 'var(--text-color)',
+                        fontWeight: 500,
+                        width: 'auto'
+                      }}
+                      value={member.role_id}
+                      disabled={(() => {
+                        if (isUpdatingRole || !currentUser || myTeamRoleId > 3) return true;
+                        if (member.user.id === currentUser.id) {
+                          if (myTeamRoleId === 1) return team.members.filter(m => m.role_id === 1).length < 2;
+                          return true;
+                        }
+                        return member.role_id <= myTeamRoleId;
+                      })()}
+                      onChange={e => handleUpdateRole(member.user.id, Number(e.target.value))}
+                    >
+                      {(myTeamRoleId === 1 || member.role_id === 1) && <option value={1} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>Yönetici</option>}
+                      {(myTeamRoleId <= 2 || member.role_id === 2) && <option value={2} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>Proje Yöneticisi</option>}
+                      {(myTeamRoleId <= 3 || member.role_id === 3) && <option value={3} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>Üye</option>}
+                      <option value={4} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>İzleyici</option>
+                      <option value={5} style={{ backgroundColor: '#1e293b', color: '#ef4444', fontWeight: 'bold' }}>Kısıtlı</option>
+                    </select>
                   </div>
                   <div className={styles.colDate}>
                     <span className="text-secondary text-sm">
                       {new Date(member.joinedAt || Date.now()).toLocaleDateString('tr-TR')}
                     </span>
                   </div>
-                  <div className={styles.colAction}>
-                    <button className="btn btn-ghost btn-icon">
+                  <div className={styles.colAction} style={{ position: 'relative' }}>
+                    <button 
+                      className="btn btn-ghost btn-icon"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenuId(openMenuId === member.user.id ? null : member.user.id);
+                      }}
+                    >
                       <MoreVertical size={16} />
                     </button>
+                    {openMenuId === member.user.id && (
+                      <div 
+                        style={{
+                          position: 'absolute',
+                          right: 0,
+                          top: (index >= team.members.length - 2 && team.members.length > 2) ? 'auto' : '100%',
+                          bottom: (index >= team.members.length - 2 && team.members.length > 2) ? '100%' : 'auto',
+                          marginBottom: '4px',
+                          marginTop: '4px',
+                          backgroundColor: 'var(--surface)',
+                          border: '1px solid var(--border-color)',
+                          borderRadius: '8px',
+                          padding: '4px',
+                          zIndex: 50,
+                          minWidth: '150px',
+                          boxShadow: '0 4px 12px rgba(0,0,0,0.5)'
+                        }}
+                      >
+                        {member.role_id !== 5 && (
+                          <button 
+                            className="btn btn-ghost btn-sm" 
+                            style={{ width: '100%', justifyContent: 'flex-start', color: 'var(--text-color)' }}
+                            onClick={() => {
+                              router.push('/messages');
+                            }}
+                          >
+                            Mesaj Gönder
+                          </button>
+                        )}
+                        {(myTeamRoleId <= 3 && member.role_id > myTeamRoleId && member.user.id !== currentUser?.id) && (
+                          <button 
+                            className="btn btn-ghost btn-sm" 
+                            style={{ width: '100%', justifyContent: 'flex-start', color: '#ef4444' }}
+                            onClick={() => handleKickMember(member.user.id)}
+                          >
+                            Ekipten At
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

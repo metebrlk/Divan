@@ -16,6 +16,7 @@ import {
   Tag,
   Link as LinkIcon,
   Copy,
+  Trash2,
 } from 'lucide-react';
 import {
   DndContext,
@@ -110,15 +111,38 @@ function SortableTaskCard({
               {formatDate(task.dueDate)}
             </span>
           )}
-          {task.assignee && (
-            <div
-              className={styles.taskAssignee}
-              style={{ background: task.assignee.color || '#6366f1' }}
-              title={task.assignee.name}
-            >
-              {task.assignee.initials || 'U'}
-            </div>
-          )}
+          <div style={{ display: 'flex', flexDirection: 'row-reverse', alignItems: 'center' }}>
+            {task.assignees?.map((a:any, index:number) => (
+              <div
+                key={a.id}
+                className={styles.taskAssignee}
+                style={{ 
+                  background: '#6366f1',
+                  marginRight: index !== 0 ? '-8px' : '0',
+                  border: '2px solid var(--bg-secondary)',
+                  zIndex: task.assignees.length - index
+                }}
+                title={a.name}
+              >
+                {a.name.charAt(0).toUpperCase()}
+              </div>
+            ))}
+            {task.assigned_teams?.map((at:any, index:number) => (
+              <div
+                key={`team-${at.id}`}
+                className={styles.taskAssignee}
+                style={{ 
+                  background: '#f59e0b',
+                  marginRight: (index !== 0 || (task.assignees && task.assignees.length > 0)) ? '-8px' : '0',
+                  border: '2px solid var(--bg-secondary)',
+                  zIndex: (task.assignees?.length || 0) + (task.assigned_teams?.length || 0) - index
+                }}
+                title={at.name}
+              >
+                👥
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -207,7 +231,10 @@ export default function KanbanBoardPage() {
   const projectId = params.projectId as string;
 
   const [projectName, setProjectName] = useState('Yükleniyor...');
+  const [projectVisibility, setProjectVisibility] = useState('public');
+  const [projectCreatorId, setProjectCreatorId] = useState<number | null>(null);
   const [columns, setColumns] = useState<BoardColumn[]>(DEFAULT_COLUMNS);
+  const [accessError, setAccessError] = useState<string | null>(null);
   const [isInviting, setIsInviting] = useState(false);
   const [inviteLink, setInviteLink] = useState('');
   const [copied, setCopied] = useState(false);
@@ -242,7 +269,12 @@ export default function KanbanBoardPage() {
   const [inviteRole, setInviteRole] = useState(3);
   const [showMembersModal, setShowMembersModal] = useState(false);
   const [projectMembersList, setProjectMembersList] = useState<any[]>([]);
+  const [projectTeams, setProjectTeams] = useState<any[]>([]);
   const [isUpdatingRole, setIsUpdatingRole] = useState(false);
+  
+  // New Team Join State
+  const [showJoinTeamModal, setShowJoinTeamModal] = useState(false);
+  const [teamCodeToJoin, setTeamCodeToJoin] = useState('');
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
@@ -268,7 +300,16 @@ export default function KanbanBoardPage() {
       if (projRes.ok) {
         const projData = await projRes.json();
         setProjectName(projData.name);
+        setProjectVisibility(projData.visibility || 'public');
         setProjectTeamId(projData.team_id);
+        setProjectCreatorId(projData.created_by);
+      }
+
+      // Fetch teams (owner + guests)
+      const teamsRes = await fetch(`/api/projects/${projectId}/teams`);
+      if (teamsRes.ok) {
+        const teamsData = await teamsRes.json();
+        setProjectTeams(teamsData);
       }
 
       // 1. Fetch unified team/project members
@@ -307,7 +348,8 @@ export default function KanbanBoardPage() {
              priority: t.priority,
              dueDate: t.due_date,
              taskKey: `TSK-${t.id}`,
-             assignee: t.assignee ? { name: t.assignee.name, initials: t.assignee.name.charAt(0).toUpperCase() } : null,
+             assignees: t.assignees?.map((a:any) => a.user) || [],
+             assigned_teams: t.assigned_teams?.map((at:any) => at.team) || [],
              labels: t.labels?.map((l:any) => l.label) || [],
              comments: t.comments || [],
              subtasks: []
@@ -315,6 +357,8 @@ export default function KanbanBoardPage() {
         }));
 
         setColumns(updatedCols as any);
+      } else if (tasksRes.status === 403) {
+        setAccessError('Bu projeye erişim yetkiniz yok (Kısıtlı yetkidesiniz).');
       }
     } catch (e) {
       console.error('Fetch project data error:', e);
@@ -520,6 +564,15 @@ export default function KanbanBoardPage() {
     }
   };
 
+  if (accessError) {
+    return (
+      <div style={{ padding: '24px' }}>
+        <h2>Erişim Engellendi</h2>
+        <p style={{ color: 'var(--text-muted)' }}>{accessError}</p>
+      </div>
+    );
+  }
+
   return (
     <>
       <TopBar breadcrumb={`Proje > ${projectName}`} title={projectName} />
@@ -532,6 +585,31 @@ export default function KanbanBoardPage() {
         </div>
         
         <div className={styles.boardActions}>
+          {user && projectCreatorId === user.id && (
+            <button 
+              className="btn btn-ghost btn-sm" 
+              style={{ color: '#ef4444' }}
+              onClick={async () => {
+                if (!confirm('Projeyi tamamen silmek istediğinize emin misiniz? Bu işlem geri alınamaz!')) return;
+                try {
+                  const res = await fetch(`/api/projects/${projectId}?current_user_id=${user.id}`, {
+                    method: 'DELETE'
+                  });
+                  if (res.ok) {
+                    window.location.href = '/projects'; // Redirect to projects list
+                  } else {
+                    const data = await res.json();
+                    alert(data.error || 'Proje silinemedi.');
+                  }
+                } catch (e) {
+                  console.error(e);
+                  alert('Sunucu hatası');
+                }
+              }}
+            >
+              Projeyi Sil
+            </button>
+          )}
           <button className="btn btn-secondary btn-sm" onClick={() => setShowMembersModal(true)}>
             <User size={14} /> {myRole <= 2 ? 'Üyeleri Yönet' : 'Üyeleri Gör'}
           </button>
@@ -580,6 +658,7 @@ export default function KanbanBoardPage() {
           onUpdate={fetchProjectData}
           onDelete={handleDeleteTask}
           teamMembers={teamMembers}
+          projectTeams={projectTeams}
           currentUser={user}
         />
       )}
@@ -634,6 +713,7 @@ export default function KanbanBoardPage() {
                     <label className="input-label">Son Tarih</label>
                     <input
                       type="date"
+                      max="9999-12-31"
                       className="input"
                       value={taskDueDate}
                       onChange={e => setTaskDueDate(e.target.value)}
@@ -666,7 +746,8 @@ export default function KanbanBoardPage() {
                 Ekip üyelerinin bu projedeki yetkilerini ayarlayın. İzleyiciler projeyi görebilir ancak görev oluşturamaz veya atanamazlar.
               </p>
               
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '24px' }}>
+                <h4 style={{ margin: 0, color: 'var(--text-color)' }}>Kullanıcılar</h4>
                 {projectMembersList.map((m, idx) => {
                   const adminCount = projectMembersList.filter(pm => pm.project_role_id === 1).length;
                   const roleColors: Record<number, { bg: string, border: string, color: string }> = {
@@ -722,16 +803,116 @@ export default function KanbanBoardPage() {
                         }
                       }}
                     >
-                      {(myRole === 1 || m.project_role_id === 1) && <option value={1} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>Yönetici</option>}
-                      {(myRole < 2 || m.project_role_id === 2) && <option value={2} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>Proje Yöneticisi</option>}
-                      {(myRole < 3 || m.project_role_id === 3) && <option value={3} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>Üye</option>}
-                      <option value={4} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>İzleyici</option>
+                      {(myRole === 1 || m.project_role_id === 1) && <option value={1} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>Yönetici</option>}
+                      {(myRole < 2 || m.project_role_id === 2) && <option value={2} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>Proje Yöneticisi</option>}
+                      {(myRole < 3 || m.project_role_id === 3) && <option value={3} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>Üye</option>}
+                      <option value={4} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>İzleyici</option>
+                      {projectVisibility === 'private' && <option value={5} style={{ backgroundColor: '#1e293b', color: '#ef4444', fontWeight: 'bold' }}>Kısıtlı</option>}
                     </select>
                   </div>
                   );
                 })}
               </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h4 style={{ margin: 0, color: 'var(--text-color)' }}>Ekipler</h4>
+                  {myRole <= 2 && (
+                    <button className="btn btn-secondary btn-sm" onClick={() => setShowJoinTeamModal(true)}>
+                      + Ekip Ekle (Kod ile)
+                    </button>
+                  )}
+                </div>
+                {projectTeams?.map((t, idx) => (
+                  <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: 'var(--surface)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontWeight: 500, fontSize: '14px' }}>{t.name}</div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{t.role === 'owner' ? 'Ana Ekip' : 'Misafir Ekip'}</div>
+                    </div>
+                    {t.role !== 'owner' && (
+                      <button 
+                        className="btn btn-ghost btn-icon btn-sm"
+                        style={{ color: myRole === 1 ? '#ef4444' : 'var(--text-muted)' }}
+                        disabled={myRole !== 1}
+                        title="Ekibi At"
+                        onClick={async () => {
+                          if (!confirm('Bu ekibi projeden atmak istediğinize emin misiniz?')) return;
+                          try {
+                            const res = await fetch(`/api/projects/${projectId}/teams?team_id=${t.id}&current_user_id=${user?.id}`, {
+                              method: 'DELETE'
+                            });
+                            if (res.ok) {
+                              await fetchProjectData();
+                            } else {
+                              const data = await res.json();
+                              alert(data.error || 'Atılamadı');
+                            }
+                          } catch (e) {
+                            console.error(e);
+                          }
+                        }}
+                      >
+                         <Trash2 size={16} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
+          </div>
+        </div>
+      )}
+      
+      {/* Join Team Modal */}
+      {showJoinTeamModal && (
+        <div className="modal-overlay" onClick={() => setShowJoinTeamModal(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Projeye Ekip Dahil Et</h3>
+              <button className="modal-close" onClick={() => setShowJoinTeamModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              if (!teamCodeToJoin.trim()) return;
+              try {
+                const res = await fetch(`/api/projects/${projectId}/teams`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ team_code: teamCodeToJoin.trim() })
+                });
+                if (res.ok) {
+                  setShowJoinTeamModal(false);
+                  setTeamCodeToJoin('');
+                  fetchProjectData();
+                } else {
+                  const error = await res.json();
+                  alert(error.error || 'Ekip eklenirken hata oluştu.');
+                }
+              } catch (err) {
+                console.error(err);
+                alert('Ekip eklenirken hata oluştu.');
+              }
+            }}>
+              <div className="modal-body">
+                <div className="input-group">
+                  <label className="input-label">Ekip Kodu (Örn: TEAM-XXXXXX)</label>
+                  <input
+                    type="text"
+                    className="input"
+                    value={teamCodeToJoin}
+                    onChange={e => setTeamCodeToJoin(e.target.value.toUpperCase())}
+                    placeholder="TEAM-123456"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowJoinTeamModal(false)}>İptal</button>
+                <button type="submit" className="btn btn-primary">Ekle</button>
+              </div>
+            </form>
           </div>
         </div>
       )}

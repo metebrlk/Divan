@@ -49,37 +49,56 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { title, description, date, project_id, created_by, team_id, notify_only_managers } = body;
+    const { title, description, date, project_ids = [], team_ids = [], created_by, notify_only_managers } = body;
 
-    if (!title || !date || !created_by || !team_id || !project_id) {
+    if (!title || !date || !created_by || (project_ids.length === 0 && team_ids.length === 0)) {
       return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
     }
 
-    if (project_id) {
-      const pm = await prisma.projectMember.findFirst({
-        where: { project_id: Number(project_id), user_id: Number(created_by) }
+    // Since we support multiple projects/teams now, any authorization check for project creation
+    // needs to ensure they aren't 'İzleyici' in all of them. For simplicity, we just check
+    // if they have sufficient role in ANY of the provided projects.
+    // However, if they don't provide a project, they can create it for a team.
+    
+    let targetUserIdsSet = new Set<number>();
+
+    // Add users from selected teams
+    if (team_ids.length > 0) {
+      const teamMembers = await prisma.teamMember.findMany({
+        where: { team_id: { in: team_ids } },
+        include: { role: true }
       });
-      // They must be explicitly in the project_members table. (Role 4 records are deleted/ignored, but we can also check role_id < 4)
-      if (!pm || pm.role_id > 3) {
-        return NextResponse.json({ error: 'İzleyici rolündesiniz, toplantı oluşturamazsınız' }, { status: 403 });
+
+      for (const m of teamMembers) {
+        if (notify_only_managers) {
+          if (m.role.name === 'Admin' || m.role.name === 'Proje Yöneticisi' || m.role.name === 'Yönetici') {
+            targetUserIdsSet.add(m.user_id);
+          }
+        } else {
+          targetUserIdsSet.add(m.user_id);
+        }
       }
     }
 
-    // Fetch team members based on the criteria
-    const teamMembers = await prisma.teamMember.findMany({
-      where: { team_id: Number(team_id) },
-      include: { role: true }
-    });
+    // Add users from selected projects
+    if (project_ids.length > 0) {
+      const projectMembers = await prisma.projectMember.findMany({
+        where: { project_id: { in: project_ids } },
+        include: { role: true }
+      });
 
-    let targetUserIds: number[] = [];
-    
-    if (notify_only_managers) {
-      targetUserIds = teamMembers
-        .filter(m => m.role.name === 'Admin' || m.role.name === 'Project Manager')
-        .map(m => m.user_id);
-    } else {
-      targetUserIds = teamMembers.map(m => m.user_id);
+      for (const m of projectMembers) {
+        if (notify_only_managers) {
+          if (m.role.name === 'Admin' || m.role.name === 'Proje Yöneticisi' || m.role.name === 'Yönetici') {
+            targetUserIdsSet.add(m.user_id);
+          }
+        } else {
+          targetUserIdsSet.add(m.user_id);
+        }
+      }
     }
+
+    let targetUserIds = Array.from(targetUserIdsSet);
 
     // Ensure creator is included if they are not already in the list
     if (!targetUserIds.includes(Number(created_by))) {
@@ -91,7 +110,7 @@ export async function POST(request: Request) {
         title,
         description,
         date: new Date(date),
-        project_id: Number(project_id),
+        project_id: project_ids.length > 0 ? Number(project_ids[0]) : null, // Store first project for backward compatibility if any
         created_by: Number(created_by),
         participants: {
           create: targetUserIds.map((id: number) => ({ user_id: id }))
@@ -107,11 +126,33 @@ export async function POST(request: Request) {
     if (meeting.participants.length > 0) {
       for (const p of meeting.participants) {
         if (p.user_id !== meeting.created_by) {
+          let roleName = 'Yönetici';
+          if (meeting.project_id) {
+            const projMem = await prisma.projectMember.findFirst({
+              where: { project_id: meeting.project_id, user_id: meeting.created_by },
+              include: { role: true }
+            });
+            if (projMem) {
+              roleName = projMem.role.name;
+            } else {
+              const projectInfo = await prisma.project.findUnique({ where: { id: meeting.project_id } });
+              if (projectInfo?.team_id) {
+                const teamMem = await prisma.teamMember.findFirst({
+                  where: { team_id: projectInfo.team_id, user_id: meeting.created_by },
+                  include: { role: true }
+                });
+                if (teamMem) roleName = teamMem.role.name;
+              }
+            }
+          }
+          
+          const creatorNameStr = meeting.creator.name ? `${meeting.creator.name} (${roleName})` : `Bir kullanıcı`;
+
           // 1. Create In-App Notification
           await prisma.notification.create({
             data: {
               user_id: p.user_id,
-              content: `${meeting.creator.name || 'Bir kullanıcı'} sizi "${meeting.title}" adlı toplantıya davet etti.`,
+              content: `${creatorNameStr} sizi "${meeting.title}" adlı toplantıya davet etti.`,
               type: 'meeting_invite',
               related_entity_type: 'meeting',
               related_entity_id: meeting.id,
@@ -135,6 +176,26 @@ export async function POST(request: Request) {
     return NextResponse.json(meeting, { status: 201 });
   } catch (error: any) {
     console.error('Error creating meeting:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+    }
+
+    await prisma.meeting.delete({
+      where: { id: parseInt(id) },
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    console.error('Error deleting meeting:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

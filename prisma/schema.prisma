@@ -49,6 +49,9 @@ model User {
   messages_sent       Message[]             @relation("MessageSender")
   notifications       Notification[]
 
+  // Phase 6 Relations
+  personal_notes      PersonalNote[]
+
   @@map("users")
 }
 
@@ -337,6 +340,22 @@ model Notification {
   user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@map("notifications")
+}
+
+// ─── Personal Notes (Phase 6) ────────────────
+model PersonalNote {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  title      String   @db.VarChar(200)
+  content    String   @db.Text
+  color      String?  @db.VarChar(20)
+  pinned     Boolean  @default(false)
+  created_at DateTime @default(now())
+  updated_at DateTime? @updatedAt
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("personal_notes")
 }
 
 // ─── Invitations (Phase 3) ─────────────────

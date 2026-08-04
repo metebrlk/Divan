@@ -289,10 +289,6 @@ export default function TeamDetailPage() {
             </div>
           </div>
           <div className={styles.bannerActions}>
-            <button className="btn btn-secondary btn-sm" onClick={handleCopyInvite}>
-              <Copy size={14} />
-              {copied ? 'Kopyalandı!' : 'Davet Linki'}
-            </button>
             <button className="btn btn-ghost btn-icon">
               <Settings size={18} />
             </button>

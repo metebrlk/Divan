@@ -51,8 +51,8 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { title, description, date, project_id, created_by, team_id, notify_only_managers } = body;
 
-    if (!title || !date || !created_by || !team_id) {
-      return NextResponse.json({ error: 'Missing parameters (team_id is required)' }, { status: 400 });
+    if (!title || !date || !created_by || !team_id || !project_id) {
+      return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
     }
 
     if (project_id) {
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
         title,
         description,
         date: new Date(date),
-        project_id: project_id ? Number(project_id) : null,
+        project_id: Number(project_id),
         created_by: Number(created_by),
         participants: {
           create: targetUserIds.map((id: number) => ({ user_id: id }))

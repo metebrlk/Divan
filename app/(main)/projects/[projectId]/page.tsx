@@ -208,6 +208,9 @@ export default function KanbanBoardPage() {
 
   const [projectName, setProjectName] = useState('Yükleniyor...');
   const [columns, setColumns] = useState<BoardColumn[]>(DEFAULT_COLUMNS);
+  const [isInviting, setIsInviting] = useState(false);
+  const [inviteLink, setInviteLink] = useState('');
+  const [copied, setCopied] = useState(false);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 

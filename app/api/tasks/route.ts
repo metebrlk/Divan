@@ -1,24 +1,30 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 
-// GET /api/tasks?projectId=X — Fetch tasks for a project
+// GET /api/tasks?projectId=X or ?userId=X — Fetch tasks
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get('projectId');
+    const userId = searchParams.get('userId');
 
-    if (!projectId) {
-      return NextResponse.json({ error: 'projectId is required' }, { status: 400 });
+    if (!projectId && !userId) {
+      return NextResponse.json({ error: 'projectId or userId is required' }, { status: 400 });
     }
 
+    const where: any = { deleted_at: null };
+    if (projectId) where.project_id = parseInt(projectId);
+    if (userId) where.assigned_to = parseInt(userId);
+
     const tasks = await prisma.task.findMany({
-      where: { project_id: parseInt(projectId), deleted_at: null },
+      where,
       include: {
         assignee: { select: { id: true, name: true, email: true } },
         creator: { select: { id: true, name: true } },
+        project: { select: { id: true, name: true } },
         labels: { include: { label: true } },
         subtasks: true,
-        _count: { select: { comments: true, attachments: true, subtasks: true } }
+        _count: { select: { comments: true, subtasks: true } }
       },
       orderBy: { created_at: 'desc' }
     });
@@ -56,7 +62,7 @@ export async function POST(request: Request) {
         creator: { select: { id: true, name: true } },
         labels: { include: { label: true } },
         subtasks: true,
-        _count: { select: { comments: true, attachments: true, subtasks: true } }
+        _count: { select: { comments: true, subtasks: true } }
       }
     });
 

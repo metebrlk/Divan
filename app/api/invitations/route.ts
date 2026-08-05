@@ -32,8 +32,10 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Construct the invite URL
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3001';
+    // Construct the invite URL dynamically based on the current request host
+    const host = request.headers.get('host') || 'localhost:3000';
+    const protocol = request.headers.get('x-forwarded-proto') || 'http';
+    const baseUrl = `${protocol}://${host}`;
     const inviteUrl = `${baseUrl}/invite/${token}`;
 
     return NextResponse.json({ ...invitation, inviteUrl }, { status: 201 });

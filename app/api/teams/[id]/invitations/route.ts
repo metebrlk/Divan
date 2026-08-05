@@ -75,7 +75,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const host = request.headers.get('host') || 'localhost:3000';
     const protocol = request.headers.get('x-forwarded-proto') || 'http';
     const baseUrl = `${protocol}://${host}`;
-    const joinUrl = `${baseUrl}/teams/join?token=${token}`;
+    const joinUrl = `${baseUrl}/invite/${token}`;
     
     try {
       await sendInvitationEmail(

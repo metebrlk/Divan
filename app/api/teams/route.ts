@@ -56,16 +56,24 @@ export async function POST(request: Request) {
       );
     }
 
+    const creatorId = Number(created_by);
+    if (isNaN(creatorId)) {
+      return NextResponse.json(
+        { error: 'Invalid user ID.' },
+        { status: 400 }
+      );
+    }
+
     const team_code = 'TEAM-' + Math.random().toString(36).substring(2, 8).toUpperCase();
 
     const team = await prisma.team.create({
       data: {
         name,
         team_code,
-        created_by,
+        created_by: creatorId,
         members: {
           create: {
-            user_id: created_by,
+            user_id: creatorId,
             role_id: 1, // Admin role
           },
         },

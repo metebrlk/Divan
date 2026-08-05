@@ -44,14 +44,14 @@ export async function sendInvitationEmail(to: string, inviterName: string, teamN
   const mailer = await getTransporter();
 
   const info = await mailer.sendMail({
-    from: '"TaskFlow Divan" <noreply@taskflow.com>',
+    from: '"Divan" <noreply@divan.com>',
     to,
     subject: `${inviterName} sizi ${teamName} ekibine davet etti!`,
     html: `
       <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
         <h2 style="color: #1e293b;">Ekip Daveti</h2>
         <p>Merhaba,</p>
-        <p><strong>${inviterName}</strong> sizi TaskFlow uygulamasındaki <strong>${teamName}</strong> ekibine katılmaya davet ediyor.</p>
+        <p><strong>${inviterName}</strong> sizi Divan uygulamasındaki <strong>${teamName}</strong> ekibine katılmaya davet ediyor.</p>
         <p>Aşağıdaki butona tıklayarak daveti kabul edebilir ve ekibe hemen katılabilirsiniz:</p>
         <div style="text-align: center; margin: 30px 0;">
           <a href="${inviteUrl}" style="background-color: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Daveti Kabul Et</a>
@@ -69,7 +69,7 @@ export async function sendTaskAssignmentEmail(to: string, taskTitle: string, pro
   const mailer = await getTransporter();
 
   const info = await mailer.sendMail({
-    from: '"TaskFlow Divan" <noreply@taskflow.com>',
+    from: '"Divan" <noreply@divan.com>',
     to,
     subject: `Yeni Görev Ataması: ${taskTitle}`,
     html: `
@@ -97,7 +97,7 @@ export async function sendMeetingInviteEmail(to: string, meetingTitle: string, c
   const dateStr = new Date(startTime).toLocaleString('tr-TR');
 
   const info = await mailer.sendMail({
-    from: '"TaskFlow Divan" <noreply@taskflow.com>',
+    from: '"Divan" <noreply@divan.com>',
     to,
     subject: `Toplantı Daveti: ${meetingTitle}`,
     html: `

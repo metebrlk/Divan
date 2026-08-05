@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import {
   Plus,
   Filter,
@@ -228,7 +228,9 @@ function TaskCardOverlay({ task }: { task: Task }) {
 // ── Main Kanban Board ──
 export default function KanbanBoardPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const projectId = params.projectId as string;
+  const urlTaskId = searchParams.get('taskId');
 
   const [projectName, setProjectName] = useState('Yükleniyor...');
   const [projectVisibility, setProjectVisibility] = useState('public');
@@ -357,6 +359,13 @@ export default function KanbanBoardPage() {
         }));
 
         setColumns(updatedCols as any);
+
+        if (urlTaskId) {
+          const matchedTask = updatedCols.flatMap(c => c.tasks).find(t => t.id === urlTaskId);
+          if (matchedTask) {
+            setSelectedTask(matchedTask as any);
+          }
+        }
       } else if (tasksRes.status === 403) {
         setAccessError('Bu projeye erişim yetkiniz yok (Kısıtlı yetkidesiniz).');
       }

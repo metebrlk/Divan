@@ -128,7 +128,6 @@ export default function SettingsPage() {
 
   const sections = [
     { key: 'profile', label: 'Profil', icon: User },
-    { key: 'notifications', label: 'Bildirimler', icon: Bell },
     { key: 'theme', label: 'Tema', icon: Palette },
     { key: 'security', label: 'Güvenlik', icon: Shield },
   ];
@@ -257,32 +256,6 @@ export default function SettingsPage() {
                     </button>
                   ))}
                 </div>
-              </div>
-            </div>
-          )}
-
-          {activeSection === 'notifications' && (
-            <div className={styles.section}>
-              <h2>Bildirim Tercihleri</h2>
-              <p className="text-secondary text-sm">Hangi bildirimleri almak istediğinizi seçin.</p>
-
-              <div className={styles.notifOptions}>
-                {[
-                  { label: 'Görev atamaları', desc: 'Bir görev size atandığında bildirim alın' },
-                  { label: 'Yorumlar', desc: 'Görevlerinize yorum yapıldığında bildirim alın' },
-                  { label: 'Ekip davetleri', desc: 'Bir ekibe davet edildiğinizde bildirim alın' },
-                ].map((opt, i) => (
-                  <div key={i} className={styles.notifOption}>
-                    <div>
-                      <strong>{opt.label}</strong>
-                      <p className="text-secondary text-sm">{opt.desc}</p>
-                    </div>
-                    <div
-                      className={`toggle ${i < 2 ? 'active' : ''}`}
-                      onClick={e => (e.target as HTMLElement).classList.toggle('active')}
-                    />
-                  </div>
-                ))}
               </div>
             </div>
           )}

@@ -49,7 +49,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
     if (u) {
       try {
         setUser(JSON.parse(u));
-      } catch (e) {}
+      } catch (e) { }
     }
   }, []);
 
@@ -59,18 +59,8 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       <div className={styles.logoArea}>
         <Link href="/dashboard" className={styles.logo}>
           <div className={styles.logoIcon}>
-            <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
-              <rect width="32" height="32" rx="8" fill="url(#sidebar-logo)" />
-              <path d="M9 16L14 21L23 11" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-              <defs>
-                <linearGradient id="sidebar-logo" x1="0" y1="0" x2="32" y2="32">
-                  <stop stopColor="#6366f1" />
-                  <stop offset="1" stopColor="#8b5cf6" />
-                </linearGradient>
-              </defs>
-            </svg>
+            <img src="/logo.png" alt="Divan" style={{ width: '220px', height: 'auto', objectFit: 'contain' }} />
           </div>
-          {!collapsed && <span className={styles.logoText}>TaskFlow</span>}
         </Link>
       </div>
 

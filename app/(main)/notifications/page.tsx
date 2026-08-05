@@ -7,7 +7,7 @@ import styles from './notifications.module.css';
 
 export default function NotificationsPage() {
   const [currentUser, setCurrentUser] = useState<any>(null);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState('unread');
   const [notifs, setNotifs] = useState<any[]>([]);
 
   useEffect(() => {
@@ -36,17 +36,50 @@ export default function NotificationsPage() {
 
   const markAllRead = async () => {
     try {
-      const unreadNotifs = notifs.filter(n => !n.is_read);
-      for (const notif of unreadNotifs) {
-        await fetch('/api/notifications', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ notificationId: notif.id })
-        });
-      }
+      await fetch('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: currentUser?.id, markAll: true })
+      });
       setNotifs(prev => prev.map(n => ({ ...n, is_read: true })));
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  const markAsRead = async (notif: any) => {
+    if (notif.is_read) return;
+    
+    try {
+      // Hızlı (optimistic) UI güncellemesi
+      setNotifs(prev => prev.map(n => n.id === notif.id ? { ...n, is_read: true } : n));
+      await fetch('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notificationId: notif.id })
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleRespondToInvite = async (notifId: number, invitationId: number, action: 'accept' | 'reject') => {
+    try {
+      const res = await fetch('/api/invitations/respond', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notifId, invitationId, action })
+      });
+      if (res.ok) {
+        setNotifs(prev => prev.map(n => n.id === notifId ? { ...n, is_read: true, action_taken: true } : n));
+        alert(action === 'accept' ? 'Ekibe başarıyla katıldınız!' : 'Daveti reddettiniz.');
+      } else {
+        const data = await res.json();
+        alert(data.error || 'İşlem başarısız oldu.');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Bir hata oluştu.');
     }
   };
 
@@ -99,6 +132,8 @@ export default function NotificationsPage() {
             <div
               key={notif.id}
               className={`${styles.notifItem} ${!notif.is_read ? styles.unread : ''}`}
+              onClick={() => markAsRead(notif)}
+              style={{ cursor: !notif.is_read ? 'pointer' : 'default' }}
             >
               <div className={styles.notifIcon} style={{ background: `${getColor(notif.type)}15`, color: getColor(notif.type) }}>
                 {getIcon(notif.type)}
@@ -109,6 +144,24 @@ export default function NotificationsPage() {
                   <span className={styles.notifTime}>
                     {new Date(notif.created_at).toLocaleString()}
                   </span>
+                  
+                  {notif.type === 'team_invite' && notif.related_entity_type === 'invitation' && !notif.is_read && !notif.action_taken && (
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                      <button 
+                        className="btn btn-primary btn-sm" 
+                        onClick={(e) => { e.stopPropagation(); handleRespondToInvite(notif.id, notif.related_entity_id, 'accept'); }}
+                      >
+                        Kabul Et
+                      </button>
+                      <button 
+                        className="btn btn-secondary btn-sm"
+                        onClick={(e) => { e.stopPropagation(); handleRespondToInvite(notif.id, notif.related_entity_id, 'reject'); }}
+                      >
+                        Reddet
+                      </button>
+                    </div>
+                  )}
+
                 </div>
               </div>
               {!notif.is_read && <div className={styles.unreadDot} />}

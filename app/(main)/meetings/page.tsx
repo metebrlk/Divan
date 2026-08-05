@@ -10,6 +10,7 @@ export default function GlobalMeetingsPage() {
   
   // Creation state
   const [isCreating, setIsCreating] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [projects, setProjects] = useState<any[]>([]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -56,7 +57,8 @@ export default function GlobalMeetingsPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || !date || !selectedTeamId) return;
+    if (!title || !date || (selectedTeamIds.length === 0 && selectedProjectIds.length === 0)) return;
+    setIsSaving(true);
     try {
       const res = await fetch(`/api/meetings`, {
         method: 'POST',
@@ -83,6 +85,8 @@ export default function GlobalMeetingsPage() {
       }
     } catch (e) {
       console.error(e);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -255,7 +259,9 @@ export default function GlobalMeetingsPage() {
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '12px' }}>
                 <button type="button" className="btn btn-secondary" onClick={() => setIsCreating(false)}>İptal</button>
-                <button type="submit" className="btn btn-primary" disabled={!title || !date || (selectedTeamIds.length === 0 && selectedProjectIds.length === 0)}>Oluştur</button>
+                <button type="submit" className="btn btn-primary" disabled={isSaving || !title || !date || (selectedTeamIds.length === 0 && selectedProjectIds.length === 0)}>
+                  {isSaving ? 'Oluşturuluyor...' : 'Oluştur'}
+                </button>
               </div>
             </form>
           </div>
@@ -271,6 +277,50 @@ function MeetingDetailPanel({ meeting, currentUser, onClose, onUpdate }: any) {
   const [isSummarizing, setIsSummarizing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [localComments, setLocalComments] = useState<any[]>(meeting.comments || []);
+  
+  // Personal Notes state
+  const [personalNotes, setPersonalNotes] = useState<any[]>([]);
+  const [newNoteTitle, setNewNoteTitle] = useState('');
+  const [newNoteContent, setNewNoteContent] = useState('');
+  const [isSavingNote, setIsSavingNote] = useState(false);
+  const [showNoteForm, setShowNoteForm] = useState(false);
+
+  useEffect(() => {
+    fetch(`/api/notes?userId=${currentUser.id}`)
+      .then(r => r.json())
+      .then(data => {
+        if(Array.isArray(data)) {
+          setPersonalNotes(data.filter((n: any) => n.meeting_id === meeting.id));
+        }
+      });
+  }, [meeting.id, currentUser.id]);
+
+  const handleSavePersonalNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newNoteTitle.trim() || !newNoteContent.trim()) return;
+    setIsSavingNote(true);
+    try {
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_id: currentUser.id,
+          title: newNoteTitle,
+          content: newNoteContent,
+          meeting_id: meeting.id
+        })
+      });
+      if (res.ok) {
+        const note = await res.json();
+        setPersonalNotes([note, ...personalNotes]);
+        setNewNoteTitle('');
+        setNewNoteContent('');
+        setShowNoteForm(false);
+      }
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
 
   const handleDelete = async () => {
     if (!confirm('Bu toplantıyı silmek istediğinizden emin misiniz?')) return;
@@ -389,22 +439,55 @@ function MeetingDetailPanel({ meeting, currentUser, onClose, onUpdate }: any) {
           </div>
 
           <div className={styles.detailSection}>
-            <h4>Yapay Zeka (AI) Toplantı Asistanı</h4>
-            <div className={styles.aiBox}>
-              <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '16px', lineHeight: '1.5' }}>
-                Toplantı notlarını veya transkriptini analiz ederek ana fikri özetle ve kararlaştırılan aksiyon maddelerinden otomatik olarak proje görevleri (Tasks) oluştur.
-              </p>
-              <button 
-                className="btn btn-primary" 
-                onClick={handleAI} 
-                disabled={isSummarizing}
-                style={{ width: '100%' }}
-              >
-                <Bot size={18} />
-                {isSummarizing ? "Analiz Ediliyor..." : "Toplantıyı Özetle ve Görev Çıkar"}
-              </button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h4 style={{ margin: 0 }}>Kişisel Toplantı Notlarım</h4>
+              {!showNoteForm && (
+                <button className="btn btn-secondary btn-sm" onClick={() => setShowNoteForm(true)}>+ Yeni Not</button>
+              )}
+            </div>
+
+            {showNoteForm && (
+              <form onSubmit={handleSavePersonalNote} style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px', background: 'rgba(255,255,255,0.05)', padding: '12px', borderRadius: '8px' }}>
+                <input 
+                  type="text" 
+                  className="input" 
+                  placeholder="Not Başlığı" 
+                  value={newNoteTitle} 
+                  onChange={e => setNewNoteTitle(e.target.value)} 
+                />
+                <textarea 
+                  className="input" 
+                  placeholder="Notunuzu buraya yazın..." 
+                  rows={3} 
+                  value={newNoteContent} 
+                  onChange={e => setNewNoteContent(e.target.value)} 
+                />
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowNoteForm(false)}>İptal</button>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={!newNoteTitle.trim() || !newNoteContent.trim() || isSavingNote}>
+                    {isSavingNote ? 'Kaydediliyor...' : 'Kaydet'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {personalNotes.length === 0 && !showNoteForm ? (
+                <span style={{ color: 'var(--text-tertiary)', fontSize: '0.8125rem' }}>Bu toplantı için kişisel notunuz bulunmuyor.</span>
+              ) : (
+                personalNotes.map(note => (
+                  <div key={note.id} style={{ padding: '12px', background: 'var(--bg-tertiary)', borderLeft: '3px solid var(--accent-primary)', borderRadius: '6px' }}>
+                    <strong style={{ display: 'block', fontSize: '0.875rem', marginBottom: 4 }}>{note.title}</strong>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                      {note.content}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
+
+
 
           <div className={styles.detailSection}>
             <h4>Notlar & Transkript</h4>

@@ -49,19 +49,9 @@ export default function RegisterPage() {
       <div className={styles.branding}>
         <div className={styles.brandingContent}>
           <div className={styles.logo}>
-            <div className={styles.logoIcon}>
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-                <rect width="32" height="32" rx="8" fill="url(#logo-gradient2)" />
-                <path d="M9 16L14 21L23 11" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                <defs>
-                  <linearGradient id="logo-gradient2" x1="0" y1="0" x2="32" y2="32">
-                    <stop stopColor="#6366f1" />
-                    <stop offset="1" stopColor="#8b5cf6" />
-                  </linearGradient>
-                </defs>
-              </svg>
+            <div className={styles.logoIcon} style={{ width: '100%', maxWidth: '350px' }}>
+              <img src="/logo.png" alt="Divan" style={{ width: '100%', height: 'auto', objectFit: 'contain' }} />
             </div>
-            <span className={styles.logoText}>TaskFlow</span>
           </div>
           <h1 className={styles.brandingTitle}>
             Yeni bir maceraya<br />

@@ -14,6 +14,11 @@ export async function GET(request: NextRequest) {
     const notes = await prisma.personalNote.findMany({
       where: { user_id: parseInt(userId) },
       orderBy: [{ pinned: 'desc' }, { created_at: 'desc' }],
+      include: {
+        meeting: {
+          select: { id: true, title: true, date: true }
+        }
+      }
     });
 
     return NextResponse.json(notes);
@@ -27,7 +32,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { user_id, title, content, color } = body;
+    const { user_id, title, content, color, meeting_id } = body;
 
     if (!user_id || !title || !content) {
       return NextResponse.json({ error: 'Eksik parametreler' }, { status: 400 });
@@ -39,6 +44,7 @@ export async function POST(request: NextRequest) {
         title,
         content,
         color: color || null,
+        meeting_id: meeting_id ? parseInt(meeting_id) : null,
       },
     });
 
@@ -53,7 +59,7 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const body = await request.json();
-    const { id, title, content, color, pinned } = body;
+    const { id, title, content, color, pinned, meeting_id } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'id gerekli' }, { status: 400 });
@@ -64,6 +70,7 @@ export async function PATCH(request: NextRequest) {
     if (content !== undefined) data.content = content;
     if (color !== undefined) data.color = color;
     if (pinned !== undefined) data.pinned = pinned;
+    if (meeting_id !== undefined) data.meeting_id = meeting_id ? parseInt(meeting_id) : null;
 
     const note = await prisma.personalNote.update({
       where: { id: parseInt(id) },

@@ -1,12 +1,8 @@
 .container {
   display: flex;
-  height: calc(100vh - 64px - 48px); /* Navbar and padding offset */
+  height: 100vh;
   background: var(--bg-surface);
-  backdrop-filter: blur(20px);
-  border: 1px solid var(--border-default);
-  border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
 }
 
 .sidebar {

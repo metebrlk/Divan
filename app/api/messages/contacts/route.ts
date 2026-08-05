@@ -56,27 +56,10 @@ export async function GET(request: Request) {
       }
     }
 
-    // NORMAL FETCH: Get all unlocked users
+    // NORMAL FETCH: Sadece mesajlaşılan (conversation'ı olan) kullanıcıları listele
     const unlockedUsers = new Map();
 
-    // 1. Get from mutual teams (where current user is NOT Kısıtlı, so role_id <= 4)
-    const myTeams = await prisma.teamMember.findMany({
-      where: { user_id: userId, role_id: { lte: 4 } },
-      select: { team_id: true }
-    });
-
-    if (myTeams.length > 0) {
-      const teamIds = myTeams.map(t => t.team_id);
-      const teamMembers = await prisma.teamMember.findMany({
-        where: { team_id: { in: teamIds }, user_id: { not: userId } },
-        include: { user: { select: { id: true, name: true, email: true } } }
-      });
-      teamMembers.forEach(tm => {
-        unlockedUsers.set(tm.user.id, tm.user);
-      });
-    }
-
-    // 2. Get from existing conversations
+    // Get from existing conversations
     const myConversations = await prisma.conversationParticipant.findMany({
       where: { user_id: userId },
       select: { conversation_id: true }

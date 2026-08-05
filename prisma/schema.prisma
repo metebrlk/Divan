@@ -43,7 +43,8 @@ model User {
   meeting_comments    MeetingComment[]
 
   // Phase 3 Relations
-  invitations_sent    Invitation[]          @relation("InvitationInviter")
+  invitations_sent      Invitation[] @relation("InvitationInviter")
+  invitations_received  Invitation[] @relation("InvitationInvitee")
 
   // Phase 5 Relations
   conversations_participated ConversationParticipant[]
@@ -303,6 +304,7 @@ model Meeting {
   creator      User                 @relation("MeetingCreator", fields: [created_by], references: [id])
   participants MeetingParticipant[]
   comments     MeetingComment[]
+  personal_notes PersonalNote[]
 
   @@map("meetings")
 }
@@ -397,8 +399,10 @@ model PersonalNote {
   pinned     Boolean  @default(false)
   created_at DateTime @default(now())
   updated_at DateTime? @updatedAt
+  meeting_id Int?
 
   user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  meeting Meeting? @relation(fields: [meeting_id], references: [id], onDelete: SetNull)
 
   @@map("personal_notes")
 }
@@ -409,6 +413,7 @@ model Invitation {
   team_id       Int
   project_id    Int?     // Optional: If invite is specifically for a project
   invited_email String?  @db.VarChar(255) // Optional: If generating a generic link
+  invited_user_id Int?
   invited_by    Int
   role_id       Int
   token         String   @unique @db.VarChar(255)
@@ -419,6 +424,7 @@ model Invitation {
   team    Team     @relation(fields: [team_id], references: [id], onDelete: Cascade)
   project Project? @relation(fields: [project_id], references: [id], onDelete: Cascade)
   inviter User     @relation("InvitationInviter", fields: [invited_by], references: [id], onDelete: Cascade)
+  invitee User?    @relation("InvitationInvitee", fields: [invited_user_id], references: [id], onDelete: Cascade)
   role    Role     @relation(fields: [role_id], references: [id])
 
   @@map("invitations")

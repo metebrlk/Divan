@@ -45,6 +45,7 @@ export default function DashboardPage() {
   const [noteTitle, setNoteTitle] = useState('');
   const [noteContent, setNoteContent] = useState('');
   const [noteColor, setNoteColor] = useState<string | null>(null);
+  const [noteMeetingId, setNoteMeetingId] = useState<number | null>(null);
   const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
   const [isSavingNote, setIsSavingNote] = useState(false);
 
@@ -121,6 +122,16 @@ export default function DashboardPage() {
   const totalTasks = tasks.length;
   const completedTasks = tasks.filter(t => t.status === 'done').length;
   const overdueTasks = tasks.filter(t => t.due_date && new Date(t.due_date) < new Date() && t.status !== 'done').length;
+  
+  const now = new Date();
+  const oneMonthFromNow = new Date();
+  oneMonthFromNow.setMonth(now.getMonth() + 1);
+  const upcomingMeetings = meetings
+    .filter(m => {
+      const d = new Date(m.date);
+      return d >= now && d <= oneMonthFromNow;
+    })
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   const unreadNotifs = notifications.filter(n => !n.is_read).length;
 
   // ── Note CRUD ──
@@ -141,7 +152,7 @@ export default function DashboardPage() {
         const res = await fetch('/api/notes', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: editingNoteId, title: noteTitle, content: noteContent, color: noteColor }),
+          body: JSON.stringify({ id: editingNoteId, title: noteTitle, content: noteContent, color: noteColor, meeting_id: noteMeetingId }),
         });
         if (res.ok) {
           closeNoteModal();
@@ -161,7 +172,7 @@ export default function DashboardPage() {
         const res = await fetch('/api/notes', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user_id: currentUser.id, title: noteTitle, content: noteContent, color: noteColor }),
+          body: JSON.stringify({ user_id: currentUser.id, title: noteTitle, content: noteContent, color: noteColor, meeting_id: noteMeetingId }),
         });
         if (res.ok) {
           closeNoteModal();
@@ -202,6 +213,7 @@ export default function DashboardPage() {
     setNoteTitle(note.title);
     setNoteContent(note.content);
     setNoteColor(note.color);
+    setNoteMeetingId(note.meeting_id || null);
     setShowNoteModal(true);
   };
 
@@ -210,6 +222,7 @@ export default function DashboardPage() {
     setNoteTitle('');
     setNoteContent('');
     setNoteColor(null);
+    setNoteMeetingId(null);
     setEditingNoteId(null);
     setIsSavingNote(false);
   };
@@ -314,21 +327,20 @@ export default function DashboardPage() {
               {/* ── Toplantılar ── */}
               <div className={styles.topRowSection}>
                 <div className={styles.sectionHeader}>
-                  <h3><Calendar size={16} /> Yaklaşan Toplantılar <span className={styles.sectionBadge}>{meetings.length}</span></h3>
+                  <h3><Calendar size={16} /> Yaklaşan Toplantılar <span className={styles.sectionBadge}>{upcomingMeetings.length}</span></h3>
                 </div>
                 <div className={styles.meetingList} style={{ flex: 1, overflowY: 'auto' }}>
-                  {meetings.length === 0 ? (
+                  {upcomingMeetings.length === 0 ? (
                     <div className={styles.emptyState}>
                       <Calendar size={32} />
                       <span>Yaklaşan toplantınız yok.</span>
                     </div>
-                  ) : meetings.map(meeting => {
+                  ) : upcomingMeetings.map(meeting => {
                     const d = new Date(meeting.date);
-                    const isPast = d < new Date();
                     return (
                       <div 
                         key={meeting.id} 
-                        className={isPast ? `${styles.meetingItem} ${styles.pastMeeting}` : styles.meetingItem}
+                        className={styles.meetingItem}
                         onClick={() => openMeeting(meeting)}
                       >
                         <div className={styles.meetingIcon}>
@@ -341,54 +353,9 @@ export default function DashboardPage() {
                           <span className={styles.meetingDateDay}>{d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' })}</span>
                           <span className={styles.meetingDateTime}>{d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
                         </div>
-                        {isPast && (
-                          <button 
-                            className={styles.deleteBtn}
-                            onClick={(e) => handleDeleteMeeting(meeting.id, e)}
-                            title="Toplantıyı Sil"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
                       </div>
                     );
                   })}
-                </div>
-              </div>
-
-              {/* ── Bildirimler ── */}
-              <div className={styles.topRowSection}>
-                <div className={styles.sectionHeader}>
-                  <h3><Bell size={16} /> Bildirimler {unreadNotifs > 0 && <span className={styles.sectionBadge}>{unreadNotifs} yeni</span>}</h3>
-                </div>
-                <div className={styles.notifList} style={{ flex: 1, overflowY: 'auto' }}>
-                  {notifications.length === 0 ? (
-                    <div className={styles.emptyState}>
-                      <Bell size={32} />
-                      <span>Bildiriminiz bulunmuyor.</span>
-                    </div>
-                  ) : notifications.map(notif => (
-                    <div
-                      key={notif.id}
-                      className={notif.is_read ? styles.notifItem : styles.notifUnread}
-                      onClick={() => !notif.is_read && handleMarkNotifRead(notif.id)}
-                    >
-                      <div className={notif.is_read ? styles.notifDotRead : styles.notifDot} />
-                      <div style={{ flex: 1 }}>
-                        <div className={styles.notifContent}>{notif.content}</div>
-                        <span className={styles.notifTime}>
-                          {new Date(notif.created_at).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </div>
-                      <button 
-                        className={styles.deleteBtn}
-                        onClick={(e) => handleDeleteNotif(notif.id, e)}
-                        title="Bildirimi Sil"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  ))}
                 </div>
               </div>
             </div>
@@ -474,6 +441,11 @@ export default function DashboardPage() {
                       {note.pinned && <Pin size={12} style={{ position: 'absolute', top: 10, right: 10, color: '#facc15', transform: 'rotate(45deg)' }} />}
                       <div className={styles.noteTitle}>{note.title}</div>
                       <div className={styles.noteContent}>{note.content}</div>
+                      {note.meeting && (
+                        <div style={{ marginTop: 8, fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: 4, color: 'var(--text-tertiary)' }} title="Toplantı Notu">
+                          <Calendar size={12} /> {note.meeting.title}
+                        </div>
+                      )}
                       <div className={styles.noteFooter}>
                         <span className={styles.noteDate}>
                           {new Date(note.created_at).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' })}
@@ -591,27 +563,47 @@ export default function DashboardPage() {
             <hr style={{ borderColor: 'var(--border-default)', margin: '16px 0' }} />
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <h4 style={{ fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <StickyNote size={16} /> Kişisel Toplantı Notlarım
-              </h4>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', marginTop: -8 }}>
-                Sadece sizin görebileceğiniz özel not alanı (Kararlar, görevler vs.)
-              </p>
-              <textarea
-                className="input"
-                rows={6}
-                placeholder="Bu toplantıdan çıkan notlarınızı buraya yazın..."
-                value={personalNotes}
-                onChange={(e) => setPersonalNotes(e.target.value)}
-              />
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h4 style={{ fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <StickyNote size={16} /> Bu Toplantıdaki Notlarım
+                </h4>
                 <button 
-                  className="btn btn-primary" 
-                  onClick={handleSaveMeetingNote}
-                  disabled={isSavingMeetingNote}
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    closeMeeting();
+                    setNoteMeetingId(selectedMeeting.id);
+                    setShowNoteModal(true);
+                  }}
                 >
-                  {isSavingMeetingNote ? 'Kaydediliyor...' : 'Notlarımı Kaydet'}
+                  <Plus size={14} /> Yeni Not Ekle
                 </button>
+              </div>
+              <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', marginTop: -8 }}>
+                Ana not defterinize kaydedilir ve bu toplantıyla ilişkilendirilir.
+              </p>
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '200px', overflowY: 'auto' }}>
+                {notes.filter(n => n.meeting_id === selectedMeeting.id).length === 0 ? (
+                  <div style={{ padding: '16px', background: 'var(--bg-tertiary)', borderRadius: '8px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
+                    Henüz bu toplantı için bir not almadınız.
+                  </div>
+                ) : (
+                  notes.filter(n => n.meeting_id === selectedMeeting.id).map(note => {
+                    const colorObj = NOTE_COLORS.find(c => c.value === note.color) || NOTE_COLORS[0];
+                    return (
+                      <div 
+                        key={note.id} 
+                        style={{ padding: '12px', background: colorObj.bg, borderLeft: `3px solid ${colorObj.border}`, borderRadius: '6px', cursor: 'pointer' }}
+                        onClick={() => { closeMeeting(); openEditNote(note); }}
+                      >
+                        <strong style={{ display: 'block', fontSize: '0.875rem', marginBottom: 4 }}>{note.title}</strong>
+                        <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {note.content}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           </div>

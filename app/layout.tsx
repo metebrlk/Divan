@@ -4,9 +4,11 @@ import "./globals.css";
 import "./components.css";
 
 export const metadata: Metadata = {
-  title: "TaskFlow — Ekibinle birlikte, her işi takip et",
+  title: "Divan — Ekibinle birlikte, her işi takip et",
   description: "Şirketler, departmanlar ve küçük ekipler için modern iş takip platformu. Kanban board, proje yönetimi ve ekip işbirliği.",
 };
+
+import ToastProvider from "./providers/ToastProvider";
 
 export default function RootLayout({
   children,
@@ -32,7 +34,9 @@ export default function RootLayout({
         />
       </head>
       <body>
-        {children}
+        <ToastProvider>
+          {children}
+        </ToastProvider>
       </body>
     </html>
   );

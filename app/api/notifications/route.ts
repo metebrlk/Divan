@@ -57,7 +57,15 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const body = await request.json();
-    const { notificationId } = body;
+    const { notificationId, userId, markAll } = body;
+
+    if (markAll && userId) {
+      const result = await prisma.notification.updateMany({
+        where: { user_id: parseInt(userId), is_read: false },
+        data: { is_read: true },
+      });
+      return NextResponse.json({ success: true, count: result.count });
+    }
 
     if (!notificationId) {
       return NextResponse.json({ error: 'Missing notificationId' }, { status: 400 });

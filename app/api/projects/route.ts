@@ -100,8 +100,18 @@ export async function POST(request: Request) {
       );
     }
 
+    const tId = Number(team_id);
+    const cId = Number(created_by);
+
+    if (isNaN(tId) || isNaN(cId)) {
+      return NextResponse.json(
+        { error: 'Invalid team ID or creator ID.' },
+        { status: 400 }
+      );
+    }
+
     const team = await prisma.team.findFirst({
-      where: { id: team_id, deleted_at: null },
+      where: { id: tId, deleted_at: null },
     });
     if (!team) {
       return NextResponse.json({ error: 'Team not found.' }, { status: 404 });
@@ -109,14 +119,14 @@ export async function POST(request: Request) {
 
     const project = await prisma.project.create({
       data: {
-        team_id,
+        team_id: tId,
         name,
         description: description || null,
         visibility: visibility || 'public',
-        created_by,
+        created_by: cId,
         members: {
           create: {
-            user_id: created_by,
+            user_id: cId,
             role_id: 1, // Admin
           },
         },

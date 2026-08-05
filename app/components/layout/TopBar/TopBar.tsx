@@ -20,6 +20,11 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
   const [notifications, setNotifications] = useState<any[]>([]);
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [showSearchResults, setShowSearchResults] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+
   const fetchNotifications = async (uId: number) => {
     try {
       const res = await fetch(`/api/notifications?userId=${uId}`);
@@ -45,20 +50,71 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
         return () => clearInterval(interval);
       } catch (e) {}
     }
-    
+  }, []);
+
+  useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setShowNotifications(false);
+      }
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setShowSearchResults(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    if (!searchQuery.trim() || searchQuery.length < 2) {
+      setSearchResults([]);
+      setShowSearchResults(false);
+      return;
+    }
+
+    if (!user) return;
+
+    const delayDebounceFn = setTimeout(async () => {
+      setIsSearching(true);
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}&userId=${user.id}`);
+        if (res.ok) {
+          const data = await res.json();
+          setSearchResults(data);
+          setShowSearchResults(true);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setIsSearching(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchQuery, user]);
+
   const handleMarkAllRead = async () => {
     if (!user) return;
     try {
-      await fetch(`/api/notifications?userId=${user.id}`, { method: 'PATCH' });
+      await fetch(`/api/notifications`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, markAll: true })
+      });
+      fetchNotifications(user.id);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleMarkRead = async (notifId: number, isRead: boolean) => {
+    if (!user || isRead) return;
+    try {
+      await fetch(`/api/notifications`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notificationId: notifId })
+      });
       fetchNotifications(user.id);
     } catch (e) {
       console.error(e);
@@ -73,6 +129,33 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
       case 'mention': return '🏷️';
       case 'team_invite': return '👥';
       default: return '🔔';
+    }
+  };
+
+  const getResultIcon = (type: string) => {
+    switch (type) {
+      case 'project': return '📁';
+      case 'task': return '✅';
+      case 'user': return '👤';
+      default: return '🔍';
+    }
+  };
+
+  const getResultBadgeClass = (type: string) => {
+    switch (type) {
+      case 'project': return styles.badgeProject;
+      case 'task': return styles.badgeTask;
+      case 'user': return styles.badgeUser;
+      default: return '';
+    }
+  };
+
+  const getResultTypeName = (type: string) => {
+    switch (type) {
+      case 'project': return 'Proje';
+      case 'task': return 'Görev';
+      case 'user': return 'Kişi';
+      default: return 'Sonuç';
     }
   };
 
@@ -93,7 +176,7 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
       )}
 
       <div className={styles.right}>
-        <div className={styles.searchWrapper}>
+        <div className={styles.searchWrapper} ref={searchRef}>
           <Search size={16} className={styles.searchIcon} />
           <input
             type="text"
@@ -101,11 +184,39 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
             placeholder="Görev, proje veya kişi ara..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onFocus={() => {
+              if (searchResults.length > 0) setShowSearchResults(true);
+            }}
           />
           {searchQuery && (
-            <button className={styles.searchClear} onClick={() => setSearchQuery('')}>
+            <button className={styles.searchClear} onClick={() => { setSearchQuery(''); setSearchResults([]); setShowSearchResults(false); }}>
               <X size={14} />
             </button>
+          )}
+
+          {showSearchResults && (
+            <div className={styles.searchDropdown}>
+              {isSearching ? (
+                <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-tertiary)', fontSize: '0.875rem' }}>Aranıyor...</div>
+              ) : searchResults.length > 0 ? (
+                searchResults.map((result, idx) => (
+                  <a key={idx} href={result.url} className={styles.searchResultItem}>
+                    <div className={styles.searchResultIcon}>
+                      {getResultIcon(result.type)}
+                    </div>
+                    <div className={styles.searchResultContent}>
+                      <div className={styles.searchResultTitle}>{result.title}</div>
+                      <div className={styles.searchResultSubtitle}>{result.subtitle}</div>
+                    </div>
+                    <span className={`${styles.searchResultBadge} ${getResultBadgeClass(result.type)}`}>
+                      {getResultTypeName(result.type)}
+                    </span>
+                  </a>
+                ))
+              ) : (
+                <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-tertiary)', fontSize: '0.875rem' }}>Sonuç bulunamadı.</div>
+              )}
+            </div>
           )}
         </div>
 
@@ -136,6 +247,8 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
                   <div
                     key={notif.id}
                     className={`${styles.notifItem} ${!notif.is_read ? styles.notifUnread : ''}`}
+                    onClick={() => handleMarkRead(notif.id, notif.is_read)}
+                    style={{ cursor: !notif.is_read ? 'pointer' : 'default' }}
                   >
                     <span className={styles.notifIcon}>{getNotificationIcon(notif.type)}</span>
                     <div className={styles.notifContent}>

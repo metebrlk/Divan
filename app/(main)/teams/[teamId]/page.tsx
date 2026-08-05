@@ -51,6 +51,15 @@ export default function TeamDetailPage() {
   const [showCreateProject, setShowCreateProject] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [myTeamRoleId, setMyTeamRoleId] = useState<number>(4);
+
+  // In-app invite states
+  const [inviteTab, setInviteTab] = useState<'in_app' | 'link'>('in_app');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
 
   // New Project Form State
   const [projectName, setProjectName] = useState('');
@@ -67,14 +76,10 @@ export default function TeamDetailPage() {
   const [isInviting, setIsInviting] = useState(false);
   const [inviteLink, setInviteLink] = useState('');
 
-  const storedUserStr = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
-  const currentUser = storedUserStr ? JSON.parse(storedUserStr) : null;
-
-  const myTeamRoleId = useMemo(() => {
-    if (!currentUser || !teamInfo) return 4;
-    const me = teamInfo.members.find(m => m.user?.id === currentUser.id);
-    return me ? me.role_id : 4;
-  }, [currentUser, teamInfo]);
+  useEffect(() => {
+    const storedUserStr = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
+    if (storedUserStr) setCurrentUser(JSON.parse(storedUserStr));
+  }, []);
 
   const myTeamRole = useMemo(() => {
     if (!currentUser || !teamInfo) return '';
@@ -108,6 +113,8 @@ export default function TeamDetailPage() {
             projects: found.projects || [],
             createdAt: found.created_at,
           });
+          const me = found.members.find((m: any) => m.user.id === currentUser.id);
+          if (me) setMyTeamRoleId(me.role.id);
         }
       }
 
@@ -135,11 +142,11 @@ export default function TeamDetailPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [teamId]);
+  }, [teamId, currentUser]);
 
   useEffect(() => {
-    fetchTeamData();
-  }, [fetchTeamData]);
+    if (currentUser) fetchTeamData();
+  }, [fetchTeamData, currentUser]);
 
   if (!teamInfo && !isLoading) {
     return (
@@ -162,11 +169,6 @@ export default function TeamDetailPage() {
     members: [],
     projects: [],
     createdAt: new Date().toISOString(),
-  };
-
-  const handleCopyInvite = () => {
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   const handleCreateProject = async (e: React.FormEvent) => {
@@ -248,6 +250,66 @@ export default function TeamDetailPage() {
       }
     } catch (err) {
       console.error('Invite member error:', err);
+    } finally {
+      setIsInviting(false);
+    }
+  };
+
+  const handleSearchUser = async () => {
+    if (!searchQuery.trim() || !currentUser) return;
+    setIsSearching(true);
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}&userId=${currentUser.id}`);
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        const usersOnly = data.filter((item: any) => item.type === 'user').map((u: any) => ({
+          id: u.id,
+          name: u.title,
+          email: u.subtitle
+        }));
+        setSearchResults(usersOnly);
+      }
+    } catch (e) {
+      console.error('User search error:', e);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSendInAppInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedUserId) {
+      alert('Lütfen davet edilecek bir kullanıcı seçin.');
+      return;
+    }
+    setIsInviting(true);
+    try {
+      const storedUserStr = localStorage.getItem('currentUser');
+      const currentUser = storedUserStr ? JSON.parse(storedUserStr) : null;
+      if (!currentUser) return;
+
+      const res = await fetch(`/api/teams/${teamId}/invitations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          invitedUserId: selectedUserId,
+          invitedBy: currentUser.id,
+          roleId: inviteRole
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert('Davet başarıyla gönderildi (Uygulama içi bildirim + Mail).');
+        setShowInviteModal(false);
+        setSearchQuery('');
+        setSearchResults([]);
+        setSelectedUserId(null);
+      } else {
+        alert(data.error || 'Davet gönderilemedi.');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Davet gönderilirken hata oluştu.');
     } finally {
       setIsInviting(false);
     }
@@ -635,7 +697,25 @@ export default function TeamDetailPage() {
                 <X size={18} />
               </button>
             </div>
-            <form onSubmit={handleInviteMember}>
+            <div style={{ display: 'flex', borderBottom: '1px solid var(--border-color)', marginBottom: '16px' }}>
+              <button 
+                type="button"
+                className={`btn btn-ghost ${inviteTab === 'in_app' ? 'btn-primary' : ''}`}
+                style={{ flex: 1, borderRadius: 0, borderBottom: inviteTab === 'in_app' ? '2px solid var(--accent-primary)' : 'none' }}
+                onClick={() => setInviteTab('in_app')}
+              >
+                Kullanıcı Ara
+              </button>
+              <button 
+                type="button"
+                className={`btn btn-ghost ${inviteTab === 'link' ? 'btn-primary' : ''}`}
+                style={{ flex: 1, borderRadius: 0, borderBottom: inviteTab === 'link' ? '2px solid var(--accent-primary)' : 'none' }}
+                onClick={() => setInviteTab('link')}
+              >
+                Link (Bağlantı) Oluştur
+              </button>
+            </div>
+            <form onSubmit={inviteTab === 'in_app' ? handleSendInAppInvite : handleInviteMember}>
               <div className="modal-body">
                 <div className="input-group">
                   <label className="input-label">Rol Seçin</label>
@@ -652,7 +732,48 @@ export default function TeamDetailPage() {
                   </select>
                 </div>
 
-                {inviteLink && (
+                {inviteTab === 'in_app' && (
+                  <div className="input-group">
+                    <label className="input-label">Kullanıcı Ara</label>
+                    <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+                      <input 
+                        type="text" 
+                        className="input" 
+                        placeholder="Ad veya e-posta yazın..." 
+                        value={searchQuery} 
+                        onChange={e => setSearchQuery(e.target.value)} 
+                        onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleSearchUser())}
+                      />
+                      <button type="button" className="btn btn-secondary" onClick={handleSearchUser} disabled={isSearching}>
+                        {isSearching ? '...' : 'Ara'}
+                      </button>
+                    </div>
+                    
+                    {searchResults.length > 0 && (
+                      <div style={{ background: 'var(--surface)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '8px', maxHeight: '150px', overflowY: 'auto' }}>
+                        {searchResults.map((u: any) => (
+                          <div 
+                            key={u.id} 
+                            style={{ 
+                              padding: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', 
+                              cursor: 'pointer', background: selectedUserId === u.id ? 'rgba(99, 102, 241, 0.1)' : 'transparent', 
+                              borderRadius: '4px', border: selectedUserId === u.id ? '1px solid rgba(99, 102, 241, 0.5)' : '1px solid transparent'
+                            }}
+                            onClick={() => setSelectedUserId(u.id)}
+                          >
+                            <div>
+                              <div style={{ fontSize: '14px', fontWeight: 'bold' }}>{u.name}</div>
+                              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{u.email}</div>
+                            </div>
+                            {selectedUserId === u.id && <span style={{ color: '#10b981' }}>Seçildi</span>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {inviteTab === 'link' && inviteLink && (
                   <div style={{ marginTop: '16px', padding: '12px', background: 'rgba(99, 102, 241, 0.1)', borderRadius: '8px', border: '1px solid rgba(99, 102, 241, 0.3)' }}>
                     <label className="input-label" style={{ color: '#818cf8', marginBottom: '8px' }}>Davet Linki (Kopyala)</label>
                     <div style={{ display: 'flex', gap: '8px' }}>
@@ -677,9 +798,14 @@ export default function TeamDetailPage() {
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => { setShowInviteModal(false); setInviteLink(''); }}>Kapat</button>
-                {!inviteLink && (
+                {inviteTab === 'link' && !inviteLink && (
                   <button type="submit" className="btn btn-primary" disabled={isInviting}>
                     {isInviting ? 'Oluşturuluyor...' : 'Link Oluştur'}
+                  </button>
+                )}
+                {inviteTab === 'in_app' && (
+                  <button type="submit" className="btn btn-primary" disabled={!selectedUserId || isInviting}>
+                    {isInviting ? 'Gönderiliyor...' : 'Davet Et'}
                   </button>
                 )}
               </div>

@@ -145,7 +145,7 @@ export default function NotificationsPage() {
                     {new Date(notif.created_at).toLocaleString()}
                   </span>
                   
-                  {notif.type === 'team_invite' && notif.related_entity_type === 'invitation' && !notif.is_read && !notif.action_taken && (
+                  {notif.type === 'team_invite' && notif.related_entity_type === 'invitation' && !notif.action_taken && (
                     <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
                       <button 
                         className="btn btn-primary btn-sm" 

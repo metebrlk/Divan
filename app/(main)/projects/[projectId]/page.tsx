@@ -1,5 +1,6 @@
 'use client';
 
+import toast from "react-hot-toast";
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -247,6 +248,7 @@ export default function KanbanBoardPage() {
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   
+  const [user, setUser] = useState<any>(null);
   const [aiReport, setAiReport] = useState<string | null>(null);
   const [pastReports, setPastReports] = useState<any[]>([]);
   const [showPastReports, setShowPastReports] = useState(false);
@@ -294,7 +296,6 @@ export default function KanbanBoardPage() {
   const [taskDueDate, setTaskDueDate] = useState('');
   const [isCreatingTask, setIsCreatingTask] = useState(false);
   const [isDeletingTask, setIsDeletingTask] = useState(false);
-  const [user, setUser] = useState<any>(null);
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
   const [projectTeamId, setProjectTeamId] = useState<number | null>(null);
 
@@ -580,7 +581,7 @@ export default function KanbanBoardPage() {
       if (res.ok) {
         setInviteLink(data.inviteUrl);
       } else {
-        toast.error();
+        toast.error("Bir hata oluştu");
       }
     } catch (err) {
       console.error('Invite error:', err);
@@ -684,7 +685,7 @@ export default function KanbanBoardPage() {
                     window.location.href = '/projects'; // Redirect to projects list
                   } else {
                     const data = await res.json();
-                    toast.error();
+                    toast.error("Bir hata oluştu");
                   }
                 } catch (e) {
                   console.error(e);
@@ -930,7 +931,7 @@ export default function KanbanBoardPage() {
                               await fetchProjectData();
                             } else {
                               const data = await res.json();
-                              toast.error();
+                              toast.error("Bir hata oluştu");
                             }
                           } catch (e) {
                             console.error(e);
@@ -973,7 +974,7 @@ export default function KanbanBoardPage() {
                   fetchProjectData();
                 } else {
                   const error = await res.json();
-                  toast.error();
+                  toast.error("Bir hata oluştu");
                 }
               } catch (err) {
                 console.error(err);

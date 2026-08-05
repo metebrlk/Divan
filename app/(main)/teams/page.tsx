@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { Plus, Lock, Globe, Users, FolderKanban, X } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';

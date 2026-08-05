@@ -1,10 +1,11 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
+    const params = await context.params;
     const projectId = parseInt(params.id);
 
     if (!userId) {

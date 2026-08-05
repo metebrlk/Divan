@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { toast } from 'react-hot-toast';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -207,7 +208,7 @@ export default function TeamDetailPage() {
           data = { error: 'Sunucu hatası. JSON alınamadı.' };
         }
         console.error('Project creation failed:', data);
-        toast.error();
+        toast.error("Bir hata oluştu");
       }
 
       setShowCreateProject(false);
@@ -246,7 +247,7 @@ export default function TeamDetailPage() {
       if (res.ok) {
         setInviteLink(data.inviteUrl);
       } else {
-        toast.error();
+        toast.error("Bir hata oluştu");
       }
     } catch (err) {
       console.error('Invite member error:', err);
@@ -305,7 +306,7 @@ export default function TeamDetailPage() {
         setSearchResults([]);
         setSelectedUserId(null);
       } else {
-        toast.error();
+        toast.error("Bir hata oluştu");
       }
     } catch (e) {
       console.error(e);
@@ -332,7 +333,7 @@ export default function TeamDetailPage() {
         await fetchTeamData();
       } else {
         const data = await res.json();
-        toast.error();
+        toast.error("Bir hata oluştu");
       }
     } catch (err) {
       console.error('Update role error:', err);
@@ -353,7 +354,7 @@ export default function TeamDetailPage() {
         await fetchTeamData();
       } else {
         const data = await res.json();
-        toast.error();
+        toast.error("Bir hata oluştu");
       }
     } catch (err) {
       console.error('Kick member error:', err);

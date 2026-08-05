@@ -52,9 +52,18 @@ export async function POST(request: Request) {
 
     const membersList = project.members.map(m => m.user.name).join(', ');
 
+    // Convert internal status to Turkish for the AI to understand better
+    const statusMap: Record<string, string> = {
+      'todo': 'Yapılacak',
+      'in_progress': 'Devam Eden',
+      'review': 'İncelemede',
+      'done': 'Tamamlandı'
+    };
+
     let taskDetails = project.tasks.map(t => {
       const assignees = t.assignees.map(a => a.user.name).join(', ') || 'Atanmamış';
-      return `- [${t.status.toUpperCase()}] ${t.title} (Atanan: ${assignees}) - Son Tarih: ${t.due_date ? new Date(t.due_date).toLocaleDateString() : 'Yok'}`;
+      const trStatus = statusMap[t.status] || t.status;
+      return `- [${trStatus}] ${t.title} (Atanan: ${assignees}) - Son Tarih: ${t.due_date ? new Date(t.due_date).toLocaleDateString() : 'Yok'}`;
     }).join('\n');
 
     // Eğer çok fazla görev varsa promptu şişirmemek için kesebiliriz
@@ -75,14 +84,17 @@ Gecikmiş Görev Sayısı: ${overdueTasks.length}
 Görev Listesi:
 ${taskDetails}
 
-Lütfen bu projeyi analiz et ve aşağıdaki HTML formatında şık bir "Proje Sağlık Raporu" oluştur:
+Lütfen bu projeyi analiz et ve aşağıdaki bilgileri içeren şık bir "Proje Sağlık Raporu" oluştur:
 - Genel Durum Özeti (İyi gidiyor, riskli vs.)
-- Darboğazlar ve Gecikmeler (Overdue görevlere dikkat çek)
+- Darboğazlar ve Gecikmeler (Geciken görevlere dikkat çek)
 - Ekip Yükü Dağılımı (Kimde çok iş var, kim boşta)
 - Öneriler (Aksiyon alınması gereken 2-3 madde)
 
-HTML tagleri kullan (<br>, <strong>, <ul>, <li>, <h3> vs.). Rapor dilini profesyonel ve Türkçe yap. Markdown işaretleri KULLANMA, sadece saf HTML text dön.
-`;
+ÖNEMLİ KURALLAR:
+1. KESİNLİKLE HTML etiketleri (<br>, <strong>, vs.) KULLANMA. Sadece temiz Markdown formatı kullan (## Başlık, **Kalın**, - Liste).
+2. Yanıtın başına veya sonuna \`\`\`markdown veya \`\`\`html gibi kod blokları EKLEME. Direkt metni ver.
+3. Rapor dilini profesyonel ve tamamen Türkçe yap. Gereksiz veya aşırı boşluklar bırakma.
+\`;
 
     // 4. Gemini API Çağrısı
     const ai = new GoogleGenAI({ apiKey: (user as any).gemini_api_key });
@@ -96,7 +108,16 @@ HTML tagleri kullan (<br>, <strong>, <ul>, <li>, <h3> vs.). Rapor dilini profesy
        return NextResponse.json({ error: 'Yapay zeka yanıt üretemedi.' }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, report });
+    // Save report to database
+    const savedReport = await prisma.aIReport.create({
+      data: {
+        project_id: Number(projectId),
+        created_by: Number(userId),
+        content: report
+      }
+    });
+
+    return NextResponse.json({ success: true, report: savedReport });
 
   } catch (error: any) {
     console.error('AI Project Health error:', error);

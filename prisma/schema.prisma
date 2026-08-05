@@ -55,6 +55,7 @@ model User {
 
   // Phase 6 Relations
   personal_notes      PersonalNote[]
+  ai_reports          AIReport[]
 
   @@map("users")
 }
@@ -153,6 +154,7 @@ model Project {
   labels      Label[]
   meetings    Meeting[]
   invitations Invitation[]
+  ai_reports  AIReport[]
 
   @@map("projects")
 }
@@ -430,4 +432,18 @@ model Invitation {
   role    Role     @relation(fields: [role_id], references: [id])
 
   @@map("invitations")
+}
+
+// ─── AI Reports ────────────────────────────
+model AIReport {
+  id         Int      @id @default(autoincrement())
+  project_id Int
+  created_by Int
+  content    String   @db.Text
+  created_at DateTime @default(now())
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  creator User    @relation(fields: [created_by], references: [id], onDelete: Cascade)
+
+  @@map("ai_reports")
 }

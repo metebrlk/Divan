@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { useParams, useSearchParams } from 'next/navigation';
 import {
   Plus,
@@ -246,6 +248,31 @@ export default function KanbanBoardPage() {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   
   const [aiReport, setAiReport] = useState<string | null>(null);
+  const [pastReports, setPastReports] = useState<any[]>([]);
+  const [showPastReports, setShowPastReports] = useState(false);
+  const [isFetchingReports, setIsFetchingReports] = useState(false);
+
+  const fetchPastReports = useCallback(async () => {
+    if (!user) return;
+    setIsFetchingReports(true);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/ai-reports?userId=${user.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setPastReports(data);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsFetchingReports(false);
+    }
+  }, [projectId, user]);
+
+  useEffect(() => {
+    if (user) {
+      fetchPastReports();
+    }
+  }, [user, fetchPastReports]);
   const [isAiLoading, setIsAiLoading] = useState(false);
 
   // Sync selectedTask when columns update
@@ -580,9 +607,10 @@ export default function KanbanBoardPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        setAiReport(data.report);
+        setAiReport(data.report.content);
+        setPastReports(prev => [data.report, ...prev]);
       } else {
-        toast.error();
+        toast.error(data.error || 'Hata oluştu');
       }
     } catch (e) {
       console.error(e);
@@ -631,6 +659,15 @@ export default function KanbanBoardPage() {
           >
             <Sparkles size={14} />
             {isAiLoading ? 'Analiz Ediliyor...' : 'Yapay Zeka ile Analiz Et'}
+          </button>
+          
+          <button 
+            className="btn btn-secondary btn-sm" 
+            onClick={() => { setShowPastReports(true); fetchPastReports(); }}
+            style={{ display: 'flex', gap: '6px', alignItems: 'center' }}
+          >
+            <Clock size={14} />
+            Geçmiş Raporlar
           </button>
           
           {user && projectCreatorId === user.id && (
@@ -968,7 +1005,7 @@ export default function KanbanBoardPage() {
       {/* AI Report Modal */}
       {aiReport && (
         <div className={styles.detailOverlay} onClick={() => setAiReport(null)}>
-          <div className={styles.detailPanel} onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '90%' }}>
+          <div className={styles.detailPanel} onClick={e => e.stopPropagation()} style={{ maxWidth: '650px', width: '95%', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
             <div className={styles.detailHeader}>
               <h2 className={styles.detailTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Bot size={20} color="var(--accent-primary)" />
@@ -976,17 +1013,65 @@ export default function KanbanBoardPage() {
               </h2>
               <button className={styles.detailClose} onClick={() => setAiReport(null)}>X</button>
             </div>
-            <div className={styles.detailBody} style={{ padding: '24px' }}>
+            <div className={styles.detailBody} style={{ padding: '24px', overflowY: 'auto' }}>
               <div 
-                className="ai-report-content" 
+                className="ai-report-content markdown-body" 
                 style={{ 
-                  whiteSpace: 'pre-wrap', 
-                  fontSize: '0.875rem', 
-                  lineHeight: '1.6', 
-                  color: 'var(--text-secondary)' 
+                  fontSize: '0.9rem', 
+                  lineHeight: '1.7', 
+                  color: 'var(--text-primary)' 
                 }}
-                dangerouslySetInnerHTML={{ __html: aiReport.replace(/\n/g, '<br />') }}
-              />
+              >
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{aiReport}</ReactMarkdown>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Past Reports Modal */}
+      {showPastReports && (
+        <div className={styles.detailOverlay} onClick={() => setShowPastReports(false)}>
+          <div className={styles.detailPanel} onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '95%', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
+            <div className={styles.detailHeader}>
+              <h2 className={styles.detailTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Clock size={20} color="var(--accent-primary)" />
+                Geçmiş Yapay Zeka Raporları
+              </h2>
+              <button className={styles.detailClose} onClick={() => setShowPastReports(false)}>X</button>
+            </div>
+            <div className={styles.detailBody} style={{ padding: '16px', overflowY: 'auto' }}>
+              {isFetchingReports ? (
+                <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-secondary)' }}>Yükleniyor...</div>
+              ) : pastReports.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-secondary)' }}>Henüz oluşturulmuş bir rapor yok.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {pastReports.map(report => (
+                    <div 
+                      key={report.id} 
+                      style={{ 
+                        padding: '16px', 
+                        border: '1px solid var(--border-color)', 
+                        borderRadius: '8px',
+                        cursor: 'pointer',
+                        transition: 'border-color 0.2s',
+                      }}
+                      onClick={() => setAiReport(report.content)}
+                      onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--accent-primary)'}
+                      onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border-color)'}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <strong>{new Date(report.created_at).toLocaleString('tr-TR')}</strong>
+                        <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Oluşturan: {report.creator?.name || 'Bilinmiyor'}</span>
+                      </div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {report.content.substring(0, 150)}...
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

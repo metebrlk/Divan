@@ -31,7 +31,7 @@ export default function TeamsPage() {
       const stored = localStorage.getItem('currentUser');
       const user = stored ? JSON.parse(stored) : null;
       const url = user ? `/api/teams?userId=${user.id}` : '/api/teams';
-      const res = await fetch(url);
+      const res = await fetch(url, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
@@ -70,10 +70,10 @@ export default function TeamsPage() {
     try {
       const storedUserStr = localStorage.getItem('currentUser');
       if (!storedUserStr) {
-        alert('Lütfen önce giriş yapın.');
+        toast.error('Lütfen önce giriş yapın.');
         return;
       }
-      const currentUser = JSON.parse(storedUserStr);
+      const user = JSON.parse(storedUserStr);
 
       const res = await fetch('/api/teams', {
         method: 'POST',
@@ -81,25 +81,19 @@ export default function TeamsPage() {
         body: JSON.stringify({
           name: newTeam.name,
           description: newTeam.description,
-          created_by: currentUser.id,
+          created_by: user.id,
         }),
       });
 
       if (res.ok) {
+        toast.success('Ekip başarıyla oluşturuldu!');
+        setShowCreateModal(false);
+        setNewTeam({ name: '', description: '' });
         await fetchTeams();
       } else {
-        let data;
-        try {
-          data = await res.json();
-        } catch (err) {
-          data = { error: 'Sunucu hatası oluştu. JSON okunamadı.' };
-        }
-        console.error('Team creation error:', data);
-        alert(data.error || 'Ekip oluşturulamadı');
+        const data = await res.json();
+        toast.error(data.error || 'Ekip oluşturulamadı');
       }
-
-      setShowCreateModal(false);
-      setNewTeam({ name: '', description: '' });
     } catch (err) {
       console.error('Create team error:', err);
     } finally {

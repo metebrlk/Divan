@@ -553,7 +553,7 @@ export default function KanbanBoardPage() {
       if (res.ok) {
         setInviteLink(data.inviteUrl);
       } else {
-        alert(data.error || 'Link oluşturulamadı.');
+        toast.error();
       }
     } catch (err) {
       console.error('Invite error:', err);
@@ -582,11 +582,11 @@ export default function KanbanBoardPage() {
       if (res.ok) {
         setAiReport(data.report);
       } else {
-        alert(data.error || 'Yapay zeka analizi sırasında hata oluştu.');
+        toast.error();
       }
     } catch (e) {
       console.error(e);
-      alert('Sunucu hatası');
+      toast.error('Sunucu hatası');
     } finally {
       setIsAiLoading(false);
     }
@@ -647,11 +647,11 @@ export default function KanbanBoardPage() {
                     window.location.href = '/projects'; // Redirect to projects list
                   } else {
                     const data = await res.json();
-                    alert(data.error || 'Proje silinemedi.');
+                    toast.error();
                   }
                 } catch (e) {
                   console.error(e);
-                  alert('Sunucu hatası');
+                  toast.error('Sunucu hatası');
                 }
               }}
             >
@@ -893,7 +893,7 @@ export default function KanbanBoardPage() {
                               await fetchProjectData();
                             } else {
                               const data = await res.json();
-                              alert(data.error || 'Atılamadı');
+                              toast.error();
                             }
                           } catch (e) {
                             console.error(e);
@@ -936,11 +936,11 @@ export default function KanbanBoardPage() {
                   fetchProjectData();
                 } else {
                   const error = await res.json();
-                  alert(error.error || 'Ekip eklenirken hata oluştu.');
+                  toast.error();
                 }
               } catch (err) {
                 console.error(err);
-                alert('Ekip eklenirken hata oluştu.');
+                toast.error('Ekip eklenirken hata oluştu.');
               }
             }}>
               <div className="modal-body">

@@ -180,7 +180,7 @@ export default function TeamDetailPage() {
     try {
       const storedUserStr = localStorage.getItem('currentUser');
       if (!storedUserStr) {
-        alert('Lütfen önce giriş yapın.');
+        toast.error('Lütfen önce giriş yapın.');
         return;
       }
       const currentUser = JSON.parse(storedUserStr);
@@ -207,7 +207,7 @@ export default function TeamDetailPage() {
           data = { error: 'Sunucu hatası. JSON alınamadı.' };
         }
         console.error('Project creation failed:', data);
-        alert(data.error || 'Proje oluşturulamadı.');
+        toast.error();
       }
 
       setShowCreateProject(false);
@@ -246,7 +246,7 @@ export default function TeamDetailPage() {
       if (res.ok) {
         setInviteLink(data.inviteUrl);
       } else {
-        alert(data.error || 'Link oluşturulamadı.');
+        toast.error();
       }
     } catch (err) {
       console.error('Invite member error:', err);
@@ -279,7 +279,7 @@ export default function TeamDetailPage() {
   const handleSendInAppInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUserId) {
-      alert('Lütfen davet edilecek bir kullanıcı seçin.');
+      toast.error('Lütfen davet edilecek bir kullanıcı seçin.');
       return;
     }
     setIsInviting(true);
@@ -299,17 +299,17 @@ export default function TeamDetailPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert('Davet başarıyla gönderildi (Uygulama içi bildirim + Mail).');
+        toast.success('Davet başarıyla gönderildi.');
         setShowInviteModal(false);
         setSearchQuery('');
         setSearchResults([]);
         setSelectedUserId(null);
       } else {
-        alert(data.error || 'Davet gönderilemedi.');
+        toast.error();
       }
     } catch (e) {
       console.error(e);
-      alert('Davet gönderilirken hata oluştu.');
+      toast.error('Davet gönderilirken hata oluştu.');
     } finally {
       setIsInviting(false);
     }
@@ -332,7 +332,7 @@ export default function TeamDetailPage() {
         await fetchTeamData();
       } else {
         const data = await res.json();
-        alert(data.error || 'Rol güncellenemedi.');
+        toast.error();
       }
     } catch (err) {
       console.error('Update role error:', err);
@@ -353,7 +353,7 @@ export default function TeamDetailPage() {
         await fetchTeamData();
       } else {
         const data = await res.json();
-        alert(data.error || 'Kişi atılamadı.');
+        toast.error();
       }
     } catch (err) {
       console.error('Kick member error:', err);
@@ -407,7 +407,7 @@ export default function TeamDetailPage() {
                       style={{ cursor: 'pointer', opacity: 0.7 }} 
                       onClick={() => {
                         navigator.clipboard.writeText(team.team_code!);
-                        alert('Ekip kodu kopyalandı!');
+                        toast.success('Ekip kodu kopyalandı!');
                       }} 
                     />
                   </span>

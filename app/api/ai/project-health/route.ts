@@ -94,7 +94,7 @@ Lütfen bu projeyi analiz et ve aşağıdaki bilgileri içeren şık bir "Proje 
 1. KESİNLİKLE HTML etiketleri (<br>, <strong>, vs.) KULLANMA. Sadece temiz Markdown formatı kullan (## Başlık, **Kalın**, - Liste).
 2. Yanıtın başına veya sonuna \`\`\`markdown veya \`\`\`html gibi kod blokları EKLEME. Direkt metni ver.
 3. Rapor dilini profesyonel ve tamamen Türkçe yap. Gereksiz veya aşırı boşluklar bırakma.
-\`;
+`;
 
     // 4. Gemini API Çağrısı
     const ai = new GoogleGenAI({ apiKey: (user as any).gemini_api_key });

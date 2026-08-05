@@ -44,7 +44,7 @@ export async function sendInvitationEmail(to: string, inviterName: string, teamN
   const mailer = await getTransporter();
 
   const info = await mailer.sendMail({
-    from: '"Divan" <noreply@divan.com>',
+    from: process.env.SMTP_FROM || '"Divan" <noreply@divan.com>',
     to,
     subject: `${inviterName} sizi ${teamName} ekibine davet etti!`,
     html: `
@@ -69,7 +69,7 @@ export async function sendTaskAssignmentEmail(to: string, taskTitle: string, pro
   const mailer = await getTransporter();
 
   const info = await mailer.sendMail({
-    from: '"Divan" <noreply@divan.com>',
+    from: process.env.SMTP_FROM || '"Divan" <noreply@divan.com>',
     to,
     subject: `Yeni Görev Ataması: ${taskTitle}`,
     html: `
@@ -97,7 +97,7 @@ export async function sendMeetingInviteEmail(to: string, meetingTitle: string, c
   const dateStr = new Date(startTime).toLocaleString('tr-TR');
 
   const info = await mailer.sendMail({
-    from: '"Divan" <noreply@divan.com>',
+    from: process.env.SMTP_FROM || '"Divan" <noreply@divan.com>',
     to,
     subject: `Toplantı Daveti: ${meetingTitle}`,
     html: `

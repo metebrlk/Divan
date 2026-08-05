@@ -23,6 +23,7 @@ model User {
   password_hash     String    @db.VarChar(255)
   email_verified_at DateTime?
   last_login_at     DateTime?
+  gemini_api_key    String?   @db.VarChar(255)
   created_at        DateTime  @default(now())
   updated_at        DateTime? @updatedAt
   deleted_at        DateTime?

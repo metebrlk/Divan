@@ -3,20 +3,14 @@
 
 -hiyerarşi tablosu iste
 
--bildirimler detaylandırılacak
-
---V
--Görevler birden fazla kişiye atanbilmeli , projede birden fazla ekip varsa yine bir göreve ekip atanabilmeli (proje yöneticisi veye yönetici taradınadan) ve evet projeye ekip katma olmalı ama bunun için ekip ismi yazarak ekleme yapamayız birde büyük ölçekli olduğunu düşünürsek ekip ıdleri oluşturup bu ıdyi projenin içinden bir yönetici girdiğinde sadece o ekipte projeye dahil olmalı 
-
--ana sayfayı oluşturucaz . sayfayı yanlamasına bir kesik 
-diklemesine 2 kesik olucak şekilde 
-
 -Kullanıcı kolaylığı için tipler oluşturulcak rollerin neler yapabildiği gibi gibi
 
--mesajlar kısmında atılan mesajlar alt satıra inmek yerine sınırları aşıyor
+
 
 -proje sayfasındaki filtrele ?
 
 -ayarlar kısmı aktif edilecek
 
--arama çubukları aktif edilecek
+
+
+davet kodu sınırıı

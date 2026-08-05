@@ -17,6 +17,8 @@ import {
   Link as LinkIcon,
   Copy,
   Trash2,
+  Bot,
+  Sparkles,
 } from 'lucide-react';
 import {
   DndContext,
@@ -120,7 +122,7 @@ function SortableTaskCard({
                   background: '#6366f1',
                   marginRight: index !== 0 ? '-8px' : '0',
                   border: '2px solid var(--bg-secondary)',
-                  zIndex: task.assignees.length - index
+                  zIndex: (task.assignees?.length || 0) - index
                 }}
                 title={a.name}
               >
@@ -242,6 +244,9 @@ export default function KanbanBoardPage() {
   const [copied, setCopied] = useState(false);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  
+  const [aiReport, setAiReport] = useState<string | null>(null);
+  const [isAiLoading, setIsAiLoading] = useState(false);
 
   // Sync selectedTask when columns update
   useEffect(() => {
@@ -563,6 +568,30 @@ export default function KanbanBoardPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleAiAnalysis = async () => {
+    if (!user) return;
+    setIsAiLoading(true);
+    setAiReport(null);
+    try {
+      const res = await fetch('/api/ai/project-health', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, userId: user.id })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setAiReport(data.report);
+      } else {
+        alert(data.error || 'Yapay zeka analizi sırasında hata oluştu.');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Sunucu hatası');
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
+
   const getPriorityLabel = (p: string) => {
     switch (p) {
       case 'urgent': return 'Acil';
@@ -594,6 +623,16 @@ export default function KanbanBoardPage() {
         </div>
         
         <div className={styles.boardActions}>
+          <button 
+            className="btn btn-secondary btn-sm" 
+            onClick={handleAiAnalysis}
+            disabled={isAiLoading}
+            style={{ display: 'flex', gap: '6px', alignItems: 'center', borderColor: 'var(--accent-primary)', color: 'var(--accent-primary)' }}
+          >
+            <Sparkles size={14} />
+            {isAiLoading ? 'Analiz Ediliyor...' : 'Yapay Zeka ile Analiz Et'}
+          </button>
+          
           {user && projectCreatorId === user.id && (
             <button 
               className="btn btn-ghost btn-sm" 
@@ -922,6 +961,33 @@ export default function KanbanBoardPage() {
                 <button type="submit" className="btn btn-primary">Ekle</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* AI Report Modal */}
+      {aiReport && (
+        <div className={styles.detailOverlay} onClick={() => setAiReport(null)}>
+          <div className={styles.detailPanel} onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '90%' }}>
+            <div className={styles.detailHeader}>
+              <h2 className={styles.detailTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Bot size={20} color="var(--accent-primary)" />
+                Proje Risk & Sağlık Analizi
+              </h2>
+              <button className={styles.detailClose} onClick={() => setAiReport(null)}>X</button>
+            </div>
+            <div className={styles.detailBody} style={{ padding: '24px' }}>
+              <div 
+                className="ai-report-content" 
+                style={{ 
+                  whiteSpace: 'pre-wrap', 
+                  fontSize: '0.875rem', 
+                  lineHeight: '1.6', 
+                  color: 'var(--text-secondary)' 
+                }}
+                dangerouslySetInnerHTML={{ __html: aiReport.replace(/\n/g, '<br />') }}
+              />
+            </div>
           </div>
         </div>
       )}

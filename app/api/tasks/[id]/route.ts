@@ -91,12 +91,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
             }
           });
 
-          await sendTaskAssignmentEmail(
+          sendTaskAssignmentEmail(
             userObj.email,
             updatedTask.title,
             currentTask.project?.name || 'Proje',
             assignerNameStr
-          );
+          ).catch(e => console.error("Görev atama maili başarısız:", e));
         }
       }
     }

@@ -16,10 +16,11 @@
 ## Tablolar
 
 ### Users
+
 Sistemdeki her kullanıcı (rol fark etmeksizin).
 
 | Kolon | Tip | Açıklama |
-|---|---|---|
+| --- | --- | --- |
 | id | INT PK | |
 | ad_soyad | NVARCHAR(150) | |
 | email | NVARCHAR(255) UNIQUE | |
@@ -32,6 +33,7 @@ Sistemdeki her kullanıcı (rol fark etmeksizin).
 | deleted_at | DATETIME2 NULL | soft delete |
 
 ### Roles
+
 Rol tanımları (Admin, Proje Yöneticisi, Üye...). Sabit/lookup tablo.
 
 | Kolon | Tip |
@@ -40,38 +42,42 @@ Rol tanımları (Admin, Proje Yöneticisi, Üye...). Sabit/lookup tablo.
 | rol_adi | NVARCHAR(50) |
 
 ### Permissions
+
 İzin tanımları (izin-bazlı yetkilendirme için).
 
 | Kolon | Tip | Örnek değer |
-|---|---|---|
+| --- | --- | --- |
 | id | INT PK | |
 | permission_key | NVARCHAR(100) UNIQUE | `task.create`, `task.delete`, `project.delete`, `member.invite` |
 
 ### Role_Permissions (junction)
+
 Bir rolün hangi izinlere sahip olduğu.
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | role_id | INT FK -> Roles.id |
 | permission_id | INT FK -> Permissions.id |
 
 PK: (role_id, permission_id)
 
 ### Teams
+
 Kullanıcıların oluşturduğu ekipler (workspace sınırı).
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | ekip_adi | NVARCHAR(150) |
 | created_by | INT FK -> Users.id |
 | created_at / updated_at / deleted_at | |
 
 ### Team_Members (junction)
+
 Bir kullanıcının bir ekipteki üyeliği ve rolü.
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | team_id | INT FK -> Teams.id |
 | user_id | INT FK -> Users.id |
 | role_id | INT FK -> Roles.id |
@@ -80,10 +86,11 @@ Bir kullanıcının bir ekipteki üyeliği ve rolü.
 PK: (team_id, user_id)
 
 ### Invitations
+
 Ekibe email ile davet — davet edilen kişi henüz sistemde kayıtlı olmayabilir.
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | team_id | INT FK -> Teams.id |
 | invited_email | NVARCHAR(255) |
@@ -95,10 +102,11 @@ Ekibe email ile davet — davet edilen kişi henüz sistemde kayıtlı olmayabil
 | created_at | DATETIME2 |
 
 ### Projects
+
 Bir ekibin altındaki projeler.
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | team_id | INT FK -> Teams.id |
 | proje_adi | NVARCHAR(150) |
@@ -107,10 +115,11 @@ Bir ekibin altındaki projeler.
 | created_at / updated_at / deleted_at | |
 
 ### Project_Members (junction)
+
 Bir kullanıcının bir projedeki üyeliği ve rolü (takımdaki rolünden bağımsız olabilir).
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | project_id | INT FK -> Projects.id |
 | user_id | INT FK -> Users.id |
 | role_id | INT FK -> Roles.id |
@@ -119,10 +128,11 @@ Bir kullanıcının bir projedeki üyeliği ve rolü (takımdaki rolünden bağ�
 PK: (project_id, user_id)
 
 ### Tasks
+
 Görevler. Kendine referans ile alt görev (subtask) destekler.
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | project_id | INT FK -> Projects.id |
 | parent_task_id | INT NULL FK -> Tasks.id | self-referencing, subtask için |
@@ -138,7 +148,7 @@ Görevler. Kendine referans ile alt görev (subtask) destekler.
 ### Task_Comments
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | task_id | INT FK -> Tasks.id |
 | user_id | INT FK -> Users.id |
@@ -146,10 +156,11 @@ Görevler. Kendine referans ile alt görev (subtask) destekler.
 | created_at | DATETIME2 |
 
 ### Attachments (polimorfik)
+
 Görev, toplantı veya projeye eklenen dosyalar.
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | entity_type | NVARCHAR(30) | 'task' / 'meeting' / 'project' |
 | entity_id | INT | ilgili tablonun id'si |
@@ -160,7 +171,7 @@ Görev, toplantı veya projeye eklenen dosyalar.
 ### Labels
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | etiket_adi | NVARCHAR(50) |
 | project_id | INT NULL FK -> Projects.id | NULL ise global etiket |
@@ -168,7 +179,7 @@ Görev, toplantı veya projeye eklenen dosyalar.
 ### Task_Labels (junction)
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | task_id | INT FK -> Tasks.id |
 | label_id | INT FK -> Labels.id |
 
@@ -177,7 +188,7 @@ PK: (task_id, label_id)
 ### Meetings
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | project_id | INT FK -> Projects.id |
 | baslik | NVARCHAR(200) |
@@ -189,7 +200,7 @@ PK: (task_id, label_id)
 ### Meeting_Participants (junction)
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | meeting_id | INT FK -> Meetings.id |
 | user_id | INT FK -> Users.id |
 | katildi_mi | BIT |
@@ -199,7 +210,7 @@ PK: (meeting_id, user_id)
 ### Meeting_Comments
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | meeting_id | INT FK -> Meetings.id |
 | user_id | INT FK -> Users.id |
@@ -207,10 +218,11 @@ PK: (meeting_id, user_id)
 | created_at | DATETIME2 |
 
 ### Conversations
+
 Mesajlaşma oturumu (bire-bir veya grup).
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | grup_mu | BIT |
 | created_at | DATETIME2 |
@@ -218,7 +230,7 @@ Mesajlaşma oturumu (bire-bir veya grup).
 ### Conversation_Participants (junction)
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | conversation_id | INT FK -> Conversations.id |
 | user_id | INT FK -> Users.id |
 
@@ -227,7 +239,7 @@ PK: (conversation_id, user_id)
 ### Messages
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | conversation_id | INT FK -> Conversations.id |
 | sender_id | INT FK -> Users.id |
@@ -236,10 +248,11 @@ PK: (conversation_id, user_id)
 | okundu_mu | BIT |
 
 ### Notifications
+
 Uygulama içi bildirimler. Mail gönderimi ayrı bir background job/servis tarafından yönetilir; burada sadece durumu tutulur.
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | user_id | INT FK -> Users.id |
 | icerik | NVARCHAR(MAX) |
@@ -251,10 +264,11 @@ Uygulama içi bildirimler. Mail gönderimi ayrı bir background job/servis taraf
 | created_at | DATETIME2 |
 
 ### Personal_Notes
+
 Kullanıcının kendine özel notları. Genel not olabilir ya da bir proje/toplantıya bağlı olabilir (nullable FK).
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | user_id | INT FK -> Users.id |
 | baslik | NVARCHAR(150) |
@@ -264,10 +278,11 @@ Kullanıcının kendine özel notları. Genel not olabilir ya da bir proje/topla
 | created_at / updated_at | |
 
 ### Activity_Logs (polimorfik)
+
 Genel işlem kayıtları — "kim, neyi, ne zaman değiştirdi".
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | user_id | INT FK -> Users.id |
 | entity_type | NVARCHAR(30) | 'team' / 'project' / 'task' / 'meeting' |
@@ -276,10 +291,11 @@ Genel işlem kayıtları — "kim, neyi, ne zaman değiştirdi".
 | created_at | DATETIME2 |
 
 ### Approvals (polimorfik)
+
 Onay gerektiren aksiyonlar için (örn. proje silme, görev tamamlama onayı).
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | entity_type | NVARCHAR(30) |
 | entity_id | INT |
@@ -291,10 +307,11 @@ Onay gerektiren aksiyonlar için (örn. proje silme, görev tamamlama onayı).
 | decided_at | DATETIME2 NULL |
 
 ### Scheduled_Reminders (polimorfik)
+
 Zamanlı hatırlatmalar (deadline, toplantı öncesi vb). Bir background servis periyodik tarar.
 
 | Kolon | Tip |
-|---|---|
+| --- | --- |
 | id | INT PK |
 | entity_type | NVARCHAR(30) |
 | entity_id | INT |
@@ -347,7 +364,7 @@ Users (1) -- (N) Approvals [requested_by, approver_id]
 2. **Faz 2 — Görev yönetimi:** Tasks, Task_Comments, Attachments, Labels, Task_Labels
 3. **Faz 3 — Davet & onay:** Invitations, Approvals
 4. **Faz 4 — Toplantı:** Meetings, Meeting_Participants, Meeting_Comments
-5. **Faz 5 — İletişim:** Conversations, Conversation_Participants, Messages, Notifications
+5. **Faz 5 — İletişim:**to Conversations, Conversation_Participants, Messages, Notifications
 6. **Faz 6 — Kişisel & sistem:** Personal_Notes, Activity_Logs, Scheduled_Reminders
 
 Her faz kendi başına deploy edilebilir olmalı; sonraki faz bir öncekinin tablolarına FK ile bağlanır ama önceki fazı bozmaz.

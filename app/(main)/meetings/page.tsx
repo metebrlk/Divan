@@ -371,12 +371,27 @@ function MeetingDetailPanel({ meeting, currentUser, onClose, onUpdate }: any) {
     }
   };
 
-  const handleAI = () => {
+  const handleAI = async () => {
     setIsSummarizing(true);
-    setTimeout(() => {
-      alert("AI Analizi Tamamlandı! Mock Görevler çıkarıldı.");
+    try {
+      const res = await fetch('/api/ai/meeting-tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ meetingId: meeting.id, userId: currentUser.id })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`Yapay zeka başarıyla ${data.count} aksiyon maddesi buldu ve "Yapılacaklar" (Todo) olarak atadı!`);
+        // We could refresh project tasks here, but user can check their task list.
+      } else {
+        alert(data.error || "Yapay zeka işlemi sırasında bir hata oluştu.");
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Sunucu hatası.");
+    } finally {
       setIsSummarizing(false);
-    }, 2000);
+    }
   };
 
   return (
@@ -487,6 +502,23 @@ function MeetingDetailPanel({ meeting, currentUser, onClose, onUpdate }: any) {
             </div>
           </div>
 
+
+          <div className={styles.detailSection}>
+            <h4>Yapay Zeka (AI) Toplantı Asistanı</h4>
+            <div className={styles.aiBox} style={{ background: 'var(--bg-tertiary)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '16px', lineHeight: '1.5' }}>
+                Toplantıdaki kişisel notlarınızı okuyarak, projedeki ekibe otomatik olarak "Yapılacaklar" (Aksiyon Maddeleri) atayın.
+              </p>
+              <button 
+                className="btn btn-primary" 
+                onClick={handleAI} 
+                disabled={isSummarizing || personalNotes.length === 0}
+                style={{ width: '100%', display: 'flex', justifyContent: 'center', gap: '8px' }}
+              >
+                {isSummarizing ? 'AI Analiz Ediyor...' : 'Aksiyonları Görevlere Dönüştür'}
+              </button>
+            </div>
+          </div>
 
 
           <div className={styles.detailSection}>

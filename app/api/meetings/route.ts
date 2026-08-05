@@ -163,12 +163,12 @@ export async function POST(request: Request) {
 
         // 2. Send Real Email (via SMTP or Ethereal)
         if (p.user.email) {
-          await sendMeetingInviteEmail(
+          sendMeetingInviteEmail(
             p.user.email,
             meeting.title,
             meeting.creator.name || 'Bir kullanıcı',
             meeting.date.toISOString()
-          );
+          ).catch(e => console.error("Toplantı daveti maili başarısız:", e));
         }
       }
     }

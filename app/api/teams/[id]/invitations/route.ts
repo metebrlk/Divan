@@ -73,12 +73,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     // 4. E-posta gönder (kabul linkini /teams/join olarak ayarlıyoruz)
     const joinUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/teams/join?token=${token}`;
-    await sendInvitationEmail(
+    sendInvitationEmail(
       invitee.email,
       inviter.name,
       team.name,
       joinUrl
-    );
+    ).catch(e => console.error("Mail gönderimi başarısız:", e));
 
     return NextResponse.json({ success: true, invitation });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { User, Bell, Palette, Shield, Camera } from 'lucide-react';
+import { User, Bell, Palette, Shield, Camera, Bot } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
 import styles from './settings.module.css';
 
@@ -19,6 +19,9 @@ export default function SettingsPage() {
   const [theme, setTheme] = useState('dark');
   const [fontSize, setFontSize] = useState('16px');
   const [isSaving, setIsSaving] = useState(false);
+  const [apiKey, setApiKey] = useState('');
+  const [hasApiKey, setHasApiKey] = useState(false);
+  const [maskedKey, setMaskedKey] = useState('');
 
   useEffect(() => {
     // Load current user from localStorage to get ID
@@ -26,6 +29,7 @@ export default function SettingsPage() {
     if (stored) {
       const parsed = JSON.parse(stored);
       fetchUserData(parsed.id);
+      fetchApiKey(parsed.id);
     }
     
     // Load theme preferences
@@ -48,6 +52,44 @@ export default function SettingsPage() {
       }
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  const fetchApiKey = async (userId: number) => {
+    try {
+      const res = await fetch(`/api/users/${userId}/api-key`);
+      if (res.ok) {
+        const data = await res.json();
+        setHasApiKey(data.hasKey);
+        setMaskedKey(data.maskedKey || '');
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleSaveApiKey = async () => {
+    if (!user) return;
+    setIsSaving(true);
+    try {
+      const res = await fetch(`/api/users/${user.id}/api-key`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey })
+      });
+      if (res.ok) {
+        alert('API Anahtarı başarıyla güncellendi.');
+        setApiKey('');
+        fetchApiKey(user.id);
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Hata oluştu');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Sunucu hatası');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -130,6 +172,7 @@ export default function SettingsPage() {
     { key: 'profile', label: 'Profil', icon: User },
     { key: 'theme', label: 'Tema', icon: Palette },
     { key: 'security', label: 'Güvenlik', icon: Shield },
+    { key: 'ai', label: 'Yapay Zeka', icon: Bot },
   ];
 
   const getInitials = (n: string) => n ? n.substring(0, 2).toUpperCase() : 'U';
@@ -279,6 +322,51 @@ export default function SettingsPage() {
                 </div>
                 <button className="btn btn-primary" style={{ marginTop: '16px' }} onClick={handleSavePassword} disabled={isSaving || !currentPassword || !newPassword}>
                   {isSaving ? 'Güncelleniyor...' : 'Şifreyi Güncelle'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeSection === 'ai' && (
+            <div className={styles.section}>
+              <h2>Yapay Zeka (AI) Ayarları</h2>
+              <p className="text-secondary text-sm">
+                Kendi Google Gemini API anahtarınızı (BYOK) girerek projenizdeki AI özelliklerini aktif edin.
+              </p>
+
+              <div className={styles.securitySection} style={{ marginTop: '24px' }}>
+                <h3>Gemini API Anahtarı</h3>
+                
+                {hasApiKey && (
+                  <div style={{ marginBottom: '16px', padding: '12px', background: 'rgba(16, 185, 129, 0.1)', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
+                    <p style={{ margin: 0, color: 'var(--text-primary)', fontSize: '0.875rem' }}>
+                      <span style={{ color: '#10b981', marginRight: '8px' }}>✓</span>
+                      Mevcut API Anahtarı: <strong>{maskedKey}</strong>
+                    </p>
+                  </div>
+                )}
+
+                <div className="input-group">
+                  <label className="input-label">Yeni API Anahtarı Girin</label>
+                  <input 
+                    type="password" 
+                    className="input" 
+                    placeholder="AIzaSy..." 
+                    value={apiKey} 
+                    onChange={e => setApiKey(e.target.value)} 
+                  />
+                  <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', marginTop: '8px' }}>
+                    * Güvenliğiniz için anahtarınız veritabanında saklanacak ve arayüzde maskelenmiş şekilde gösterilecektir. Google AI Studio üzerinden ücretsiz anahtar alabilirsiniz.
+                  </p>
+                </div>
+                
+                <button 
+                  className="btn btn-primary" 
+                  style={{ marginTop: '16px' }} 
+                  onClick={handleSaveApiKey} 
+                  disabled={isSaving || !apiKey}
+                >
+                  {isSaving ? 'Kaydediliyor...' : 'Anahtarı Kaydet / Güncelle'}
                 </button>
               </div>
             </div>

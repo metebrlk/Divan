@@ -140,12 +140,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             });
 
             // 2. Send Real Email (via SMTP or Ethereal)
-            await sendTaskAssignmentEmail(
+            sendTaskAssignmentEmail(
               userObj.email,
               newTask.title,
               project.name,
               creatorName
-            );
+            ).catch(e => console.error("Görev atama maili başarısız:", e));
           }
         }
       }

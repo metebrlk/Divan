@@ -76,7 +76,7 @@ export async function GET(request: Request) {
     ]);
 
     // Format results
-    const results = [];
+    const results: any[] = [];
 
     projects.forEach(p => {
       results.push({

@@ -60,6 +60,8 @@ export type Task = {
   columnId: string;
   order: number;
   assignee?: User;
+  assignees?: any[];
+  assigned_teams?: any[];
   creator: User;
   labels: Label[];
   subtasks: Subtask[];

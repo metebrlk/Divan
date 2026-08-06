@@ -275,9 +275,8 @@ export default function TeamDetailPage() {
           data = { error: 'Sunucu hatası. JSON alınamadı.' };
         }
         console.error('Project creation failed:', data);
-        toast.error("Bir hata oluştu");
+        toast.error(data?.error || "Bir hata oluştu");
       }
-
       setShowCreateProject(false);
       setProjectName('');
       setProjectDesc('');
@@ -373,7 +372,7 @@ export default function TeamDetailPage() {
         setSearchResults([]);
         setSelectedUserId(null);
       } else {
-        toast.error("Bir hata oluştu");
+        toast.error(data?.error || "Bir hata oluştu");
       }
     } catch (e) {
       console.error(e);

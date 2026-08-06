@@ -117,10 +117,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
     }
 
-    // Aktivite Kaydı: Durum Değişikliği (Özellikle "Tamamlandı" ise)
+    // Aktivite Kaydı: Durum Değişikliği
     if (body.status !== undefined && body.status !== currentTask.status) {
       let actionType = 'TASK_UPDATED';
-      let details = `"${updatedTask.title}" görevi "${body.status}" durumuna getirildi.`;
+      let userName = 'Bir kullanıcı';
+      
+      if (body.current_user_id) {
+        const userObj = await prisma.user.findUnique({ where: { id: Number(body.current_user_id) } });
+        if (userObj) userName = userObj.name;
+      }
+      
+      let details = `${userName}, "${updatedTask.title}" görevini "${body.status}" durumuna getirdi.`;
       
       if (body.status === 'done') {
         actionType = 'TASK_COMPLETED';
@@ -130,12 +137,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           const end = new Date();
           const diffHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
           timeStr = ` (${diffHours.toFixed(1)} saatte)`;
-        }
-        
-        let userName = 'Bir kullanıcı';
-        if (body.current_user_id) {
-          const userObj = await prisma.user.findUnique({ where: { id: Number(body.current_user_id) } });
-          if (userObj) userName = userObj.name;
         }
 
         details = `${userName}, "${updatedTask.title}" görevini tamamladı${timeStr}.`;

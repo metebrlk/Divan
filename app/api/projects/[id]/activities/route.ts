@@ -11,6 +11,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const { searchParams } = new URL(request.url);
     const daysParam = searchParams.get('days') || '7'; // Varsayılan 7 günlük rapor
     const days = Number(daysParam);
+    const userId = searchParams.get('userId');
+
+    if (!userId) {
+      return NextResponse.json({ error: 'Kullanıcı kimliği eksik' }, { status: 400 });
+    }
+
+    const membership = await prisma.projectMember.findFirst({
+      where: { project_id: projectId, user_id: Number(userId), role_id: 1 } // Sadece Yönetici
+    });
+
+    if (!membership) {
+      return NextResponse.json({ error: 'Aktivite raporunu sadece proje yöneticileri görebilir.' }, { status: 403 });
+    }
 
     const fromDate = new Date();
     fromDate.setDate(fromDate.getDate() - days);

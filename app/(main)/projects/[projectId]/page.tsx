@@ -267,9 +267,10 @@ export default function KanbanBoardPage() {
   const [activityDays, setActivityDays] = useState(7);
 
   const fetchActivities = useCallback(async () => {
+    if (!user) return;
     setIsFetchingActivities(true);
     try {
-      const res = await fetch(`/api/projects/${projectId}/activities?days=${activityDays}`);
+      const res = await fetch(`/api/projects/${projectId}/activities?days=${activityDays}&userId=${user.id}`);
       if (res.ok) {
         const data = await res.json();
         setActivities(data);
@@ -749,9 +750,11 @@ export default function KanbanBoardPage() {
               Projeyi Sil
             </button>
           )}
-          <button className="btn btn-secondary btn-sm" onClick={() => setShowActivityModal(true)}>
-            <List size={14} /> Aktivite Raporu
-          </button>
+          {myRole === 1 && (
+            <button className="btn btn-secondary btn-sm" onClick={() => setShowActivityModal(true)}>
+              <List size={14} /> Aktivite Raporu
+            </button>
+          )}
           <button className="btn btn-secondary btn-sm" onClick={() => setShowMembersModal(true)}>
             <User size={14} /> {myRole <= 2 ? 'Üyeleri Yönet' : 'Üyeleri Gör'}
           </button>

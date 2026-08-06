@@ -41,6 +41,30 @@ export type Project = {
   createdAt: string;
 };
 
+const PERMISSION_LABELS: Record<string, string> = {
+  'task.create': 'Görev Oluştur',
+  'task.update': 'Görev Düzenle',
+  'task.delete': 'Görev Sil',
+  'task.assign': 'Görev Ata',
+  'task.view': 'Görevleri Gör',
+  'project.create': 'Proje Oluştur',
+  'project.update': 'Proje Düzenle',
+  'project.delete': 'Proje Sil',
+  'project.view': 'Projeleri Gör',
+  'member.invite': 'Üye Davet Et',
+  'member.remove': 'Üye Çıkar',
+  'member.role_change': 'Üye Rolü Değiştir',
+  'team.update': 'Takımı Düzenle',
+  'team.delete': 'Takımı Sil',
+  'meeting.create': 'Toplantı Oluştur',
+  'meeting.update': 'Toplantı Düzenle',
+  'meeting.delete': 'Toplantı Sil',
+  'comment.create': 'Yorum Yap',
+  'comment.delete': 'Yorum Sil',
+  'attachment.upload': 'Dosya Yükle',
+  'attachment.delete': 'Dosya Sil',
+};
+
 export default function TeamDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -678,7 +702,7 @@ export default function TeamDetailPage() {
                       ) : (
                         r.role_permissions.map((rp: any) => (
                           <span key={rp.permission.id} className="badge" style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-color)', fontSize: '11px' }}>
-                            {rp.permission.permission_key}
+                            {PERMISSION_LABELS[rp.permission.permission_key] || rp.permission.permission_key}
                           </span>
                         ))
                       )}
@@ -1112,7 +1136,7 @@ export default function TeamDetailPage() {
                           }}
                           style={{ width: '16px', height: '16px', accentColor: 'var(--accent-primary)' }}
                         />
-                        <span style={{ fontSize: '13px' }}>{p.permission_key}</span>
+                        <span style={{ fontSize: '13px' }}>{PERMISSION_LABELS[p.permission_key] || p.permission_key}</span>
                       </label>
                     ))}
                   </div>

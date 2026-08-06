@@ -77,6 +77,13 @@ export default function TeamDetailPage() {
   const [isInviting, setIsInviting] = useState(false);
   const [inviteLink, setInviteLink] = useState('');
 
+  // Team Settings State
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [editTeamName, setEditTeamName] = useState('');
+  const [editTeamDesc, setEditTeamDesc] = useState('');
+  const [isUpdatingTeam, setIsUpdatingTeam] = useState(false);
+  const [isDeletingTeam, setIsDeletingTeam] = useState(false);
+
   useEffect(() => {
     const storedUserStr = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
     if (storedUserStr) setCurrentUser(JSON.parse(storedUserStr));
@@ -367,6 +374,63 @@ export default function TeamDetailPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleOpenSettings = () => {
+    if (teamInfo) {
+      setEditTeamName(teamInfo.name);
+      setEditTeamDesc(teamInfo.description || '');
+      setShowSettingsModal(true);
+    }
+  };
+
+  const handleUpdateTeam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTeamName.trim() || !currentUser) return;
+    setIsUpdatingTeam(true);
+    try {
+      const res = await fetch(`/api/teams/${teamId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: editTeamName, description: editTeamDesc, current_user_id: currentUser.id })
+      });
+      if (res.ok) {
+        toast.success('Ekip ayarları güncellendi');
+        setShowSettingsModal(false);
+        fetchTeamData();
+      } else {
+        const data = await res.json();
+        toast.error(data.error || 'Hata oluştu');
+      }
+    } catch(err) {
+      console.error(err);
+      toast.error('Sunucu hatası');
+    } finally {
+      setIsUpdatingTeam(false);
+    }
+  };
+
+  const handleDeleteTeam = async () => {
+    if (!confirm('Bu ekibi silmek istediğinize emin misiniz? Bu işlem geri alınamaz.')) return;
+    if (!currentUser) return;
+    setIsDeletingTeam(true);
+    try {
+      const res = await fetch(`/api/teams/${teamId}?current_user_id=${currentUser.id}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        toast.success('Ekip silindi');
+        router.push('/teams');
+      } else {
+        const data = await res.json();
+        toast.error(data.error || 'Hata oluştu');
+      }
+    } catch(err) {
+      console.error(err);
+      toast.error('Sunucu hatası');
+    } finally {
+      setIsDeletingTeam(false);
+    }
+  };
+
   const getRoleBadgeClass = (role: string) => {
     switch (role) {
       case 'Admin': return 'badge-danger';
@@ -423,7 +487,7 @@ export default function TeamDetailPage() {
             </div>
           </div>
           <div className={styles.bannerActions}>
-            <button className="btn btn-ghost btn-icon">
+            <button className="btn btn-ghost btn-icon" onClick={handleOpenSettings}>
               <Settings size={18} />
             </button>
           </div>
@@ -807,6 +871,72 @@ export default function TeamDetailPage() {
                 {inviteTab === 'in_app' && (
                   <button type="submit" className="btn btn-primary" disabled={!selectedUserId || isInviting}>
                     {isInviting ? 'Gönderiliyor...' : 'Davet Et'}
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Settings Modal */}
+      {showSettingsModal && (
+        <div className="modal-overlay" onClick={() => setShowSettingsModal(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Ekip Ayarları</h3>
+              <button className="modal-close" onClick={() => setShowSettingsModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleUpdateTeam}>
+              <div className="modal-body">
+                <div className="input-group">
+                  <label className="input-label">Ekip Adı</label>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="Ekip adını girin..."
+                    value={editTeamName}
+                    onChange={e => setEditTeamName(e.target.value)}
+                    required
+                    disabled={myTeamRoleId !== 1}
+                  />
+                </div>
+                <div className="input-group">
+                  <label className="input-label">Açıklama</label>
+                  <textarea
+                    className="input textarea"
+                    placeholder="Ekip açıklaması..."
+                    value={editTeamDesc}
+                    onChange={e => setEditTeamDesc(e.target.value)}
+                    disabled={myTeamRoleId !== 1}
+                  />
+                </div>
+                
+                {myTeamRoleId === 1 && (
+                  <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid var(--border-color)' }}>
+                    <h4 style={{ color: '#ef4444', marginBottom: '8px' }}>Tehlikeli Bölge</h4>
+                    <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '12px' }}>
+                      Ekibi silmek tüm projeleri ve verileri geri döndürülemez şekilde siler.
+                    </p>
+                    <button 
+                      type="button"
+                      className="btn"
+                      style={{ backgroundColor: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.3)' }}
+                      onClick={handleDeleteTeam}
+                      disabled={isDeletingTeam}
+                    >
+                      {isDeletingTeam ? 'Siliniyor...' : 'Ekibi Sil'}
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowSettingsModal(false)}>İptal</button>
+                {myTeamRoleId === 1 && (
+                  <button type="submit" className="btn btn-primary" disabled={isUpdatingTeam}>
+                    {isUpdatingTeam ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
                   </button>
                 )}
               </div>

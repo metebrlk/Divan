@@ -254,6 +254,12 @@ export default function KanbanBoardPage() {
   const [showPastReports, setShowPastReports] = useState(false);
   const [isFetchingReports, setIsFetchingReports] = useState(false);
 
+  // Filter State
+  const [showFilterBar, setShowFilterBar] = useState(false);
+  const [filterPriority, setFilterPriority] = useState('all');
+  const [filterSearch, setFilterSearch] = useState('');
+  const [filterAssignee, setFilterAssignee] = useState('all');
+
   const fetchPastReports = useCallback(async () => {
     if (!user) return;
     setIsFetchingReports(true);
@@ -415,12 +421,32 @@ export default function KanbanBoardPage() {
     }
   }, [fetchProjectData]);
 
+  const filteredColumns = useMemo(() => {
+    return columns.map(col => ({
+      ...col,
+      tasks: col.tasks.filter(task => {
+        if (filterPriority !== 'all' && task.priority !== filterPriority) return false;
+        if (filterSearch) {
+          const searchLower = filterSearch.toLowerCase();
+          const matchesTitle = task.title.toLowerCase().includes(searchLower);
+          const matchesDesc = task.description?.toLowerCase().includes(searchLower);
+          if (!matchesTitle && !matchesDesc) return false;
+        }
+        if (filterAssignee !== 'all') {
+          const hasAssignee = task.assignees?.some((a: any) => a.id === Number(filterAssignee));
+          if (!hasAssignee) return false;
+        }
+        return true;
+      })
+    }));
+  }, [columns, filterPriority, filterSearch, filterAssignee]);
+
   const taskIds = useMemo(
-    () => columns.reduce<Record<string, string[]>>((acc, col) => {
+    () => filteredColumns.reduce<Record<string, string[]>>((acc, col) => {
       acc[col.id] = col.tasks.map(t => t.id);
       return acc;
     }, {}),
-    [columns]
+    [filteredColumns]
   );
 
   const findColumnByTaskId = (taskId: string) => {
@@ -699,7 +725,10 @@ export default function KanbanBoardPage() {
           <button className="btn btn-secondary btn-sm" onClick={() => setShowMembersModal(true)}>
             <User size={14} /> {myRole <= 2 ? 'Üyeleri Yönet' : 'Üyeleri Gör'}
           </button>
-          <button className="btn btn-secondary btn-sm">
+          <button 
+            className={`btn btn-sm ${showFilterBar ? 'btn-primary' : 'btn-secondary'}`} 
+            onClick={() => setShowFilterBar(!showFilterBar)}
+          >
             <Filter size={14} /> Filtrele
           </button>
           {myRole <= 3 && (
@@ -710,6 +739,56 @@ export default function KanbanBoardPage() {
         </div>
       </div>
 
+      {showFilterBar && (
+        <div style={{ padding: '12px 24px', display: 'flex', gap: '12px', background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-color)', alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-secondary)' }}>Filtreler:</span>
+          
+          <input 
+            type="text" 
+            className="input" 
+            placeholder="Görev ara..." 
+            value={filterSearch}
+            onChange={(e) => setFilterSearch(e.target.value)}
+            style={{ width: '200px', padding: '6px 12px', fontSize: '14px', height: '32px' }}
+          />
+
+          <select 
+            className="select" 
+            value={filterPriority}
+            onChange={(e) => setFilterPriority(e.target.value)}
+            style={{ padding: '4px 8px', fontSize: '14px', height: '32px', width: 'auto' }}
+          >
+            <option value="all">Tüm Öncelikler</option>
+            <option value="urgent">Acil</option>
+            <option value="high">Yüksek</option>
+            <option value="medium">Orta</option>
+            <option value="low">Düşük</option>
+          </select>
+          
+          <select 
+            className="select" 
+            value={filterAssignee}
+            onChange={(e) => setFilterAssignee(e.target.value)}
+            style={{ padding: '4px 8px', fontSize: '14px', height: '32px', width: 'auto' }}
+          >
+            <option value="all">Tüm Kişiler</option>
+            {teamMembers.map(m => (
+              <option key={m.user.id} value={m.user.id}>{m.user.name}</option>
+            ))}
+          </select>
+          
+          {(filterPriority !== 'all' || filterSearch !== '' || filterAssignee !== 'all') && (
+            <button 
+              className="btn btn-ghost btn-sm" 
+              onClick={() => { setFilterPriority('all'); setFilterSearch(''); setFilterAssignee('all'); }}
+              style={{ color: '#ef4444' }}
+            >
+              Temizle
+            </button>
+          )}
+        </div>
+      )}
+
       <div className={styles.boardContainer}>
         <DndContext
           sensors={sensors}
@@ -719,7 +798,7 @@ export default function KanbanBoardPage() {
           onDragEnd={handleDragEnd}
         >
           <div className={styles.board}>
-            {columns.map(column => (
+            {filteredColumns.map(column => (
               <DroppableColumn
                 key={column.id}
                 column={column}

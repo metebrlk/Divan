@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 import { sendTaskAssignmentEmail } from '@/app/lib/email';
+import { hasProjectPermission } from '@/app/lib/permissions';
 
 // PATCH /api/tasks/[id] — Update task status, assignee, etc.
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -38,6 +39,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     // Fetch current task to compare assignees if we want to send notifications
     const currentTask = await prisma.task.findUnique({ where: { id: taskId }, include: { project: true, assignees: true } });
     if (!currentTask) return NextResponse.json({ error: 'Görev bulunamadı' }, { status: 404 });
+
+    if (body.current_user_id) {
+      const hasPerm = await hasProjectPermission(Number(body.current_user_id), currentTask.project_id, 'task.update');
+      if (!hasPerm) return NextResponse.json({ error: 'Görevi güncelleme yetkiniz yok' }, { status: 403 });
+    }
 
     const updatedTask = await prisma.task.update({
       where: { id: taskId },
@@ -173,6 +179,15 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     if (!taskId) return NextResponse.json({ error: 'Geçersiz görev ID' }, { status: 400 });
 
     const currentTask = await prisma.task.findUnique({ where: { id: taskId } });
+    if (!currentTask) return NextResponse.json({ error: 'Görev bulunamadı' }, { status: 404 });
+
+    const { searchParams } = new URL(request.url);
+    const current_user_id = searchParams.get('current_user_id');
+    
+    if (current_user_id) {
+      const hasPerm = await hasProjectPermission(Number(current_user_id), currentTask.project_id, 'task.delete');
+      if (!hasPerm) return NextResponse.json({ error: 'Görevi silme yetkiniz yok' }, { status: 403 });
+    }
     
     await prisma.task.delete({
       where: { id: taskId }

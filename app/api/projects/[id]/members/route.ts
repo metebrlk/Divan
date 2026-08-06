@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { hasProjectPermission } from '@/app/lib/permissions';
 
 // GET: Fetch team members and their project-specific roles
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -31,7 +32,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           }
         },
         members: {
-          include: { role: true }
+          include: { 
+            role: {
+              include: {
+                role_permissions: {
+                  include: {
+                    permission: true
+                  }
+                }
+              }
+            }
+          }
         }
       }
     });
@@ -73,7 +84,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         user: tm.user,
         team_role_id: tm.role_id,
         project_role_id: pm ? pm.role_id : defaultRoleId,
-        project_role_name: pm ? pm.role.name : defaultRoleName
+        project_role_name: pm ? pm.role.name : defaultRoleName,
+        permissions: pm ? pm.role.role_permissions.map((rp: any) => rp.permission.permission_key) : []
       };
     });
 
@@ -99,13 +111,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: 'Eksik parametreler' }, { status: 400 });
     }
 
-    // Verify current user is Project Manager (role_id 2) or Admin (role_id 1)
-    const currentUserRole = await prisma.projectMember.findFirst({
-      where: { project_id: projectId, user_id: Number(current_user_id) },
-      include: { role: true }
-    });
-
-    if (!currentUserRole || (currentUserRole.role.name !== 'Admin' && currentUserRole.role.name !== 'Proje Yöneticisi')) {
+    const hasPerm = await hasProjectPermission(Number(current_user_id), projectId, 'member.role_change');
+    if (!hasPerm) {
       return NextResponse.json({ error: 'Yetkiniz yok' }, { status: 403 });
     }
 
@@ -140,7 +147,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       // Add Notification
       if (Number(user_id) !== Number(current_user_id)) {
         const creator = await prisma.user.findUnique({ where: { id: Number(current_user_id) } });
-        const creatorName = creator?.name ? `${creator.name} (${currentUserRole.role.name})` : `Bir yönetici`;
+        const creatorName = creator?.name ? `${creator.name}` : `Bir yönetici`;
         
         let targetRoleName = 'İzleyici';
         if (Number(role_id) === 5) targetRoleName = 'Kısıtlı';

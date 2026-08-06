@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { hasTeamPermission } from '@/app/lib/permissions';
 
 // Helper function to check role hierarchy
 // Admin(1) can kick/update everyone except Admin(1)
@@ -21,13 +22,18 @@ export async function POST(
   try {
     const { id } = await params;
     const teamId = parseInt(id);
-    const { user_id, role_id } = await request.json();
+    const { user_id, role_id, current_user_id } = await request.json();
 
-    if (isNaN(teamId) || !user_id) {
+    if (isNaN(teamId) || !user_id || !current_user_id) {
       return NextResponse.json(
-        { error: 'Team ID and user ID are required.' },
+        { error: 'Team ID, user ID and current_user_id are required.' },
         { status: 400 }
       );
+    }
+
+    const hasPerm = await hasTeamPermission(Number(current_user_id), teamId, 'member.invite');
+    if (!hasPerm) {
+      return NextResponse.json({ error: 'Takıma üye davet etme yetkiniz yok.' }, { status: 403 });
     }
 
     const team = await prisma.team.findFirst({
@@ -94,8 +100,14 @@ export async function PUT(
       return NextResponse.json({ error: 'Kullanıcı ekipte bulunamadı' }, { status: 404 });
     }
 
+    const hasPerm = await hasTeamPermission(Number(current_user_id), teamId, 'member.role_change');
+    if (!hasPerm) {
+      return NextResponse.json({ error: 'Üye rolünü değiştirme yetkiniz yok' }, { status: 403 });
+    }
+    
+    // Fallback hierarchy check
     if (!canManageRole(currentUserMember.role_id, targetUserMember.role_id)) {
-      return NextResponse.json({ error: 'Bu kişinin yetkisini değiştirmeye izniniz yok' }, { status: 403 });
+      return NextResponse.json({ error: 'Bu kişinin yetkisini değiştirmek için hiyerarşik izniniz yok' }, { status: 403 });
     }
     // Admins cannot be created by non-admins
     if (Number(new_role_id) === 1 && currentUserMember.role_id !== 1) {
@@ -163,8 +175,13 @@ export async function DELETE(
       return NextResponse.json({ error: 'Kullanıcı ekipte bulunamadı' }, { status: 404 });
     }
 
+    const hasPerm = await hasTeamPermission(Number(currentUserId), teamId, 'member.remove');
+    if (!hasPerm) {
+      return NextResponse.json({ error: 'Bu kişiyi ekipten atmaya yetkiniz yok (Yetki eksik)' }, { status: 403 });
+    }
+
     if (!canManageRole(currentUserMember.role_id, targetUserMember.role_id)) {
-      return NextResponse.json({ error: 'Bu kişiyi ekipten atmaya yetkiniz yok' }, { status: 403 });
+      return NextResponse.json({ error: 'Bu kişiyi ekipten atmaya hiyerarşik izniniz yok' }, { status: 403 });
     }
 
     await prisma.teamMember.delete({

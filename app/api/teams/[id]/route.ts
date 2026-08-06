@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { hasTeamPermission } from '@/app/lib/permissions';
 
 // GET /api/teams/[id] — Team details
 export async function GET(
@@ -21,7 +22,15 @@ export async function GET(
         members: {
           include: {
             user: { select: { id: true, name: true, email: true } },
-            role: { select: { id: true, name: true } },
+            role: { 
+              include: {
+                role_permissions: {
+                  include: {
+                    permission: true
+                  }
+                }
+              }
+            },
           },
         },
         projects: {
@@ -68,16 +77,10 @@ export async function PUT(
       return NextResponse.json({ error: 'Name and current_user_id are required' }, { status: 400 });
     }
 
-    const membership = await prisma.teamMember.findFirst({
-      where: {
-        team_id: teamId,
-        user_id: current_user_id,
-        role_id: 1 // Admin
-      }
-    });
+    const hasPerm = await hasTeamPermission(Number(current_user_id), teamId, 'team.update');
 
-    if (!membership) {
-      return NextResponse.json({ error: 'Only admins can edit team settings' }, { status: 403 });
+    if (!hasPerm) {
+      return NextResponse.json({ error: 'Only members with team.update permission can edit team settings' }, { status: 403 });
     }
 
     const updatedTeam = await prisma.team.update({
@@ -108,16 +111,10 @@ export async function DELETE(
       return NextResponse.json({ error: 'Invalid team ID or current_user_id missing' }, { status: 400 });
     }
 
-    const membership = await prisma.teamMember.findFirst({
-      where: {
-        team_id: teamId,
-        user_id: parseInt(current_user_id),
-        role_id: 1 // Admin
-      }
-    });
+    const hasPerm = await hasTeamPermission(parseInt(current_user_id), teamId, 'team.delete');
 
-    if (!membership) {
-      return NextResponse.json({ error: 'Only admins can delete the team' }, { status: 403 });
+    if (!hasPerm) {
+      return NextResponse.json({ error: 'Only members with team.delete permission can delete the team' }, { status: 403 });
     }
 
     await prisma.team.update({

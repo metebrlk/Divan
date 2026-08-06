@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 import { sendTaskAssignmentEmail } from '@/app/lib/email';
+import { hasProjectPermission } from '@/app/lib/permissions';
 
 // GET /api/projects/[id]/tasks?userId=X — Fetch all tasks for a specific project
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -64,17 +65,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     const uId = Number(created_by);
 
-    // Yetki kontrolü
     const project = await prisma.project.findUnique({
       where: { id: projectId },
-      include: { members: true }
     });
     if (!project) return NextResponse.json({ error: 'Proje bulunamadı' }, { status: 404 });
-    
-    // Yalnızca projeye açıkça eklenen kişiler (İzleyici hariç) görev oluşturabilir
-    const pm = project.members.find(m => m.user_id === uId);
-    if (!pm || pm.role_id >= 4) {
-      return NextResponse.json({ error: 'İzleyici veya Kısıtlı rolündesiniz, görev ekleyemezsiniz' }, { status: 403 });
+
+    const hasPerm = await hasProjectPermission(uId, projectId, 'task.create');
+    if (!hasPerm) {
+      return NextResponse.json({ error: 'Bu projede görev oluşturma yetkiniz yok' }, { status: 403 });
     }
 
     const newTask = await prisma.task.create({

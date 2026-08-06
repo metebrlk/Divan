@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { hasProjectPermission } from '@/app/lib/permissions';
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -18,7 +19,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             members: {
               include: {
                 user: { select: { id: true, name: true, email: true } },
-                role: { select: { id: true, name: true } }
+                role: { 
+                  include: {
+                    role_permissions: {
+                      include: {
+                        permission: true
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -26,7 +35,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         members: {
           include: {
             user: { select: { id: true, name: true, email: true } },
-            role: { select: { id: true, name: true } }
+            role: { 
+              include: {
+                role_permissions: {
+                  include: {
+                    permission: true
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -62,8 +79,11 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       return NextResponse.json({ error: 'Proje bulunamadı' }, { status: 404 });
     }
 
-    if (project.created_by !== Number(currentUserId)) {
-      return NextResponse.json({ error: 'Projeyi yalnızca kurucusu silebilir.' }, { status: 403 });
+    const cId = Number(currentUserId);
+    const hasPerm = await hasProjectPermission(cId, projectId, 'project.delete');
+    
+    if (!hasPerm && project.created_by !== cId) {
+      return NextResponse.json({ error: 'Projeyi silme yetkiniz yok.' }, { status: 403 });
     }
 
     // Soft delete

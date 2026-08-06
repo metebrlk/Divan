@@ -355,6 +355,17 @@ export default function KanbanBoardPage() {
     return me ? me.project_role_id : 4;
   }, [user, projectMembersList]);
 
+  const myPermissions = useMemo(() => {
+    if (!user || !projectMembersList.length) return [];
+    const me = projectMembersList.find(m => m.user.id === user.id);
+    return me ? (me.permissions || []) : [];
+  }, [user, projectMembersList]);
+
+  const hasPerm = useCallback((perm: string) => {
+    if (myRole === 1) return true; // Admin bypass
+    return myPermissions.includes(perm);
+  }, [myRole, myPermissions]);
+
   // Fetch project tasks from PostgreSQL API
   const fetchProjectData = useCallback(async () => {
     try {
@@ -726,14 +737,14 @@ export default function KanbanBoardPage() {
             Geçmiş Raporlar
           </button>
           
-          {user && projectCreatorId === user.id && (
+          {hasPerm('project.delete') && (
             <button 
               className="btn btn-ghost btn-sm" 
               style={{ color: '#ef4444' }}
               onClick={async () => {
                 if (!confirm('Projeyi tamamen silmek istediğinize emin misiniz? Bu işlem geri alınamaz!')) return;
                 try {
-                  const res = await fetch(`/api/projects/${projectId}?current_user_id=${user.id}`, {
+                  const res = await fetch(`/api/projects/${projectId}?current_user_id=${user?.id}`, {
                     method: 'DELETE'
                   });
                   if (res.ok) {
@@ -751,13 +762,13 @@ export default function KanbanBoardPage() {
               Projeyi Sil
             </button>
           )}
-          {myRole === 1 && (
+          {hasPerm('activity.view') && (
             <button className="btn btn-secondary btn-sm" onClick={() => setShowActivityModal(true)}>
               <List size={14} /> Aktivite Raporu
             </button>
           )}
           <button className="btn btn-secondary btn-sm" onClick={() => setShowMembersModal(true)}>
-            <User size={14} /> {myRole <= 2 ? 'Üyeleri Yönet' : 'Üyeleri Gör'}
+            <User size={14} /> {hasPerm('member.edit') ? 'Üyeleri Yönet' : 'Üyeleri Gör'}
           </button>
           <button 
             className={`btn btn-sm ${showFilterBar ? 'btn-primary' : 'btn-secondary'}`} 
@@ -765,7 +776,7 @@ export default function KanbanBoardPage() {
           >
             <Filter size={14} /> Filtrele
           </button>
-          {myRole <= 3 && (
+          {hasPerm('task.create') && (
             <button className="btn btn-primary btn-sm" onClick={() => handleOpenAddTaskModal('col1')}>
               <Plus size={16} /> Yeni Görev
             </button>
@@ -935,7 +946,7 @@ export default function KanbanBoardPage() {
         <div className="modal-overlay" onClick={() => setShowMembersModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '90%' }}>
             <div className="modal-header">
-              <h3>{myRole <= 2 ? 'Proje Üyelerini Yönet' : 'Proje Üyeleri'}</h3>
+              <h3>{hasPerm('member.edit') ? 'Proje Üyelerini Yönet' : 'Proje Üyeleri'}</h3>
               <button className="modal-close" onClick={() => setShowMembersModal(false)}>
                 <X size={18} />
               </button>
@@ -975,12 +986,13 @@ export default function KanbanBoardPage() {
                       }}
                       value={m.project_role_id}
                       disabled={(() => {
-                        if (isUpdatingRole || !user || myRole > 2) return true;
-                        if (m.user.id === user.id) {
-                          if (myRole === 1) return adminCount < 2;
+                        if (isUpdatingRole || !hasPerm('member.role_change')) return true;
+                        if (m.user.id === user?.id) {
+                          if (myRole === 1) return adminCount <= 1;
                           return true;
                         }
-                        return m.project_role_id <= myRole;
+                        if (myRole !== 1 && m.project_role_id <= myRole) return true;
+                        return false;
                       })()}
                       onChange={async (e) => {
                         setIsUpdatingRole(true);

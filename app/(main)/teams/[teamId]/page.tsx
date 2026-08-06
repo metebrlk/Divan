@@ -79,6 +79,12 @@ export default function TeamDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [myTeamRoleId, setMyTeamRoleId] = useState<number>(4);
+  const [myPermissions, setMyPermissions] = useState<string[]>([]);
+
+  const hasPerm = useCallback((perm: string) => {
+    if (myTeamRoleId === 1) return true; // Admin bypass
+    return myPermissions.includes(perm);
+  }, [myTeamRoleId, myPermissions]);
 
   // In-app invite states
   const [inviteTab, setInviteTab] = useState<'in_app' | 'link'>('in_app');
@@ -149,6 +155,7 @@ export default function TeamDetailPage() {
             members: found.members?.map((m: any) => ({
               role: m.role.name,
               role_id: m.role.id,
+              permissions: m.role.role_permissions?.map((rp: any) => rp.permission.permission_key) || [],
               user: m.user,
               joinedAt: m.joined_at,
             })) || [],
@@ -156,7 +163,10 @@ export default function TeamDetailPage() {
             createdAt: found.created_at,
           });
           const me = found.members.find((m: any) => m.user.id === currentUser.id);
-          if (me) setMyTeamRoleId(me.role.id);
+          if (me) {
+            setMyTeamRoleId(me.role.id);
+            setMyPermissions(me.role.role_permissions?.map((rp: any) => rp.permission.permission_key) || []);
+          }
         }
       }
 
@@ -585,9 +595,10 @@ export default function TeamDetailPage() {
         <div className="tabs">
           {[
             { key: 'projects', label: 'Projeler' },
+            { key: 'settings', label: 'Ayarlar', show: hasPerm('team.update') },
             { key: 'members', label: 'Üyeler' },
-            ...(myTeamRoleId === 1 ? [{ key: 'roles', label: 'Roller ve Yetkiler' }] : []),
-          ].map(tab => (
+            { key: 'roles', label: 'Roller ve Yetkiler', show: myTeamRoleId === 1 },
+          ].filter(t => t.show !== false).map(tab => (
             <button
               key={tab.key}
               className={`tab ${activeTab === tab.key ? 'tab-active' : ''}`}
@@ -603,9 +614,11 @@ export default function TeamDetailPage() {
           <div className={styles.projectsTab}>
             <div className={styles.tabHeader}>
               <h3>Projeler ({projectsList.length})</h3>
-              <button className="btn btn-primary btn-sm" onClick={() => setShowCreateProject(true)}>
-                <Plus size={16} /> Yeni Proje
-              </button>
+              {hasPerm('project.create') && (
+                <button className="btn btn-primary btn-sm" onClick={() => setShowCreateProject(true)}>
+                  <Plus size={16} /> Yeni Proje
+                </button>
+              )}
             </div>
             <div className={styles.projectsList}>
               {projectsList.map((project) => {
@@ -741,8 +754,8 @@ export default function TeamDetailPage() {
         {activeTab === 'members' && (
           <div className={styles.membersTab}>
             <div className={styles.tabHeader}>
-              <h3>Üyeler ({team.members.length})</h3>
-              {myTeamRoleId === 1 && (
+              <h3>Ekip Üyeleri ({team.members.length})</h3>
+              {hasPerm('member.invite') && (
                 <button className="btn btn-primary btn-sm" onClick={() => setShowInviteModal(true)}>
                   <Plus size={16} /> Davet Et
                 </button>
@@ -781,7 +794,9 @@ export default function TeamDetailPage() {
                       }}
                       value={member.role_id}
                       disabled={(() => {
-                        if (isUpdatingRole || !currentUser || myTeamRoleId > 3) return true;
+                        if (isUpdatingRole || !currentUser) return true;
+                        if (!hasPerm('member.role_change')) return true;
+                        
                         if (member.user.id === currentUser.id) {
                           if (myTeamRoleId === 1) return team.members.filter(m => m.role_id === 1).length < 2;
                           return true;
@@ -841,7 +856,7 @@ export default function TeamDetailPage() {
                             Mesaj Gönder
                           </button>
                         )}
-                        {(myTeamRoleId <= 3 && member.role_id > myTeamRoleId && member.user.id !== currentUser?.id) && (
+                        {(hasPerm('member.remove') && member.role_id > myTeamRoleId && member.user.id !== currentUser?.id) && (
                           <button 
                             className="btn btn-ghost btn-sm" 
                             style={{ width: '100%', justifyContent: 'flex-start', color: '#ef4444' }}

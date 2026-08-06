@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { hasTeamPermission } from '@/app/lib/permissions';
 
 // GET /api/projects?team_id=X&userId=Y — List projects (or /api/projects?userId=Y for all user projects)
 export async function GET(request: Request) {
@@ -115,6 +116,12 @@ export async function POST(request: Request) {
     });
     if (!team) {
       return NextResponse.json({ error: 'Team not found.' }, { status: 404 });
+    }
+
+    // Permission Check
+    const hasPerm = await hasTeamPermission(cId, tId, 'project.create');
+    if (!hasPerm) {
+      return NextResponse.json({ error: 'Bu takımda proje oluşturma yetkiniz yok.' }, { status: 403 });
     }
 
     const project = await prisma.project.create({

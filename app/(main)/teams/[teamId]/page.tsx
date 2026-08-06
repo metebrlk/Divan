@@ -13,6 +13,7 @@ import {
   Globe,
   MoreVertical,
   X,
+  Trash2,
 } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
 import styles from './team-detail.module.css';

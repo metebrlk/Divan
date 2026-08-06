@@ -531,6 +531,7 @@ export default function KanbanBoardPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             status: newStatus,
+            current_user_id: user?.id
           }),
         });
       } catch (e) {

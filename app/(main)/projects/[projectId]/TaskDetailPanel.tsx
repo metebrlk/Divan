@@ -331,11 +331,11 @@ export default function TaskDetailPanel({
             <div className={styles.metaItem}>
               <span className={styles.metaLabel}><Calendar size={14} /> Son Tarih</span>
               <input
-                type="date"
+                type="datetime-local"
                 max="9999-12-31"
                 className="input"
                 style={{ padding: '4px 8px', fontSize: '13px' }}
-                value={task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : ''}
+                value={task.dueDate ? new Date(new Date(task.dueDate).getTime() - new Date(task.dueDate).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''}
                 onChange={e => handlePatch('due_date', e.target.value)}
               />
             </div>

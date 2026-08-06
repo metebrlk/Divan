@@ -911,7 +911,7 @@ export default function KanbanBoardPage() {
                   <div className="input-group">
                     <label className="input-label">Son Tarih</label>
                     <input
-                      type="date"
+                      type="datetime-local"
                       max="9999-12-31"
                       className="input"
                       value={taskDueDate}

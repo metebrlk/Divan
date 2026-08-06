@@ -88,7 +88,7 @@ export async function GET(request: Request) {
         data: {
           project_id: task.project_id,
           action_type: 'DEADLINE_MISSED',
-          details: `"${task.title}" görevinin süresi doldu.`
+          details: `Sistem, "${task.title}" görevinin süresinin dolduğunu bildirdi.`
           // user_id eklemiyoruz çünkü bu sistem tarafından tetiklendi
         }
       });

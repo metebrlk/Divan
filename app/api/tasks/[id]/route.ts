@@ -105,12 +105,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
         // Aktivite Kaydı: Görev Atama
         if (userObj) {
+          let assignerName = 'Bir kullanıcı';
+          if (body.current_user_id) {
+            const assignerObj = await prisma.user.findUnique({ where: { id: Number(body.current_user_id) } });
+            if (assignerObj) assignerName = assignerObj.name;
+          }
+
           await prisma.activityLog.create({
             data: {
               project_id: updatedTask.project_id,
               user_id: body.current_user_id ? Number(body.current_user_id) : null,
               action_type: 'TASK_ASSIGNED',
-              details: `"${updatedTask.title}" görevi ${userObj.name} adlı kullanıcıya atandı.`
+              details: `${assignerName}, "${updatedTask.title}" görevini ${userObj.name} adlı kullanıcıya atadı.`
             }
           });
         }
@@ -173,11 +179,23 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     });
 
     if (currentTask) {
+      const { searchParams } = new URL(request.url);
+      const current_user_id = searchParams.get('current_user_id');
+      let userName = 'Bir kullanıcı';
+      let userId = null;
+
+      if (current_user_id) {
+        userId = Number(current_user_id);
+        const userObj = await prisma.user.findUnique({ where: { id: userId } });
+        if (userObj) userName = userObj.name;
+      }
+
       await prisma.activityLog.create({
         data: {
           project_id: currentTask.project_id,
+          user_id: userId,
           action_type: 'TASK_DELETED',
-          details: `"${currentTask.title}" görevi silindi.`
+          details: `${userName}, "${currentTask.title}" görevini sildi.`
         }
       });
     }

@@ -595,7 +595,7 @@ export default function KanbanBoardPage() {
     if (!confirm('Bu görevi silmek istediğinize emin misiniz?')) return;
     setIsDeletingTask(true);
     try {
-      const res = await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' });
+      const res = await fetch(`/api/tasks/${taskId}?current_user_id=${user?.id || ''}`, { method: 'DELETE' });
       if (res.ok) {
         setSelectedTask(null);
         await fetchProjectData();

@@ -62,6 +62,14 @@ export default function TeamDetailPage() {
   const [isSearching, setIsSearching] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
 
+  // Roles State
+  const [roles, setRoles] = useState<any[]>([]);
+  const [permissions, setPermissions] = useState<any[]>([]);
+  const [showRoleModal, setShowRoleModal] = useState(false);
+  const [newRoleName, setNewRoleName] = useState('');
+  const [selectedPermissions, setSelectedPermissions] = useState<number[]>([]);
+  const [isCreatingRole, setIsCreatingRole] = useState(false);
+
   // New Project Form State
   const [projectName, setProjectName] = useState('');
   const [projectDesc, setProjectDesc] = useState('');
@@ -145,6 +153,22 @@ export default function TeamDetailPage() {
           setProjectsList(mapped);
         }
       }
+
+      // 3. Fetch Permissions & Roles
+      const [permRes, rolesRes] = await Promise.all([
+        fetch('/api/permissions'),
+        fetch(`/api/teams/${teamId}/roles`)
+      ]);
+
+      if (permRes.ok) {
+        const perms = await permRes.json();
+        setPermissions(perms);
+      }
+      if (rolesRes.ok) {
+        const rData = await rolesRes.json();
+        setRoles(rData);
+      }
+
     } catch (e) {
       console.error('Fetch team data error:', e);
     } finally {
@@ -431,6 +455,38 @@ export default function TeamDetailPage() {
     }
   };
 
+  const handleCreateRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRoleName.trim()) {
+      toast.error('Lütfen bir rol adı girin');
+      return;
+    }
+    setIsCreatingRole(true);
+    try {
+      const res = await fetch(`/api/teams/${teamId}/roles`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newRoleName,
+          permissions: selectedPermissions,
+        }),
+      });
+
+      if (res.ok) {
+        toast.success('Özel rol başarıyla oluşturuldu!');
+        setShowRoleModal(false);
+        fetchTeamData();
+      } else {
+        const data = await res.json();
+        toast.error(data.error || 'Rol oluşturulamadı');
+      }
+    } catch (err) {
+      toast.error('Sunucu hatası');
+    } finally {
+      setIsCreatingRole(false);
+    }
+  };
+
   const getRoleBadgeClass = (role: string) => {
     switch (role) {
       case 'Admin': return 'badge-danger';
@@ -498,6 +554,7 @@ export default function TeamDetailPage() {
           {[
             { key: 'projects', label: 'Projeler' },
             { key: 'members', label: 'Üyeler' },
+            { key: 'roles', label: 'Roller ve Yetkiler' },
           ].map(tab => (
             <button
               key={tab.key}
@@ -561,6 +618,74 @@ export default function TeamDetailPage() {
                   </button>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'roles' && (
+          <div className={styles.rolesTab} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div className={styles.tabHeader} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3>Takım Rolleri ({roles.length})</h3>
+                <p className="text-secondary" style={{ fontSize: '14px', marginTop: '4px' }}>Bu takımda geçerli olan roller ve yetkileri.</p>
+              </div>
+              {myTeamRoleId === 1 && (
+                <button className="btn btn-primary btn-sm" onClick={() => {
+                  setNewRoleName('');
+                  setSelectedPermissions([]);
+                  setShowRoleModal(true);
+                }}>
+                  <Plus size={16} /> Yeni Özel Rol Ekle
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
+              {roles.map(r => (
+                <div key={r.id} style={{ border: '1px solid var(--border-color)', borderRadius: '12px', padding: '20px', background: 'var(--bg-secondary)', display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <h4 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      {r.name}
+                      {!r.team_id && <span className="badge badge-primary" style={{ fontSize: '11px' }}>Global (Sistem)</span>}
+                      {r.team_id && <span className="badge badge-success" style={{ fontSize: '11px' }}>Özel Rol</span>}
+                    </h4>
+                    {r.team_id && myTeamRoleId === 1 && (
+                      <button 
+                        className="btn btn-ghost btn-icon btn-sm text-danger"
+                        onClick={async () => {
+                          if (!confirm(`'${r.name}' rolünü silmek istediğinize emin misiniz?`)) return;
+                          try {
+                            const res = await fetch(`/api/teams/${teamId}/roles/${r.id}`, { method: 'DELETE' });
+                            if (res.ok) {
+                              toast.success('Rol silindi');
+                              fetchTeamData();
+                            } else toast.error('Hata oluştu');
+                          } catch (e) {
+                            toast.error('Sunucu hatası');
+                          }
+                        }}
+                      >
+                        Sil
+                      </button>
+                    )}
+                  </div>
+                  
+                  <div>
+                    <h5 style={{ margin: '0 0 10px 0', fontSize: '13px', color: 'var(--text-secondary)' }}>Sahip Olduğu İzinler:</h5>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {r.role_permissions.length === 0 ? (
+                        <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Hiçbir izni yok</span>
+                      ) : (
+                        r.role_permissions.map((rp: any) => (
+                          <span key={rp.permission.id} className="badge" style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-color)', fontSize: '11px' }}>
+                            {rp.permission.permission_key}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -790,10 +915,11 @@ export default function TeamDetailPage() {
                     onChange={e => setInviteRole(Number(e.target.value))}
                     disabled={!!inviteLink}
                   >
-                    <option value={1} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>Yönetici</option>
-                    <option value={2} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>Proje Yöneticisi</option>
-                    <option value={3} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>Üye</option>
-                    <option value={4} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>İzleyici</option>
+                    {roles.map(r => (
+                      <option key={r.id} value={r.id} style={{ background: 'var(--surface)', color: 'var(--text-color)' }}>
+                        {r.name} {r.team_id ? '(Özel)' : ''}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -939,6 +1065,64 @@ export default function TeamDetailPage() {
                     {isUpdatingTeam ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
                   </button>
                 )}
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Role Create Modal */}
+      {showRoleModal && (
+        <div className="modal-overlay" onClick={() => setShowRoleModal(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px' }}>
+            <div className="modal-header">
+              <h3>Yeni Özel Rol Ekle</h3>
+              <button className="modal-close" onClick={() => setShowRoleModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleCreateRole}>
+              <div className="modal-body" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+                <div className="input-group">
+                  <label className="input-label">Rol Adı (Örn: Geliştirici, Test Uzmanı)</label>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="Rol adını girin..."
+                    value={newRoleName}
+                    onChange={e => setNewRoleName(e.target.value)}
+                    required
+                  />
+                </div>
+                
+                <div className="input-group" style={{ marginTop: '20px' }}>
+                  <label className="input-label" style={{ marginBottom: '12px' }}>Bu rolün sahip olacağı yetkiler:</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    {permissions.map(p => (
+                      <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', padding: '8px', background: 'var(--bg-secondary)', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
+                        <input
+                          type="checkbox"
+                          checked={selectedPermissions.includes(p.permission_key)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedPermissions(prev => [...prev, p.permission_key]);
+                            } else {
+                              setSelectedPermissions(prev => prev.filter(key => key !== p.permission_key));
+                            }
+                          }}
+                          style={{ width: '16px', height: '16px', accentColor: 'var(--accent-primary)' }}
+                        />
+                        <span style={{ fontSize: '13px' }}>{p.permission_key}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowRoleModal(false)}>İptal</button>
+                <button type="submit" className="btn btn-primary" disabled={isCreatingRole || !newRoleName.trim()}>
+                  {isCreatingRole ? 'Oluşturuluyor...' : 'Rolü Kaydet'}
+                </button>
               </div>
             </form>
           </div>

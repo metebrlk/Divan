@@ -67,8 +67,10 @@ model User {
 model Role {
   id       Int    @id @default(autoincrement())
   name     String @db.VarChar(50)
+  team_id  Int?   // null ise global sistem rolü
 
   // Relations
+  team             Team?            @relation(fields: [team_id], references: [id], onDelete: Cascade)
   role_permissions RolePermission[]
   team_members     TeamMember[]
   project_members  ProjectMember[]
@@ -117,6 +119,7 @@ model Team {
   guest_in_projects ProjectGuestTeam[]
   assigned_tasks    TaskAssignedTeam[]
   invitations Invitation[]
+  roles       Role[]
 
   @@map("teams")
 }

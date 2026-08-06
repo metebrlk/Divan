@@ -46,7 +46,7 @@ export default function LoginPage() {
         <div className={styles.brandingContent}>
           <div className={styles.logo}>
             <div className={styles.logoIcon} style={{ width: '100%', maxWidth: '350px' }}>
-              <img src="/logo.png" alt="Divan" style={{ width: '100%', height: 'auto', objectFit: 'contain' }} />
+              <img src="/logo.svg" alt="Divan" style={{ width: '100%', height: 'auto', objectFit: 'contain' }} />
             </div>
           </div>
           <h1 className={styles.brandingTitle}>

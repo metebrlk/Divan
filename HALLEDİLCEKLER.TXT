@@ -1,16 +1,23 @@
--Rollerin ne yapıp yapamayacağını belirleyeceğiz veya rol oluşturma eklenecek seçenkleri olucak işte kendi rolüne terfi ettirebilir mi görev oluşturabilir mi görev atayabilir mi gibi gibi
--Ekibe davet et seçeneği sadece yönetici rolündeki kişiler için geçerli olucak
-
--hiyerarşi tablosu iste
-
+GÜNCELLEŞTİRMELER 
+-Yapay zeka kullanımı çeşitlendirilebilir
 -Kullanıcı kolaylığı için tipler oluşturulcak rollerin neler yapabildiği gibi gibi
+-Rollerin ne yapıp yapamayacağını belirleyeceğiz veya rol oluşturma eklenecek seçenkleri olucak işte kendi rolüne terfi ettirebilir mi görev oluşturabilir mi görev atayabilir mi gibi gibi bu iş için açılır güzel bir pencere yapılacak
 
+GÜVENLİK
+-Özel sekmede siteyi açınca kullanıcı olarak giriyoruz ve sitede hesap açmadan dolaşabiliyoruz oluşturulan ekipleri görebiliyoruz bu ve bunun gibi hatalar olmasın
+-Siber saldırılara karşı vertabanımız vs korunaklı mı test edilcek
 
+PROJE SAYFASI
+-Filtrele kısmına ekip araması,rol eklenicek
+-Görevler zamanında bitirilemezse proje y , veya yöneticiye mail bildirim gidicek
+-Proje sayfasındaki üst menü temizlenecek proje ayarları gibi 3 noktalı bir kutucuk yapıp içine atılcak 
+-Ekler kısmı kaldırılacak
 
--proje sayfasındaki filtrele ?
+ROLLER + EKİP
+-Toplantı ,proje , görev oluşturma yetkileri kısıtlanmadı
 
--ayarlar kısmı aktif edilecek
-
-
-
-davet kodu sınırıı
+TOPLANTI SAYFASI
+-davet kodu sınırı
+-arama çubukları aktif edilecek
+-Ekip sayfasında proje silinse bile projeyi var gösteriyor güncellenmiyor
+-ekip yöneticisi göreve kullanıcı atarken isim

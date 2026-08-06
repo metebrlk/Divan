@@ -14,14 +14,19 @@
 }
 
 .sidebarHeader {
-  padding: 20px;
+  height: 120px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 10px 20px;
   border-bottom: 1px solid var(--border-default);
+  box-sizing: border-box;
 }
 
 .sidebarHeader h2 {
   font-size: 1.2rem;
   font-weight: 600;
-  margin: 0 0 16px 0;
+  margin: 0 0 10px 0;
 }
 
 .searchInput {
@@ -109,7 +114,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  background: rgba(0, 0, 0, 0.1);
+  background: var(--bg-secondary);
 }
 
 .chatHeader {
@@ -117,7 +122,7 @@
   border-bottom: 1px solid var(--border-default);
   display: flex;
   align-items: center;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--bg-secondary);
 }
 
 .chatTitle {
@@ -163,7 +168,7 @@
 }
 
 .received .messageBubble {
-  background: var(--bg-surface);
+  background: var(--bg-tertiary);
   color: var(--text-primary);
   border-bottom-left-radius: 4px;
   border: 1px solid var(--border-default);
@@ -179,7 +184,7 @@
 .inputArea {
   padding: 20px;
   border-top: 1px solid var(--border-default);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--bg-secondary);
   display: flex;
   gap: 12px;
 }

@@ -85,7 +85,7 @@ export async function PUT(
 
     const updatedTeam = await prisma.team.update({
       where: { id: teamId },
-      data: { name },
+      data: { name, description },
     });
 
     return NextResponse.json(updatedTeam);

@@ -124,6 +124,32 @@ export default function TeamDetailPage() {
   const [isUpdatingTeam, setIsUpdatingTeam] = useState(false);
   const [isDeletingTeam, setIsDeletingTeam] = useState(false);
 
+  // Custom Confirm Modal State
+  const [confirmModal, setConfirmModal] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    confirmText?: string;
+    isDanger?: boolean;
+    onConfirm: () => void;
+  }>({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: () => {}
+  });
+
+  const requestConfirm = (title: string, message: string, onConfirm: () => void, confirmText = 'Onayla', isDanger = true) => {
+    setConfirmModal({
+      isOpen: true,
+      title,
+      message,
+      onConfirm,
+      confirmText,
+      isDanger
+    });
+  };
+
   useEffect(() => {
     const storedUserStr = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
     if (storedUserStr) setCurrentUser(JSON.parse(storedUserStr));
@@ -408,23 +434,26 @@ export default function TeamDetailPage() {
     }
   };
 
-  const handleKickMember = async (targetUserId: number) => {
-    if (!confirm('Bu kişiyi ekipten atmak istediğinize emin misiniz?')) return;
-    if (!currentUser) return;
-    setOpenMenuId(null);
-    try {
-      const res = await fetch(`/api/teams/${teamId}/members?target_user_id=${targetUserId}&current_user_id=${currentUser.id}`, {
-        method: 'DELETE'
-      });
-      if (res.ok) {
-        await fetchTeamData();
-      } else {
-        const data = await res.json();
-        toast.error("Bir hata oluştu");
+  const handleKickMember = (targetUserId: number) => {
+    requestConfirm('Üyeyi Çıkar', 'Bu kişiyi ekipten atmak istediğinize emin misiniz?', async () => {
+      if (!currentUser) return;
+      setOpenMenuId(null);
+      try {
+        const res = await fetch(`/api/teams/${teamId}/members?target_user_id=${targetUserId}&current_user_id=${currentUser.id}`, {
+          method: 'DELETE'
+        });
+        if (res.ok) {
+          await fetchTeamData();
+        } else {
+          const data = await res.json();
+          toast.error("Bir hata oluştu");
+        }
+      } catch (err) {
+        console.error('Kick member error:', err);
+      } finally {
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
       }
-    } catch (err) {
-      console.error('Kick member error:', err);
-    }
+    }, 'Çıkar', true);
   };
 
   const copyToClipboard = () => {
@@ -467,27 +496,29 @@ export default function TeamDetailPage() {
     }
   };
 
-  const handleDeleteTeam = async () => {
-    if (!confirm('Bu ekibi silmek istediğinize emin misiniz? Bu işlem geri alınamaz.')) return;
-    if (!currentUser) return;
-    setIsDeletingTeam(true);
-    try {
-      const res = await fetch(`/api/teams/${teamId}?current_user_id=${currentUser.id}`, {
-        method: 'DELETE'
-      });
-      if (res.ok) {
-        toast.success('Ekip silindi');
-        router.push('/teams');
-      } else {
-        const data = await res.json();
-        toast.error(data.error || 'Hata oluştu');
+  const handleDeleteTeam = () => {
+    requestConfirm('Ekibi Sil', 'Bu ekibi silmek istediğinize emin misiniz? Bu işlem geri alınamaz.', async () => {
+      if (!currentUser) return;
+      setIsDeletingTeam(true);
+      try {
+        const res = await fetch(`/api/teams/${teamId}?current_user_id=${currentUser.id}`, {
+          method: 'DELETE'
+        });
+        if (res.ok) {
+          toast.success('Ekip silindi');
+          router.push('/teams');
+        } else {
+          const data = await res.json();
+          toast.error(data.error || 'Hata oluştu');
+        }
+      } catch(err) {
+        console.error(err);
+        toast.error('Sunucu hatası');
+      } finally {
+        setIsDeletingTeam(false);
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
       }
-    } catch(err) {
-      console.error(err);
-      toast.error('Sunucu hatası');
-    } finally {
-      setIsDeletingTeam(false);
-    }
+    }, 'Ekibi Sil', true);
   };
 
   const handleCreateOrUpdateRole = async (e: React.FormEvent) => {
@@ -499,8 +530,8 @@ export default function TeamDetailPage() {
     setIsCreatingRole(true);
     try {
       const url = editingRoleId 
-        ? `/api/teams/${teamId}/roles/${editingRoleId}`
-        : `/api/teams/${teamId}/roles`;
+        ? `/api/teams/${teamId}/roles/${editingRoleId}?userId=${currentUser?.id}`
+        : `/api/teams/${teamId}/roles?userId=${currentUser?.id}`;
       
       const method = editingRoleId ? 'PUT' : 'POST';
 
@@ -594,7 +625,6 @@ export default function TeamDetailPage() {
         <div className="tabs">
           {[
             { key: 'projects', label: 'Projeler' },
-            { key: 'settings', label: 'Ayarlar', show: hasPerm('team.update') },
             { key: 'members', label: 'Üyeler' },
             { key: 'roles', label: 'Roller ve Yetkiler', show: myTeamRoleId === 1 },
           ].filter(t => t.show !== false).map(tab => (
@@ -673,15 +703,41 @@ export default function TeamDetailPage() {
                 <h3>Takım Rolleri ({roles.length})</h3>
                 <p className="text-secondary" style={{ fontSize: '14px', marginTop: '4px' }}>Bu takımda geçerli olan roller ve yetkileri.</p>
               </div>
-              {myTeamRoleId === 1 && (
-                <button className="btn btn-primary btn-sm" onClick={() => {
-                  setEditingRoleId(null);
-                  setNewRoleName('');
-                  setSelectedPermissions([]);
-                  setShowRoleModal(true);
-                }}>
-                  <Plus size={16} /> Yeni Özel Rol Ekle
-                </button>
+              {hasPerm('member.role_change') && (
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <button 
+                    className="btn btn-secondary btn-sm" 
+                    onClick={() => {
+                      requestConfirm('Rolleri Sıfırla', 'Tüm özel roller silinecek ve temel roller fabrika ayarlarına döndürülecek. Özel rollere sahip kullanıcılar "Üye" rolüne çekilecek. Emin misiniz?', async () => {
+                        if (!currentUser) return;
+                        try {
+                          const res = await fetch(`/api/teams/${teamId}/roles/reset?userId=${currentUser.id}`, { method: 'POST' });
+                          const data = await res.json();
+                          if (res.ok) {
+                            toast.success('Roller başarıyla sıfırlandı');
+                            fetchTeamData();
+                          } else {
+                            toast.error(data.error || 'Hata oluştu');
+                          }
+                        } catch (e) {
+                          toast.error('Sunucu hatası');
+                        } finally {
+                          setConfirmModal(prev => ({ ...prev, isOpen: false }));
+                        }
+                      }, 'Sıfırla', true);
+                    }}
+                  >
+                    <Settings size={16} /> Varsayılanlara Sıfırla
+                  </button>
+                  <button className="btn btn-primary btn-sm" onClick={() => {
+                    setEditingRoleId(null);
+                    setNewRoleName('');
+                    setSelectedPermissions([]);
+                    setShowRoleModal(true);
+                  }}>
+                    <Plus size={16} /> Yeni Özel Rol Ekle
+                  </button>
+                </div>
               )}
             </div>
 
@@ -694,7 +750,7 @@ export default function TeamDetailPage() {
                       {!r.team_id && <span className="badge badge-primary" style={{ fontSize: '11px' }}>Global (Sistem)</span>}
                       {r.team_id && <span className="badge badge-success" style={{ fontSize: '11px' }}>Özel Rol</span>}
                     </h4>
-                    {r.team_id && myTeamRoleId === 1 && (
+                    {r.team_id && hasPerm('member.role_change') && (
                       <div style={{ display: 'flex', gap: '8px' }}>
                         <button 
                           className="btn btn-ghost btn-icon btn-sm text-primary"
@@ -711,17 +767,24 @@ export default function TeamDetailPage() {
                         <button 
                           className="btn btn-ghost btn-icon btn-sm text-danger"
                           title="Rolü Sil"
-                          onClick={async () => {
-                            if (!confirm(`'${r.name}' rolünü silmek istediğinize emin misiniz?`)) return;
-                            try {
-                              const res = await fetch(`/api/teams/${teamId}/roles/${r.id}`, { method: 'DELETE' });
-                              if (res.ok) {
-                                toast.success('Rol silindi');
-                                fetchTeamData();
-                              } else toast.error('Hata oluştu');
-                            } catch (e) {
-                              toast.error('Sunucu hatası');
-                            }
+                          onClick={() => {
+                            requestConfirm('Rolü Sil', `'${r.name}' rolünü silmek istediğinize emin misiniz?`, async () => {
+                              if (!currentUser) return;
+                              try {
+                                const res = await fetch(`/api/teams/${teamId}/roles/${r.id}?userId=${currentUser.id}`, { method: 'DELETE' });
+                                const data = await res.json();
+                                if (res.ok) {
+                                  toast.success('Rol silindi');
+                                  fetchTeamData();
+                                } else {
+                                  toast.error(data.error || 'Hata oluştu');
+                                }
+                              } catch (e) {
+                                toast.error('Sunucu hatası');
+                              } finally {
+                                setConfirmModal(prev => ({ ...prev, isOpen: false }));
+                              }
+                            }, 'Sil', true);
                           }}
                         >
                           <Trash2 size={16} />
@@ -797,7 +860,7 @@ export default function TeamDetailPage() {
                         if (!hasPerm('member.role_change')) return true;
                         
                         if (member.user.id === currentUser.id) {
-                          if (myTeamRoleId === 1) return team.members.filter(m => m.role_id === 1).length < 2;
+                          if (myTeamRoleId === 1) return team.members.filter((m: any) => m.role_id === 1).length < 2;
                           return true;
                         }
                         return member.role_id <= myTeamRoleId;
@@ -1159,24 +1222,43 @@ export default function TeamDetailPage() {
                 
                 <div className="input-group" style={{ marginTop: '20px' }}>
                   <label className="input-label" style={{ marginBottom: '12px' }}>Bu rolün sahip olacağı yetkiler:</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                    {permissions.map(p => (
-                      <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', padding: '8px', background: 'var(--bg-secondary)', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
-                        <input
-                          type="checkbox"
-                          checked={selectedPermissions.includes(p.permission_key)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedPermissions(prev => [...prev, p.permission_key]);
-                            } else {
-                              setSelectedPermissions(prev => prev.filter(key => key !== p.permission_key));
-                            }
-                          }}
-                          style={{ width: '16px', height: '16px', accentColor: 'var(--accent-primary)' }}
-                        />
-                        <span style={{ fontSize: '13px' }}>{PERMISSION_LABELS[p.permission_key] || p.permission_key}</span>
-                      </label>
-                    ))}
+                  
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                    {[
+                      { title: 'Görevler', prefix: 'task.' },
+                      { title: 'Projeler', prefix: 'project.' },
+                      { title: 'Toplantılar', prefix: 'meeting.' },
+                      { title: 'Ekip & Üyeler', prefix: 'team.', extraPrefix: 'member.' },
+                      { title: 'İletişim & Ekler', prefix: 'comment.', extraPrefix: 'attachment.' }
+                    ].map(group => {
+                      const groupPerms = permissions.filter(p => p.permission_key.startsWith(group.prefix) || (group.extraPrefix && p.permission_key.startsWith(group.extraPrefix)));
+                      if (groupPerms.length === 0) return null;
+                      
+                      return (
+                        <div key={group.title} style={{ background: 'var(--bg-secondary)', padding: '15px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                          <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', color: 'var(--text-color)' }}>{group.title}</h4>
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                            {groupPerms.map(p => (
+                              <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                                <input
+                                  type="checkbox"
+                                  checked={selectedPermissions.includes(p.permission_key)}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setSelectedPermissions(prev => [...prev, p.permission_key]);
+                                    } else {
+                                      setSelectedPermissions(prev => prev.filter(key => key !== p.permission_key));
+                                    }
+                                  }}
+                                  style={{ width: '16px', height: '16px', accentColor: 'var(--accent-primary)' }}
+                                />
+                                <span style={{ fontSize: '13px' }}>{PERMISSION_LABELS[p.permission_key] || p.permission_key}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -1187,6 +1269,41 @@ export default function TeamDetailPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Custom Confirm Modal */}
+      {confirmModal.isOpen && (
+        <div className="modal-overlay" onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '400px', textAlign: 'center' }}>
+            <div className="modal-header" style={{ justifyContent: 'center', borderBottom: 'none', paddingBottom: 0 }}>
+              <h3 style={{ fontSize: '18px', color: confirmModal.isDanger ? 'var(--danger-color)' : 'var(--text-color)' }}>
+                {confirmModal.title}
+              </h3>
+            </div>
+            <div className="modal-body" style={{ padding: '20px' }}>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '15px', lineHeight: '1.5', margin: 0 }}>
+                {confirmModal.message}
+              </p>
+            </div>
+            <div className="modal-footer" style={{ borderTop: 'none', paddingTop: 0, justifyContent: 'center', gap: '12px' }}>
+              <button 
+                type="button" 
+                className="btn btn-secondary" 
+                onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+                style={{ minWidth: '100px' }}
+              >
+                İptal
+              </button>
+              <button 
+                type="button" 
+                className={`btn ${confirmModal.isDanger ? 'btn-danger' : 'btn-primary'}`} 
+                onClick={confirmModal.onConfirm}
+                style={{ minWidth: '100px' }}
+              >
+                {confirmModal.confirmText || 'Onayla'}
+              </button>
+            </div>
           </div>
         </div>
       )}

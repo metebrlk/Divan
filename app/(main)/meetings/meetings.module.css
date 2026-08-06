@@ -16,9 +16,7 @@
 .pageTitle {
   font-size: 2rem;
   font-weight: 700;
-  background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--text-primary);
   letter-spacing: -0.02em;
 }
 
@@ -29,9 +27,9 @@
 }
 
 .meetingCard {
-  background: rgba(30, 41, 59, 0.4);
+  background: var(--bg-secondary);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-default);
   border-radius: 20px;
   padding: 24px;
   position: relative;
@@ -40,7 +38,7 @@
   flex-direction: column;
   transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
   cursor: pointer;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-sm);
 }
 
 .meetingCard::before {
@@ -57,9 +55,9 @@
 
 .meetingCard:hover {
   transform: translateY(-6px);
-  border-color: rgba(20, 184, 166, 0.3);
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
-  background: rgba(30, 41, 59, 0.6);
+  border-color: var(--accent-primary);
+  box-shadow: var(--shadow-md);
+  background: var(--bg-secondary);
 }
 
 .meetingCard:hover::before {
@@ -88,7 +86,7 @@
 .meetingTitle {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #f8fafc;
+  color: var(--text-color);
   margin: 0 0 8px 0;
 }
 
@@ -120,7 +118,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #94a3b8;
+  color: var(--text-secondary);
   font-size: 0.8125rem;
   font-weight: 500;
 }

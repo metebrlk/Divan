@@ -32,7 +32,6 @@ const navItems: NavItem[] = [
   { href: '/messages', icon: MessageSquare, label: 'Mesajlar' },
   { href: '/meetings', icon: Calendar, label: 'Toplantılar' },
   { href: '/notifications', icon: Bell, label: 'Bildirimler' },
-  { href: '/settings', icon: Settings, label: 'Ayarlar' },
 ];
 
 interface SidebarProps {
@@ -59,7 +58,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       <div className={styles.logoArea}>
         <Link href="/dashboard" className={styles.logo}>
           <div className={styles.logoIcon}>
-            <img src="/logo.png" alt="Divan" style={{ width: '220px', height: 'auto', objectFit: 'contain' }} />
+            <img src="/logo.svg" alt="Divan" style={{ width: '220px', height: 'auto', objectFit: 'contain' }} />
           </div>
         </Link>
       </div>

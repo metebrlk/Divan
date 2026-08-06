@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Search, Bell, X } from 'lucide-react';
+import { Search, Bell, X, Settings } from 'lucide-react';
 import { formatRelativeTime } from '@/app/lib/mockData';
 import styles from './TopBar.module.css';
 
@@ -167,14 +167,6 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
         {leftContent}
       </div>
 
-      {user && (
-        <div className={styles.center}>
-          <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--text-secondary)' }}>
-            {user.name}
-          </span>
-        </div>
-      )}
-
       <div className={styles.right}>
         <div className={styles.searchWrapper} ref={searchRef}>
           <Search size={16} className={styles.searchIcon} />
@@ -264,10 +256,10 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
           )}
         </div>
 
-        {/* User Avatar */}
-        <div className={styles.userAvatar} style={{ background: '#6366f1' }}>
-          {user ? (user.name ? user.name.charAt(0).toUpperCase() : 'U') : 'U'}
-        </div>
+        {/* Settings Icon */}
+        <a href="/settings" className={styles.notifBtn} title="Ayarlar">
+          <Settings size={20} />
+        </a>
       </div>
     </header>
   );

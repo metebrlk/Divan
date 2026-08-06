@@ -260,6 +260,33 @@ export default function KanbanBoardPage() {
   const [filterSearch, setFilterSearch] = useState('');
   const [filterAssignee, setFilterAssignee] = useState('all');
 
+  // Activity Log State
+  const [showActivityModal, setShowActivityModal] = useState(false);
+  const [activities, setActivities] = useState<any[]>([]);
+  const [isFetchingActivities, setIsFetchingActivities] = useState(false);
+  const [activityDays, setActivityDays] = useState(7);
+
+  const fetchActivities = useCallback(async () => {
+    setIsFetchingActivities(true);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/activities?days=${activityDays}`);
+      if (res.ok) {
+        const data = await res.json();
+        setActivities(data);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsFetchingActivities(false);
+    }
+  }, [projectId, activityDays]);
+
+  useEffect(() => {
+    if (showActivityModal) {
+      fetchActivities();
+    }
+  }, [showActivityModal, fetchActivities, activityDays]);
+
   const fetchPastReports = useCallback(async () => {
     if (!user) return;
     setIsFetchingReports(true);
@@ -722,6 +749,9 @@ export default function KanbanBoardPage() {
               Projeyi Sil
             </button>
           )}
+          <button className="btn btn-secondary btn-sm" onClick={() => setShowActivityModal(true)}>
+            <List size={14} /> Aktivite Raporu
+          </button>
           <button className="btn btn-secondary btn-sm" onClick={() => setShowMembersModal(true)}>
             <User size={14} /> {myRole <= 2 ? 'Üyeleri Yönet' : 'Üyeleri Gör'}
           </button>
@@ -1150,6 +1180,65 @@ export default function KanbanBoardPage() {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Activity Log Modal */}
+      {showActivityModal && (
+        <div className="modal-overlay" onClick={() => setShowActivityModal(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '90%', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}>
+            <div className="modal-header">
+              <h3>Aktivite Raporu (Zaman Tüneli)</h3>
+              <button className="modal-close" onClick={() => setShowActivityModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ padding: '10px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>Zaman Aralığı:</span>
+              <select 
+                className="select select-sm" 
+                value={activityDays} 
+                onChange={(e) => setActivityDays(Number(e.target.value))}
+                style={{ width: '150px' }}
+              >
+                <option value={1}>Son 1 Gün</option>
+                <option value={7}>Son 7 Gün</option>
+                <option value={30}>Son 30 Gün</option>
+                <option value={9999}>Tümü</option>
+              </select>
+            </div>
+            <div className="modal-body" style={{ flex: 1, overflowY: 'auto', padding: '20px' }}>
+              {isFetchingActivities ? (
+                <div style={{ textAlign: 'center', color: 'var(--text-secondary)' }}>Loglar yükleniyor...</div>
+              ) : activities.length === 0 ? (
+                <div style={{ textAlign: 'center', color: 'var(--text-secondary)' }}>Bu tarih aralığında aktivite bulunamadı.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  {activities.map((act) => {
+                    let icon = '📝';
+                    if (act.action_type === 'TASK_COMPLETED') icon = '✅';
+                    if (act.action_type === 'DEADLINE_MISSED') icon = '🚨';
+                    if (act.action_type === 'TASK_ASSIGNED') icon = '👤';
+                    
+                    return (
+                      <div key={act.id} style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+                        <div style={{ fontSize: '20px', background: 'var(--bg-secondary)', padding: '8px', borderRadius: '50%' }}>
+                          {icon}
+                        </div>
+                        <div style={{ flex: 1, background: 'var(--surface)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                            {new Date(act.created_at).toLocaleString('tr-TR')} {act.user?.name ? `- ${act.user.name}` : ''}
+                          </div>
+                          <div style={{ fontSize: '14px', color: 'var(--text-color)' }}>
+                            {act.details}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

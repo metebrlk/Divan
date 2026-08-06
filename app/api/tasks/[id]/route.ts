@@ -15,7 +15,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const updateData: any = {};
     if (body.title !== undefined) updateData.title = body.title;
     if (body.description !== undefined) updateData.description = body.description;
-    if (body.status !== undefined) updateData.status = body.status;
+    if (body.status !== undefined) {
+      updateData.status = body.status;
+      if (body.status === 'in_progress') updateData.started_at = new Date();
+      if (body.status === 'done') updateData.completed_at = new Date();
+    }
     if (body.priority !== undefined) updateData.priority = body.priority;
     if (body.due_date !== undefined) updateData.due_date = body.due_date ? new Date(body.due_date) : null;
     if (body.assignees !== undefined) {
@@ -98,7 +102,53 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
             assignerNameStr
           ).catch(e => console.error("Görev atama maili başarısız:", e));
         }
+
+        // Aktivite Kaydı: Görev Atama
+        if (userObj) {
+          await prisma.activityLog.create({
+            data: {
+              project_id: updatedTask.project_id,
+              user_id: body.current_user_id ? Number(body.current_user_id) : null,
+              action_type: 'TASK_ASSIGNED',
+              details: `"${updatedTask.title}" görevi ${userObj.name} adlı kullanıcıya atandı.`
+            }
+          });
+        }
       }
+    }
+
+    // Aktivite Kaydı: Durum Değişikliği (Özellikle "Tamamlandı" ise)
+    if (body.status !== undefined && body.status !== currentTask.status) {
+      let actionType = 'TASK_UPDATED';
+      let details = `"${updatedTask.title}" görevi "${body.status}" durumuna getirildi.`;
+      
+      if (body.status === 'done') {
+        actionType = 'TASK_COMPLETED';
+        let timeStr = '';
+        if (currentTask.started_at || updateData.started_at) {
+          const start = currentTask.started_at || updateData.started_at;
+          const end = new Date();
+          const diffHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
+          timeStr = ` (${diffHours.toFixed(1)} saatte)`;
+        }
+        
+        let userName = 'Bir kullanıcı';
+        if (body.current_user_id) {
+          const userObj = await prisma.user.findUnique({ where: { id: Number(body.current_user_id) } });
+          if (userObj) userName = userObj.name;
+        }
+
+        details = `${userName}, "${updatedTask.title}" görevini tamamladı${timeStr}.`;
+      }
+
+      await prisma.activityLog.create({
+        data: {
+          project_id: updatedTask.project_id,
+          user_id: body.current_user_id ? Number(body.current_user_id) : null,
+          action_type: actionType,
+          details: details
+        }
+      });
     }
 
     return NextResponse.json(updatedTask);
@@ -115,9 +165,21 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const taskId = Number(id);
     if (!taskId) return NextResponse.json({ error: 'Geçersiz görev ID' }, { status: 400 });
 
+    const currentTask = await prisma.task.findUnique({ where: { id: taskId } });
+    
     await prisma.task.delete({
       where: { id: taskId }
     });
+
+    if (currentTask) {
+      await prisma.activityLog.create({
+        data: {
+          project_id: currentTask.project_id,
+          action_type: 'TASK_DELETED',
+          details: `"${currentTask.title}" görevi silindi.`
+        }
+      });
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {

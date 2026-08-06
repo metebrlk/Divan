@@ -151,6 +151,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     }
 
+    // Aktivite Kaydı oluştur
+    const creatorUser = await prisma.user.findUnique({ where: { id: uId } });
+    await prisma.activityLog.create({
+      data: {
+        project_id: projectId,
+        user_id: uId,
+        action_type: 'TASK_CREATED',
+        details: `${creatorUser?.name || 'Bir kullanıcı'} "${title}" görevini oluşturdu.`
+      }
+    });
+
     return NextResponse.json(newTask, { status: 201 });
   } catch (error) {
     console.error('Görev oluştururken hata:', error);

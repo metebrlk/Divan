@@ -119,3 +119,57 @@ export async function sendMeetingInviteEmail(to: string, meetingTitle: string, c
     console.log(`[Preview URL] E-postayı görüntülemek için buraya tıklayın: ${nodemailer.getTestMessageUrl(info)}`);
   }
 }
+
+export async function sendTaskReminderEmail(to: string, taskTitle: string, projectName: string, dueDateStr: string) {
+  const mailer = await getTransporter();
+
+  const info = await mailer.sendMail({
+    from: process.env.SMTP_FROM || '"Divan" <noreply@divan.com>',
+    to,
+    subject: `Hatırlatma: ${taskTitle} Görevinin Süresi Yaklaşıyor!`,
+    html: `
+      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #d97706;">Görev Hatırlatması</h2>
+        <p>Merhaba,</p>
+        <p><strong>${projectName}</strong> projesindeki bir görevinizin teslim süresine <strong>30 dakikadan az</strong> kaldı!</p>
+        <div style="background-color: #fef3c7; padding: 15px; border-left: 4px solid #f59e0b; margin: 20px 0;">
+          <h3 style="margin: 0 0 10px 0; color: #92400e;">${taskTitle}</h3>
+          <p style="margin: 0; color: #92400e;"><strong>Teslim Tarihi:</strong> ${dueDateStr}</p>
+        </div>
+        <p>Lütfen görevinizi süresi dolmadan tamamlamayı unutmayın.</p>
+      </div>
+    `,
+  });
+
+  console.log(`[Email Sent] Reminder maili gönderildi: ${to}`);
+  if (!process.env.SMTP_USER) {
+    console.log(`[Preview URL] ${nodemailer.getTestMessageUrl(info)}`);
+  }
+}
+
+export async function sendTaskOverdueEmail(to: string, taskTitle: string, projectName: string, dueDateStr: string) {
+  const mailer = await getTransporter();
+
+  const info = await mailer.sendMail({
+    from: process.env.SMTP_FROM || '"Divan" <noreply@divan.com>',
+    to,
+    subject: `Gecikme: ${taskTitle} Görevinin Süresi Doldu!`,
+    html: `
+      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #dc2626;">Görev Süresi Doldu</h2>
+        <p>Merhaba,</p>
+        <p><strong>${projectName}</strong> projesindeki bir görevinizin teslim süresi geçti ve görev henüz tamamlanmadı.</p>
+        <div style="background-color: #fee2e2; padding: 15px; border-left: 4px solid #ef4444; margin: 20px 0;">
+          <h3 style="margin: 0 0 10px 0; color: #991b1b;">${taskTitle}</h3>
+          <p style="margin: 0; color: #991b1b;"><strong>Teslim Tarihi:</strong> ${dueDateStr}</p>
+        </div>
+        <p>Lütfen en kısa sürede görevinizi tamamlayınız.</p>
+      </div>
+    `,
+  });
+
+  console.log(`[Email Sent] Overdue maili gönderildi: ${to}`);
+  if (!process.env.SMTP_USER) {
+    console.log(`[Preview URL] ${nodemailer.getTestMessageUrl(info)}`);
+  }
+}

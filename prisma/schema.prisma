@@ -57,6 +57,9 @@ model User {
   personal_notes      PersonalNote[]
   ai_reports          AIReport[]
 
+  // Activity Logs
+  activities          ActivityLog[]
+
   @@map("users")
 }
 
@@ -155,6 +158,7 @@ model Project {
   meetings    Meeting[]
   invitations Invitation[]
   ai_reports  AIReport[]
+  activity_logs ActivityLog[]
 
   @@map("projects")
 }
@@ -197,6 +201,10 @@ model Task {
   status         String    @db.VarChar(30) // 'todo', 'in_progress', 'review', 'done'
   priority       String?   @db.VarChar(20) // 'low', 'medium', 'high'
   due_date       DateTime?
+  started_at     DateTime?
+  completed_at   DateTime?
+  is_overdue_notified  Boolean @default(false)
+  is_reminder_notified Boolean @default(false)
   created_by     Int
   created_at     DateTime  @default(now())
   updated_at     DateTime? @updatedAt
@@ -446,4 +454,19 @@ model AIReport {
   creator User    @relation(fields: [created_by], references: [id], onDelete: Cascade)
 
   @@map("ai_reports")
+}
+
+// ─── Activity Logs ───────────────────────────
+model ActivityLog {
+  id          Int      @id @default(autoincrement())
+  project_id  Int
+  user_id     Int?     // Null if system action
+  action_type String   @db.VarChar(50) 
+  details     String   @db.Text
+  created_at  DateTime @default(now())
+
+  project     Project  @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  user        User?    @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@map("activity_logs")
 }

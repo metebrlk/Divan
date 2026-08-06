@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
-import { getCurrentUser } from '@/app/lib/auth';
 
 // GET /api/teams/[id]/roles — Takıma ait özel roller ve global (sistem) rolleri listeler
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {

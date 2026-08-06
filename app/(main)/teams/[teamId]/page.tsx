@@ -91,8 +91,9 @@ export default function TeamDetailPage() {
   const [permissions, setPermissions] = useState<any[]>([]);
   const [showRoleModal, setShowRoleModal] = useState(false);
   const [newRoleName, setNewRoleName] = useState('');
-  const [selectedPermissions, setSelectedPermissions] = useState<number[]>([]);
+  const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
   const [isCreatingRole, setIsCreatingRole] = useState(false);
+  const [editingRoleId, setEditingRoleId] = useState<number | null>(null);
 
   // New Project Form State
   const [projectName, setProjectName] = useState('');
@@ -479,7 +480,7 @@ export default function TeamDetailPage() {
     }
   };
 
-  const handleCreateRole = async (e: React.FormEvent) => {
+  const handleCreateOrUpdateRole = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newRoleName.trim()) {
       toast.error('Lütfen bir rol adı girin');
@@ -487,8 +488,14 @@ export default function TeamDetailPage() {
     }
     setIsCreatingRole(true);
     try {
-      const res = await fetch(`/api/teams/${teamId}/roles`, {
-        method: 'POST',
+      const url = editingRoleId 
+        ? `/api/teams/${teamId}/roles/${editingRoleId}`
+        : `/api/teams/${teamId}/roles`;
+      
+      const method = editingRoleId ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: newRoleName,
@@ -497,12 +504,12 @@ export default function TeamDetailPage() {
       });
 
       if (res.ok) {
-        toast.success('Özel rol başarıyla oluşturuldu!');
+        toast.success(editingRoleId ? 'Özel rol başarıyla güncellendi!' : 'Özel rol başarıyla oluşturuldu!');
         setShowRoleModal(false);
         fetchTeamData();
       } else {
         const data = await res.json();
-        toast.error(data.error || 'Rol oluşturulamadı');
+        toast.error(data.error || 'İşlem başarısız');
       }
     } catch (err) {
       toast.error('Sunucu hatası');
@@ -578,7 +585,7 @@ export default function TeamDetailPage() {
           {[
             { key: 'projects', label: 'Projeler' },
             { key: 'members', label: 'Üyeler' },
-            { key: 'roles', label: 'Roller ve Yetkiler' },
+            ...(myTeamRoleId === 1 ? [{ key: 'roles', label: 'Roller ve Yetkiler' }] : []),
           ].map(tab => (
             <button
               key={tab.key}
@@ -655,6 +662,7 @@ export default function TeamDetailPage() {
               </div>
               {myTeamRoleId === 1 && (
                 <button className="btn btn-primary btn-sm" onClick={() => {
+                  setEditingRoleId(null);
                   setNewRoleName('');
                   setSelectedPermissions([]);
                   setShowRoleModal(true);
@@ -674,23 +682,38 @@ export default function TeamDetailPage() {
                       {r.team_id && <span className="badge badge-success" style={{ fontSize: '11px' }}>Özel Rol</span>}
                     </h4>
                     {r.team_id && myTeamRoleId === 1 && (
-                      <button 
-                        className="btn btn-ghost btn-icon btn-sm text-danger"
-                        onClick={async () => {
-                          if (!confirm(`'${r.name}' rolünü silmek istediğinize emin misiniz?`)) return;
-                          try {
-                            const res = await fetch(`/api/teams/${teamId}/roles/${r.id}`, { method: 'DELETE' });
-                            if (res.ok) {
-                              toast.success('Rol silindi');
-                              fetchTeamData();
-                            } else toast.error('Hata oluştu');
-                          } catch (e) {
-                            toast.error('Sunucu hatası');
-                          }
-                        }}
-                      >
-                        Sil
-                      </button>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button 
+                          className="btn btn-ghost btn-icon btn-sm text-primary"
+                          onClick={() => {
+                            setEditingRoleId(r.id);
+                            setNewRoleName(r.name);
+                            setSelectedPermissions(r.role_permissions.map((rp: any) => rp.permission.permission_key));
+                            setShowRoleModal(true);
+                          }}
+                          title="Rolü Düzenle"
+                        >
+                          <Settings size={16} />
+                        </button>
+                        <button 
+                          className="btn btn-ghost btn-icon btn-sm text-danger"
+                          title="Rolü Sil"
+                          onClick={async () => {
+                            if (!confirm(`'${r.name}' rolünü silmek istediğinize emin misiniz?`)) return;
+                            try {
+                              const res = await fetch(`/api/teams/${teamId}/roles/${r.id}`, { method: 'DELETE' });
+                              if (res.ok) {
+                                toast.success('Rol silindi');
+                                fetchTeamData();
+                              } else toast.error('Hata oluştu');
+                            } catch (e) {
+                              toast.error('Sunucu hatası');
+                            }
+                          }}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     )}
                   </div>
                   
@@ -1100,12 +1123,12 @@ export default function TeamDetailPage() {
         <div className="modal-overlay" onClick={() => setShowRoleModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px' }}>
             <div className="modal-header">
-              <h3>Yeni Özel Rol Ekle</h3>
+              <h3>{editingRoleId ? 'Özel Rolü Düzenle' : 'Yeni Özel Rol Ekle'}</h3>
               <button className="modal-close" onClick={() => setShowRoleModal(false)}>
                 <X size={18} />
               </button>
             </div>
-            <form onSubmit={handleCreateRole}>
+            <form onSubmit={handleCreateOrUpdateRole}>
               <div className="modal-body" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
                 <div className="input-group">
                   <label className="input-label">Rol Adı (Örn: Geliştirici, Test Uzmanı)</label>
@@ -1145,7 +1168,7 @@ export default function TeamDetailPage() {
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setShowRoleModal(false)}>İptal</button>
                 <button type="submit" className="btn btn-primary" disabled={isCreatingRole || !newRoleName.trim()}>
-                  {isCreatingRole ? 'Oluşturuluyor...' : 'Rolü Kaydet'}
+                  {isCreatingRole ? (editingRoleId ? 'Güncelleniyor...' : 'Oluşturuluyor...') : (editingRoleId ? 'Rolü Güncelle' : 'Rolü Kaydet')}
                 </button>
               </div>
             </form>

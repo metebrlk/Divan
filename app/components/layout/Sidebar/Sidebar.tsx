@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   Users,
@@ -41,6 +41,7 @@ interface SidebarProps {
 
 export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
@@ -51,6 +52,14 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       } catch (e) { }
     }
   }, []);
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {}
+    localStorage.removeItem('currentUser');
+    router.push('/login');
+  };
 
   return (
     <aside className={`${styles.sidebar} ${collapsed ? styles.collapsed : ''}`}>
@@ -115,9 +124,9 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
           </div>
         )}
         {!collapsed && (
-          <Link href="/login" className={styles.logoutBtn}>
+          <button onClick={handleLogout} className={styles.logoutBtn}>
             <LogOut size={16} />
-          </Link>
+          </button>
         )}
       </div>
     </aside>

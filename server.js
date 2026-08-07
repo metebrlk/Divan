@@ -24,8 +24,9 @@ app.prepare().then(() => {
 
   const io = new Server(server, {
     cors: {
-      origin: '*',
-      methods: ['GET', 'POST']
+      origin: dev ? ['http://localhost:3001', 'http://localhost:3000'] : process.env.ALLOWED_ORIGINS?.split(',') || [],
+      methods: ['GET', 'POST'],
+      credentials: true
     }
   });
 

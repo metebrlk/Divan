@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Send, MessageSquareOff, User as UserIcon } from 'lucide-react';
+import { Send, MessageSquareOff, User as UserIcon, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import io, { Socket } from 'socket.io-client';
 import styles from './messages.module.css';
 
@@ -200,6 +201,25 @@ export default function MessagesPage() {
     }
   };
 
+  const handleDeleteConversation = async () => {
+    if (!activeConversation) return;
+    if (!confirm('Bu sohbeti tamamen silmek istediğinize emin misiniz?')) return;
+    try {
+      const res = await fetch(`/api/conversations/${activeConversation.id}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        setActiveConversation(null);
+        setMessages([]);
+        fetchConversations();
+      } else {
+        alert('Sohbet silinirken bir hata oluştu.');
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   if (!currentUser) return null;
 
   return (
@@ -249,11 +269,24 @@ export default function MessagesPage() {
         {activeConversation ? (
           <>
             <div className={styles.chatHeader}>
-              <div className={styles.userAvatar} style={{ background: '#10b981', width: '36px', height: '36px', fontSize: '1rem' }}>
-                {getOtherParticipant(activeConversation)?.name.charAt(0)}
-              </div>
-              <div className={styles.chatTitle}>
-                {getOtherParticipant(activeConversation)?.name}
+              <Link href={`/users/${getOtherParticipant(activeConversation)?.id}`} style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', color: 'inherit' }}>
+                <div className={styles.userAvatar} style={{ background: '#10b981', width: '36px', height: '36px', fontSize: '1rem', cursor: 'pointer' }}>
+                  {getOtherParticipant(activeConversation)?.name.charAt(0)}
+                </div>
+                <div className={styles.chatTitle} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e => e.currentTarget.style.color = '#6366f1'} onMouseOut={e => e.currentTarget.style.color = 'inherit'}>
+                  {getOtherParticipant(activeConversation)?.name}
+                </div>
+              </Link>
+              <div style={{ marginLeft: 'auto' }}>
+                <button 
+                  onClick={handleDeleteConversation}
+                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '8px', display: 'flex', alignItems: 'center', borderRadius: '8px' }}
+                  title="Sohbeti Sil"
+                  onMouseOver={e => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)'}
+                  onMouseOut={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                >
+                  <Trash2 size={18} />
+                </button>
               </div>
             </div>
             
@@ -266,7 +299,14 @@ export default function MessagesPage() {
                       {msg.content}
                     </div>
                     <div className={styles.messageTime}>
-                      {new Date(msg.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {(() => {
+                        const date = new Date(msg.sent_at);
+                        const today = new Date();
+                        const isToday = date.getDate() === today.getDate() && date.getMonth() === today.getMonth() && date.getFullYear() === today.getFullYear();
+                        return isToday 
+                          ? date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+                          : date.toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+                      })()}
                     </div>
                   </div>
                 );

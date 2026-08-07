@@ -105,16 +105,10 @@ export default function TeamsPage() {
   const filteredTeams = teamsList; // All teams are now private, no need for filter
 
   return (
-    <>
-      <TopBar title="Ekiplerim" />
-      <div className={styles.content}>
-        {/* Header */}
-        <div className={styles.header}>
-          <div className={styles.filters}>
-            <button className={`${styles.filterBtn} ${styles.filterActive}`}>
-              Tüm Ekiplerim
-            </button>
-          </div>
+    <div className={styles.pageContainer}>
+      {/* Header */}
+      <div className={styles.header}>
+        <h2 className={styles.pageTitle}>Tüm Ekiplerim</h2>
           <button className="btn btn-primary" onClick={() => setShowCreateModal(true)}>
             <Plus size={18} />
             Yeni Ekip Oluştur
@@ -172,7 +166,6 @@ export default function TeamsPage() {
             </Link>
           ))}
         </div>
-      </div>
 
       {/* Create Team Modal */}
       {showCreateModal && (
@@ -217,6 +210,6 @@ export default function TeamsPage() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

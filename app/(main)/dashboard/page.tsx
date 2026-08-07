@@ -4,8 +4,9 @@ import { useEffect, useState, useCallback } from 'react';
 import {
   CheckCircle2, Clock, AlertTriangle, ListTodo,
   Bell, Calendar, Plus, Pin, Trash2, X,
-  Folder, StickyNote, BellRing
+  Folder, StickyNote, BellRing, ArrowRight, Tag, MessageSquare, CheckSquare, User
 } from 'lucide-react';
+import Link from 'next/link';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
 import styles from './dashboard.module.css';
 
@@ -505,7 +506,7 @@ export default function DashboardPage() {
                 <label style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>İçerik</label>
                 <textarea
                   className="input"
-                  rows={5}
+                  rows={12}
                   placeholder="Notunuzu yazın..."
                   value={noteContent}
                   onChange={e => setNoteContent(e.target.value)}
@@ -611,41 +612,86 @@ export default function DashboardPage() {
       )}
 
       {/* ── Task Modal ── */}
+      {/* ── Task Modal ── */}
       {selectedTask && (
         <div className={styles.noteModalOverlay} onClick={closeTask}>
-          <div className={styles.noteModal} onClick={e => e.stopPropagation()} style={{ width: '500px' }}>
-            <div className={styles.noteModalHeader}>
-              <h3><ListTodo size={18} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 8 }} /> Görev Detayı</h3>
-              <button className={styles.noteModalClose} onClick={closeTask}><X size={16} /></button>
-            </div>
-            <div>
-              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+          <div className={styles.noteModal} onClick={e => e.stopPropagation()} style={{ width: '600px', padding: '32px' }}>
+            <div className={styles.noteModalHeader} style={{ marginBottom: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <span style={{ 
-                  padding: '4px 8px', borderRadius: 4, fontSize: '0.75rem', fontWeight: 600, textTransform: 'capitalize',
-                  background: PRIORITY_COLORS[selectedTask.priority] ? `${PRIORITY_COLORS[selectedTask.priority]}20` : '#ccc',
-                  color: PRIORITY_COLORS[selectedTask.priority] || '#333'
+                  padding: '4px 10px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, textTransform: 'capitalize',
+                  background: PRIORITY_COLORS[selectedTask.priority] ? `${PRIORITY_COLORS[selectedTask.priority]}15` : 'var(--bg-tertiary)',
+                  color: PRIORITY_COLORS[selectedTask.priority] || 'var(--text-secondary)'
                 }}>
-                  {selectedTask.priority}
+                  {selectedTask.priority === 'urgent' ? 'Acil' : selectedTask.priority === 'high' ? 'Yüksek' : selectedTask.priority === 'medium' ? 'Orta' : selectedTask.priority === 'low' ? 'Düşük' : selectedTask.priority}
                 </span>
                 {selectedTask.project && (
-                  <span style={{ padding: '4px 8px', borderRadius: 4, fontSize: '0.75rem', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }}>
-                    <Folder size={12} style={{ display: 'inline', marginRight: 4 }} />
-                    {selectedTask.project.name}
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                    <Folder size={14} /> {selectedTask.project.name}
                   </span>
                 )}
               </div>
-              <h4 style={{ fontSize: '1.25rem', marginBottom: 8 }}>{selectedTask.title}</h4>
-              {selectedTask.description && (
-                <p style={{ color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.5 }}>
-                  {selectedTask.description}
-                </p>
-              )}
+              <button className={styles.noteModalClose} onClick={closeTask}><X size={16} /></button>
+            </div>
+            
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: '16px', color: 'var(--text-primary)' }}>
+              {selectedTask.title}
+            </h3>
+
+            {selectedTask.description && (
+              <div style={{ background: 'var(--bg-tertiary)', padding: '16px', borderRadius: '8px', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '20px', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                {selectedTask.description}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
               {selectedTask.due_date && (
-                <div style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Clock size={14} /> Son Tarih: {new Date(selectedTask.due_date).toLocaleDateString('tr-TR')}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                  <Clock size={16} />
+                  <span>Son Tarih: <strong style={{ color: 'var(--text-primary)' }}>{new Date(selectedTask.due_date).toLocaleDateString('tr-TR')}</strong></span>
+                </div>
+              )}
+              {selectedTask.assignees && selectedTask.assignees.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                  <User size={16} />
+                  <span>Atananlar: <strong style={{ color: 'var(--text-primary)' }}>{selectedTask.assignees.map((a:any) => a.user.name).join(', ')}</strong></span>
+                </div>
+              )}
+              {selectedTask.labels && selectedTask.labels.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                  <Tag size={16} />
+                  <div style={{ display: 'flex', gap: '4px' }}>
+                    {selectedTask.labels.map((l:any) => (
+                      <span key={l.label.id} style={{ background: `${l.label.color}20`, color: l.label.color, padding: '2px 6px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 500 }}>
+                        {l.label.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {((selectedTask.subtasks && selectedTask.subtasks.length > 0) || (selectedTask._count && selectedTask._count.comments > 0)) && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                  {selectedTask.subtasks && selectedTask.subtasks.length > 0 && (
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><CheckSquare size={16} /> {selectedTask.subtasks.filter((s:any)=>s.completed).length}/{selectedTask.subtasks.length} Alt Görev</span>
+                  )}
+                  {selectedTask._count && selectedTask._count.comments > 0 && (
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><MessageSquare size={16} /> {selectedTask._count.comments} Yorum</span>
+                  )}
                 </div>
               )}
             </div>
+
+            {selectedTask.project && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px', borderTop: '1px solid var(--border-default)', paddingTop: '16px' }}>
+                <Link 
+                  href={`/projects/${selectedTask.project.id}?taskId=${selectedTask.id}`}
+                  className="btn btn-primary"
+                  style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}
+                >
+                  Projede Gör <ArrowRight size={16} />
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       )}

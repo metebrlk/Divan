@@ -23,8 +23,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: 'Invalid invitation token' }, { status: 404 });
     }
 
-    if (invitation.status !== 'pending') {
-      return NextResponse.json({ error: 'Invitation has already been processed' }, { status: 400 });
+    if (invitation.status === 'expired' || (invitation.status === 'accepted' && invitation.uses >= invitation.max_uses)) {
+      return NextResponse.json({ error: 'Bu davet kodu geçersiz veya süresi dolmuş' }, { status: 400 });
     }
 
     if (new Date() > new Date(invitation.expires_at)) {
@@ -32,7 +32,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         where: { id: invitation.id },
         data: { status: 'expired' },
       });
-      return NextResponse.json({ error: 'Invitation has expired' }, { status: 400 });
+      return NextResponse.json({ error: 'Davet kodunun süresi dolmuş' }, { status: 400 });
+    }
+
+    // Check click limit
+    if (invitation.uses >= invitation.max_uses) {
+      if (invitation.status !== 'accepted') {
+        await prisma.invitation.update({ where: { id: invitation.id }, data: { status: 'accepted' } });
+      }
+      return NextResponse.json({ error: 'Davet kodunun kullanım sınırı dolmuştur.' }, { status: 400 });
     }
 
     // Skip email check since generic links don't target specific emails anymore
@@ -56,10 +64,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     // Run transaction: update invitation and create team/project member
     await prisma.$transaction(async (tx) => {
-      // Mark as accepted
+      const newUses = invitation.uses + 1;
+      const newStatus = newUses >= invitation.max_uses ? 'accepted' : 'pending';
+
+      // Mark as accepted if limit reached, otherwise keep pending and increment uses
       await tx.invitation.update({
         where: { id: invitation.id },
-        data: { status: 'accepted' },
+        data: { status: newStatus, uses: newUses },
       });
 
       // Add to team if not already a member
@@ -84,6 +95,31 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         });
       }
     });
+
+    // Send notification to team admins if they just joined the team
+    if (!existingTeamMember) {
+      const teamAdmins = await prisma.teamMember.findMany({
+        where: {
+          team_id: invitation.team_id,
+          role: { name: { in: ['Admin', 'Yönetici'] } }
+        }
+      });
+      
+      for (const admin of teamAdmins) {
+        if (admin.user_id !== user.id) {
+          await prisma.notification.create({
+            data: {
+              user_id: admin.user_id,
+              content: `${user.name || 'Bir kullanıcı'} adlı kişi davet bağlantısı ile "${invitation.team.name}" ekibine katıldı.`,
+              type: 'team_member_joined',
+              related_entity_type: 'team',
+              related_entity_id: invitation.team_id,
+              email_sent: false
+            }
+          });
+        }
+      }
+    }
 
     return NextResponse.json({ 
       success: true, 

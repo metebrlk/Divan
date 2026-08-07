@@ -159,6 +159,8 @@
   font-size: 0.95rem;
   line-height: 1.4;
   position: relative;
+  word-break: break-word;
+  white-space: pre-wrap;
 }
 
 .sent .messageBubble {

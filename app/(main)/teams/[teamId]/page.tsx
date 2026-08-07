@@ -116,6 +116,7 @@ export default function TeamDetailPage() {
   const [inviteRole, setInviteRole] = useState(3);
   const [isInviting, setIsInviting] = useState(false);
   const [inviteLink, setInviteLink] = useState('');
+  const [inviteLimit, setInviteLimit] = useState(1);
 
   // Team Settings State
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -331,6 +332,7 @@ export default function TeamDetailPage() {
           teamId: Number(teamId),
           invitedBy: currentUser.id,
           roleId: inviteRole,
+          maxUses: inviteLimit,
         }),
       });
 
@@ -454,6 +456,28 @@ export default function TeamDetailPage() {
         setConfirmModal(prev => ({ ...prev, isOpen: false }));
       }
     }, 'Çıkar', true);
+  };
+
+  const handleLeaveTeam = () => {
+    requestConfirm('Ekipten Ayrıl', 'Bu ekipten ayrılmak istediğinize emin misiniz?', async () => {
+      if (!currentUser) return;
+      try {
+        const res = await fetch(`/api/teams/${teamId}/members?target_user_id=${currentUser.id}&current_user_id=${currentUser.id}`, {
+          method: 'DELETE'
+        });
+        if (res.ok) {
+          toast.success('Ekipten ayrıldınız');
+          router.push('/teams');
+        } else {
+          toast.error('Ayrılırken hata oluştu');
+        }
+      } catch (e) {
+        console.error('Leave team error:', e);
+        toast.error('Sunucu hatası');
+      } finally {
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+      }
+    }, 'Ayrıl', true);
   };
 
   const copyToClipboard = () => {
@@ -867,11 +891,23 @@ export default function TeamDetailPage() {
                       })()}
                       onChange={e => handleUpdateRole(member.user.id, Number(e.target.value))}
                     >
-                      {(myTeamRoleId === 1 || member.role_id === 1) && <option value={1} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>Yönetici</option>}
-                      {(myTeamRoleId <= 2 || member.role_id === 2) && <option value={2} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>Proje Yöneticisi</option>}
-                      {(myTeamRoleId <= 3 || member.role_id === 3) && <option value={3} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>Üye</option>}
-                      <option value={4} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>İzleyici</option>
-                      <option value={5} style={{ backgroundColor: '#1e293b', color: '#ef4444', fontWeight: 'bold' }}>Kısıtlı</option>
+                      {roles.map(r => {
+                        const canAssign = myTeamRoleId === 1 || r.id >= myTeamRoleId || member.role_id === r.id || r.team_id !== null;
+                        if (!canAssign) return null;
+                        return (
+                          <option 
+                            key={r.id} 
+                            value={r.id} 
+                            style={{ 
+                              backgroundColor: '#1e293b', 
+                              color: r.id === 5 ? '#ef4444' : '#f8fafc', 
+                              fontWeight: r.id === 5 ? 'bold' : 'normal' 
+                            }}
+                          >
+                            {r.name} {r.team_id ? '(Özel)' : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
                   <div className={styles.colDate}>
@@ -898,7 +934,7 @@ export default function TeamDetailPage() {
                           bottom: (index >= team.members.length - 2 && team.members.length > 2) ? '100%' : 'auto',
                           marginBottom: '4px',
                           marginTop: '4px',
-                          backgroundColor: 'var(--surface)',
+                          backgroundColor: '#1e293b',
                           border: '1px solid var(--border-color)',
                           borderRadius: '8px',
                           padding: '4px',
@@ -925,6 +961,15 @@ export default function TeamDetailPage() {
                             onClick={() => handleKickMember(member.user.id)}
                           >
                             Ekipten At
+                          </button>
+                        )}
+                        {member.user.id === currentUser?.id && !(member.role_id === 1 && team.members.filter((m: any) => m.role_id === 1).length === 1) && (
+                          <button 
+                            className="btn btn-ghost btn-sm" 
+                            style={{ width: '100%', justifyContent: 'flex-start', color: '#ef4444' }}
+                            onClick={() => handleLeaveTeam()}
+                          >
+                            Ekipten Ayrıl
                           </button>
                         )}
                       </div>
@@ -1086,6 +1131,21 @@ export default function TeamDetailPage() {
                         ))}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {inviteTab === 'link' && !inviteLink && (
+                  <div className="input-group" style={{ marginTop: '16px' }}>
+                    <label className="input-label">Tıklama Sınırı (Kişi Sayısı)</label>
+                    <input 
+                      type="number" 
+                      className="input" 
+                      min={1} 
+                      max={100} 
+                      value={inviteLimit} 
+                      onChange={e => setInviteLimit(Number(e.target.value))} 
+                    />
+                    <small style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>Bu bağlantı kullanılarak en fazla kaç kişi katılabilir?</small>
                   </div>
                 )}
 

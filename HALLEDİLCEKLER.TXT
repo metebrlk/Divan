@@ -1,23 +1,39 @@
 GÜNCELLEŞTİRMELER 
--Yapay zeka kullanımı çeşitlendirilebilir
--Kullanıcı kolaylığı için tipler oluşturulcak rollerin neler yapabildiği gibi gibi
--Rollerin ne yapıp yapamayacağını belirleyeceğiz veya rol oluşturma eklenecek seçenkleri olucak işte kendi rolüne terfi ettirebilir mi görev oluşturabilir mi görev atayabilir mi gibi gibi bu iş için açılır güzel bir pencere yapılacak
+[-] -Yapay zeka kullanımı çeşitlendirilebilir, toplantı notlarından görev cıkarması gibi şeyleri yaparken bir proje seçili olmalı ama 2 proje seçiliyse ne olucak
+[-] -Kullanıcı kolaylığı için tipler oluşturulcak rollerin neler yapabildiği gibi gibi
+[-] -Rollerin ne yapıp yapamayacağını belirleyeceğiz veya rol oluşturma eklenecek seçenkleri olucak işte kendi rolüne terfi ettirebilir mi görev oluşturabilir mi görev atayabilir mi gibi gibi bu iş için açılır güzel bir pencere yapılacak
+[-] -Feedback eklenecek 
 
-GÜVENLİK
--Özel sekmede siteyi açınca kullanıcı olarak giriyoruz ve sitede hesap açmadan dolaşabiliyoruz oluşturulan ekipleri görebiliyoruz bu ve bunun gibi hatalar olmasın
--Siber saldırılara karşı vertabanımız vs korunaklı mı test edilcek
+GÜVENLİK (Bunları sunuculara uygun yap yapamyacaksan hiç dokunma)
+[-] -brute force atağına uygun hale getirilecek
+[-] -mail doğrulama getirilecek
+[-] -şifremi unuttum eklenecek 
+[-] -şifre büyük küçük harf sayı ve özel karakter içermeli
+
+ANASAYFA
+[x] -Not kağıtlarına tıklandığında içerik kısmı çok küçük kalıyor ve sürekli kaydırarak okumak zorunda kalıyoruz bu notun açılan kartı büyütülsün 1.5x boyutu yeterli olur mesaj kutusunu da 1.5x den fazla büyüsün ama kart içerisinde güzel dursun
+[x] -Görev kartına tıklandığında görevin sadece başlığı çıkıyor . aynı proje sayfasında göreve tıkladğımızda çıkan bilgileri o karta güzel şekilde koyalım karışık görünmeden.
 
 PROJE SAYFASI
--Filtrele kısmına ekip araması,rol eklenicek
--Görevler zamanında bitirilemezse proje y , veya yöneticiye mail bildirim gidicek
--Proje sayfasındaki üst menü temizlenecek proje ayarları gibi 3 noktalı bir kutucuk yapıp içine atılcak 
--Ekler kısmı kaldırılacak
+[x] -Filtrele kısmına ekip(görevleri ekibe atayabildiğimiz için) araması,rol araması eklenicek
+[-] -Görevler zamanında bitirilemezse proje y , veya yöneticiye mail bildirim gidicek
+[x] -Yeni görev oluştururken 5 hane girebiliyoruz yıl için bu maks 4 olsun
+
+MESAJLAR SAYFASI
+[x] -Biriyle sohbetimizi silebilmeliyiz
+[x] -Bir mesaj boşluk bırakılmadan çok uzarsa mesaj baloncuğunun sınırına sığmayıp taşıyor
+[x] -Konuştuğun kişinin mesaj sayfasında ismine veya yuvarlak simgesine tıkladığımzda profiline gitmeliyiz
+[x] -Mesajların gönderilme saati yazıyor ama tarihi yazmıyor gönderildiği gün içerisindeyse sadece saat yazsın ama 00.00 dan itibaren tarihle beraber yazılsın
 
 ROLLER + EKİP
--Toplantı ,proje , görev oluşturma yetkileri kısıtlanmadı
+[x] -Ekibe davet linki oluştururken hala localhost linki üzerinden mi oluşturuluyor çözülmesi lazım öyleyse ve davet kodu oluşturulduğunda tıklama sınırı getirilmeli
+[x] -Ekip üyesi tek yönetici değilse ekipten çıkabilsin özgürlük tanıyalım. kendi 3 noktasına tıkladığında görsün
+[x] -Ekip içerisinde Yeni oluşturulan roller rol atamalarında çıkmıyor projedeki rollere de eklenmiyor sadece davet esnasında çıkıyor
+[x] -Ekip sayfasında oluşturulan proje silinse bile projeyi ekip kartında hala var gösteriyor güncellenmiyor
+[x] -Ekipten çıkınca veya eklenince yöneticilere bildirim gitmesi
+[x] -Ekipten çıkan kişinin ilgili projelerden, görevlerden ve toplantılardan otomatik çıkarılması (Cascade Delete)
+[x] -Ekipler ana sayfası listesinin tasarımının düzenlenmesi (Toplantılar/Projeler ile uyumlu hale getirilmesi)
 
 TOPLANTI SAYFASI
--davet kodu sınırı
--arama çubukları aktif edilecek
--Ekip sayfasında proje silinse bile projeyi var gösteriyor güncellenmiyor
--ekip yöneticisi göreve kullanıcı atarken isim
+[x] -Toplantı erteleme ve sonradan toplantıya ekleme gelmeli
+[x] -Toplantıyı sil butonunun tasarımının değiştirilmesi ve konumunun en alta alınması

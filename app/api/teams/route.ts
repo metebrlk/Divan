@@ -28,7 +28,7 @@ export async function GET(request: Request) {
           select: { id: true, name: true, created_at: true },
         },
         _count: {
-          select: { members: true, projects: true },
+          select: { members: true, projects: { where: { deleted_at: null } } },
         },
       },
       orderBy: { created_at: 'desc' },

@@ -65,6 +65,29 @@ export async function POST(
       },
     });
 
+    // Notify admins
+    const teamAdmins = await prisma.teamMember.findMany({
+      where: {
+        team_id: teamId,
+        role: { name: { in: ['Admin', 'Yönetici'] } }
+      }
+    });
+
+    for (const admin of teamAdmins) {
+      if (admin.user_id !== current_user_id && admin.user_id !== user_id) {
+        await prisma.notification.create({
+          data: {
+            user_id: admin.user_id,
+            content: `${member.user.name || 'Bir kullanıcı'} adlı kişi "${team.name}" ekibine katıldı.`,
+            type: 'team_member_joined',
+            related_entity_type: 'team',
+            related_entity_id: teamId,
+            email_sent: false
+          }
+        });
+      }
+    }
+
     return NextResponse.json(member, { status: 201 });
   } catch (error) {
     console.error('Team members POST error:', error);
@@ -175,18 +198,96 @@ export async function DELETE(
       return NextResponse.json({ error: 'Kullanıcı ekipte bulunamadı' }, { status: 404 });
     }
 
-    const hasPerm = await hasTeamPermission(Number(currentUserId), teamId, 'member.remove');
-    if (!hasPerm) {
-      return NextResponse.json({ error: 'Bu kişiyi ekipten atmaya yetkiniz yok (Yetki eksik)' }, { status: 403 });
+    // Check permissions only if kicking someone else
+    if (currentUserId !== targetUserId) {
+      const hasPerm = await hasTeamPermission(Number(currentUserId), teamId, 'member.remove');
+      if (!hasPerm) {
+        return NextResponse.json({ error: 'Bu kişiyi ekipten atmaya yetkiniz yok (Yetki eksik)' }, { status: 403 });
+      }
+
+      if (!canManageRole(currentUserMember.role_id, targetUserMember.role_id)) {
+        return NextResponse.json({ error: 'Bu kişiyi ekipten atmaya hiyerarşik izniniz yok' }, { status: 403 });
+      }
     }
 
-    if (!canManageRole(currentUserMember.role_id, targetUserMember.role_id)) {
-      return NextResponse.json({ error: 'Bu kişiyi ekipten atmaya hiyerarşik izniniz yok' }, { status: 403 });
+    // Cascading removals: Remove user from all projects, tasks, and meetings related to this team
+    const teamProjects = await prisma.project.findMany({
+      where: { team_id: teamId },
+      select: { id: true }
+    });
+    const projectIds = teamProjects.map(p => p.id);
+
+    if (projectIds.length > 0) {
+      // 1. Remove from ProjectMembers
+      await prisma.projectMember.deleteMany({
+        where: {
+          project_id: { in: projectIds },
+          user_id: Number(targetUserId)
+        }
+      });
+
+      // 2. Remove from TaskAssignee
+      const tasksInProjects = await prisma.task.findMany({
+        where: { project_id: { in: projectIds } },
+        select: { id: true }
+      });
+      const taskIds = tasksInProjects.map(t => t.id);
+      
+      if (taskIds.length > 0) {
+        await prisma.taskAssignee.deleteMany({
+          where: {
+            task_id: { in: taskIds },
+            user_id: Number(targetUserId)
+          }
+        });
+      }
+
+      // 3. Remove from MeetingParticipant
+      const meetingsInProjects = await prisma.meeting.findMany({
+        where: { project_id: { in: projectIds } },
+        select: { id: true }
+      });
+      const meetingIds = meetingsInProjects.map(m => m.id);
+
+      if (meetingIds.length > 0) {
+        await prisma.meetingParticipant.deleteMany({
+          where: {
+            meeting_id: { in: meetingIds },
+            user_id: Number(targetUserId)
+          }
+        });
+      }
     }
 
     await prisma.teamMember.delete({
       where: { team_id_user_id: { team_id: teamId, user_id: Number(targetUserId) } }
     });
+
+    // Notify admins about the departure
+    const teamAdmins = await prisma.teamMember.findMany({
+      where: {
+        team_id: teamId,
+        role: { name: { in: ['Admin', 'Yönetici'] } }
+      }
+    });
+    
+    const leftUser = await prisma.user.findUnique({ where: { id: Number(targetUserId) } });
+    const team = await prisma.team.findUnique({ where: { id: teamId } });
+
+    for (const admin of teamAdmins) {
+      if (admin.user_id !== Number(currentUserId) && admin.user_id !== Number(targetUserId)) {
+        await prisma.notification.create({
+          data: {
+            user_id: admin.user_id,
+            content: `${leftUser?.name || 'Bir kullanıcı'} adlı kişi "${team?.name}" ekibinden ${currentUserId === targetUserId ? 'ayrıldı' : 'çıkarıldı'}.`,
+            type: 'team_member_left',
+            related_entity_type: 'team',
+            related_entity_id: teamId,
+            email_sent: false
+          }
+        });
+      }
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {

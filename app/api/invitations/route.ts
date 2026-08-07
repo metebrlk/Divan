@@ -7,7 +7,7 @@ const prisma = new PrismaClient();
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { teamId, projectId, invitedBy, roleId } = body;
+    const { teamId, projectId, invitedBy, roleId, maxUses } = body;
 
     if (!teamId || !invitedBy || !roleId) {
       return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
@@ -27,6 +27,7 @@ export async function POST(request: NextRequest) {
         project_id: projectId ? parseInt(projectId) : null,
         invited_by: parseInt(invitedBy),
         role_id: parseInt(roleId),
+        max_uses: maxUses ? parseInt(maxUses) : 1,
         token,
         expires_at: expiresAt,
       },
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
     // Construct the invite URL dynamically based on the current request host
     const host = request.headers.get('host') || 'localhost:3000';
     const protocol = request.headers.get('x-forwarded-proto') || 'http';
-    const baseUrl = `${protocol}://${host}`;
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `${protocol}://${host}`;
     const inviteUrl = `${baseUrl}/invite/${token}`;
 
     return NextResponse.json({ ...invitation, inviteUrl }, { status: 201 });

@@ -22,6 +22,7 @@ import {
   Trash2,
   Bot,
   Sparkles,
+  MoreVertical,
 } from 'lucide-react';
 import {
   DndContext,
@@ -259,6 +260,8 @@ export default function KanbanBoardPage() {
   const [filterPriority, setFilterPriority] = useState('all');
   const [filterSearch, setFilterSearch] = useState('');
   const [filterAssignee, setFilterAssignee] = useState('all');
+  const [filterTeam, setFilterTeam] = useState('all');
+  const [filterRole, setFilterRole] = useState('all');
 
   // Activity Log State
   const [showActivityModal, setShowActivityModal] = useState(false);
@@ -337,9 +340,11 @@ export default function KanbanBoardPage() {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteRole, setInviteRole] = useState(3);
   const [showMembersModal, setShowMembersModal] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [projectMembersList, setProjectMembersList] = useState<any[]>([]);
   const [projectTeams, setProjectTeams] = useState<any[]>([]);
   const [isUpdatingRole, setIsUpdatingRole] = useState(false);
+  const [roles, setRoles] = useState<any[]>([]);
   
   // New Team Join State
   const [showJoinTeamModal, setShowJoinTeamModal] = useState(false);
@@ -383,6 +388,14 @@ export default function KanbanBoardPage() {
         setProjectVisibility(projData.visibility || 'public');
         setProjectTeamId(projData.team_id);
         setProjectCreatorId(projData.created_by);
+
+        if (projData.team_id) {
+          const rolesRes = await fetch(`/api/teams/${projData.team_id}/roles?userId=${currentUser.id}`);
+          if (rolesRes.ok) {
+            const rData = await rolesRes.json();
+            setRoles(rData);
+          }
+        }
       }
 
       // Fetch teams (owner + guests)
@@ -475,10 +488,21 @@ export default function KanbanBoardPage() {
           const hasAssignee = task.assignees?.some((a: any) => a.id === Number(filterAssignee));
           if (!hasAssignee) return false;
         }
+        if (filterTeam !== 'all') {
+          const hasTeam = task.assigned_teams?.some((at: any) => at.id === Number(filterTeam));
+          if (!hasTeam) return false;
+        }
+        if (filterRole !== 'all') {
+          const assigneesWithRole = task.assignees?.filter((a: any) => {
+            const mem = teamMembers.find(m => m.user.id === a.id);
+            return mem && mem.role.id === Number(filterRole);
+          });
+          if (!assigneesWithRole || assigneesWithRole.length === 0) return false;
+        }
         return true;
       })
     }));
-  }, [columns, filterPriority, filterSearch, filterAssignee]);
+  }, [columns, filterPriority, filterSearch, filterAssignee, filterTeam, filterRole, teamMembers]);
 
   const taskIds = useMemo(
     () => filteredColumns.reduce<Record<string, string[]>>((acc, col) => {
@@ -729,48 +753,6 @@ export default function KanbanBoardPage() {
           </button>
           
           <button 
-            className="btn btn-secondary btn-sm" 
-            onClick={() => { setShowPastReports(true); fetchPastReports(); }}
-            style={{ display: 'flex', gap: '6px', alignItems: 'center' }}
-          >
-            <Clock size={14} />
-            Geçmiş Raporlar
-          </button>
-          
-          {hasPerm('project.delete') && (
-            <button 
-              className="btn btn-ghost btn-sm" 
-              style={{ color: '#ef4444' }}
-              onClick={async () => {
-                if (!confirm('Projeyi tamamen silmek istediğinize emin misiniz? Bu işlem geri alınamaz!')) return;
-                try {
-                  const res = await fetch(`/api/projects/${projectId}?current_user_id=${user?.id}`, {
-                    method: 'DELETE'
-                  });
-                  if (res.ok) {
-                    window.location.href = '/projects'; // Redirect to projects list
-                  } else {
-                    const data = await res.json();
-                    toast.error("Bir hata oluştu");
-                  }
-                } catch (e) {
-                  console.error(e);
-                  toast.error('Sunucu hatası');
-                }
-              }}
-            >
-              Projeyi Sil
-            </button>
-          )}
-          {hasPerm('activity.view') && (
-            <button className="btn btn-secondary btn-sm" onClick={() => setShowActivityModal(true)}>
-              <List size={14} /> Aktivite Raporu
-            </button>
-          )}
-          <button className="btn btn-secondary btn-sm" onClick={() => setShowMembersModal(true)}>
-            <User size={14} /> {hasPerm('member.edit') ? 'Üyeleri Yönet' : 'Üyeleri Gör'}
-          </button>
-          <button 
             className={`btn btn-sm ${showFilterBar ? 'btn-primary' : 'btn-secondary'}`} 
             onClick={() => setShowFilterBar(!showFilterBar)}
           >
@@ -781,6 +763,88 @@ export default function KanbanBoardPage() {
               <Plus size={16} /> Yeni Görev
             </button>
           )}
+
+          <div style={{ position: 'relative' }}>
+            <button 
+              className="btn btn-secondary btn-sm" 
+              onClick={() => setShowMenu(!showMenu)}
+              style={{ padding: '8px' }}
+            >
+              <MoreVertical size={16} />
+            </button>
+            {showMenu && (
+              <div 
+                style={{ 
+                  position: 'absolute', 
+                  right: 0, 
+                  top: '100%', 
+                  marginTop: '8px', 
+                  background: 'var(--bg-secondary)', 
+                  border: '1px solid var(--border-color)', 
+                  borderRadius: '8px', 
+                  padding: '8px', 
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)', 
+                  zIndex: 50,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px',
+                  minWidth: '220px'
+                }}
+              >
+                <button 
+                  className="btn btn-ghost btn-sm" 
+                  onClick={() => { setShowMenu(false); setShowPastReports(true); fetchPastReports(); }}
+                  style={{ display: 'flex', gap: '8px', justifyContent: 'flex-start' }}
+                >
+                  <Clock size={14} /> Yapay zeka geçmiş notları
+                </button>
+                
+                {hasPerm('activity.view') && (
+                  <button 
+                    className="btn btn-ghost btn-sm" 
+                    onClick={() => { setShowMenu(false); setShowActivityModal(true); }}
+                    style={{ display: 'flex', gap: '8px', justifyContent: 'flex-start' }}
+                  >
+                    <List size={14} /> Aktiviteler
+                  </button>
+                )}
+                
+                <button 
+                  className="btn btn-ghost btn-sm" 
+                  onClick={() => { setShowMenu(false); setShowMembersModal(true); }}
+                  style={{ display: 'flex', gap: '8px', justifyContent: 'flex-start' }}
+                >
+                  <User size={14} /> {hasPerm('member.edit') ? 'Üyeleri Yönet' : 'Üyeleri Gör'}
+                </button>
+
+                {hasPerm('project.delete') && (
+                  <button 
+                    className="btn btn-ghost btn-sm" 
+                    onClick={async () => {
+                      setShowMenu(false);
+                      if (!confirm('Projeyi tamamen silmek istediğinize emin misiniz? Bu işlem geri alınamaz!')) return;
+                      try {
+                        const res = await fetch(`/api/projects/${projectId}?current_user_id=${user?.id}`, {
+                          method: 'DELETE'
+                        });
+                        if (res.ok) {
+                          window.location.href = '/projects'; // Redirect to projects list
+                        } else {
+                          toast.error("Bir hata oluştu");
+                        }
+                      } catch (e) {
+                        console.error(e);
+                        toast.error('Sunucu hatası');
+                      }
+                    }}
+                    style={{ display: 'flex', gap: '8px', justifyContent: 'flex-start', color: '#ef4444' }}
+                  >
+                    <Trash2 size={14} /> Projeyi Sil
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -822,10 +886,42 @@ export default function KanbanBoardPage() {
             ))}
           </select>
           
-          {(filterPriority !== 'all' || filterSearch !== '' || filterAssignee !== 'all') && (
+          {projectTeams.length > 0 && (
+            <select 
+              className="select" 
+              value={filterTeam}
+              onChange={(e) => setFilterTeam(e.target.value)}
+              style={{ padding: '4px 8px', fontSize: '14px', height: '32px', width: 'auto' }}
+            >
+              <option value="all">Tüm Ekipler</option>
+              {projectTeams.map(t => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+            </select>
+          )}
+
+          <select 
+            className="select" 
+            value={filterRole}
+            onChange={(e) => setFilterRole(e.target.value)}
+            style={{ padding: '4px 8px', fontSize: '14px', height: '32px', width: 'auto' }}
+          >
+            <option value="all">Tüm Roller</option>
+            {Array.from(new Map(teamMembers.map(m => [m.role.id, m.role])).values()).map((r: any) => (
+              <option key={r.id} value={r.id}>{r.name}</option>
+            ))}
+          </select>
+          
+          {(filterPriority !== 'all' || filterSearch !== '' || filterAssignee !== 'all' || filterTeam !== 'all' || filterRole !== 'all') && (
             <button 
               className="btn btn-ghost btn-sm" 
-              onClick={() => { setFilterPriority('all'); setFilterSearch(''); setFilterAssignee('all'); }}
+              onClick={() => { 
+                setFilterPriority('all'); 
+                setFilterSearch(''); 
+                setFilterAssignee('all'); 
+                setFilterTeam('all');
+                setFilterRole('all');
+              }}
               style={{ color: '#ef4444' }}
             >
               Temizle
@@ -923,7 +1019,7 @@ export default function KanbanBoardPage() {
                     <label className="input-label">Son Tarih</label>
                     <input
                       type="datetime-local"
-                      max="9999-12-31"
+                      max="9999-12-31T23:59"
                       className="input"
                       value={taskDueDate}
                       onChange={e => setTaskDueDate(e.target.value)}
@@ -1014,11 +1110,25 @@ export default function KanbanBoardPage() {
                         }
                       }}
                     >
-                      {(myRole === 1 || m.project_role_id === 1) && <option value={1} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>Yönetici</option>}
-                      {(myRole < 2 || m.project_role_id === 2) && <option value={2} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>Proje Yöneticisi</option>}
-                      {(myRole < 3 || m.project_role_id === 3) && <option value={3} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>Üye</option>}
-                      <option value={4} style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}>İzleyici</option>
-                      {projectVisibility === 'private' && <option value={5} style={{ backgroundColor: '#1e293b', color: '#ef4444', fontWeight: 'bold' }}>Kısıtlı</option>}
+                      {roles.map(r => {
+                        const canAssign = myRole === 1 || r.id >= myRole || m.project_role_id === r.id || r.team_id !== null;
+                        if (!canAssign) return null;
+                        if (r.id === 5 && projectVisibility !== 'private') return null;
+                        
+                        return (
+                          <option 
+                            key={r.id} 
+                            value={r.id} 
+                            style={{ 
+                              backgroundColor: '#1e293b', 
+                              color: r.id === 5 ? '#ef4444' : '#f8fafc', 
+                              fontWeight: r.id === 5 ? 'bold' : 'normal' 
+                            }}
+                          >
+                            {r.name} {r.team_id ? '(Özel)' : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
                   );

@@ -9,7 +9,7 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
+  provider = "sqlite"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
@@ -17,14 +17,14 @@ datasource db {
 // ─── Users ───────────────────────────────────
 model User {
   id                Int       @id @default(autoincrement())
-  name              String    @db.VarChar(150)
-  email             String    @unique @db.VarChar(255)
-  phone             String?   @db.VarChar(20)
-  bio               String?   @db.Text
-  password_hash     String    @db.VarChar(255)
+  name              String    
+  email             String    @unique 
+  phone             String?   
+  bio               String?   
+  password_hash     String    
   email_verified_at DateTime?
   last_login_at     DateTime?
-  gemini_api_key    String?   @db.VarChar(255)
+  gemini_api_key    String?   
   created_at        DateTime  @default(now())
   updated_at        DateTime? @updatedAt
   deleted_at        DateTime?
@@ -66,7 +66,7 @@ model User {
 // ─── Roles ───────────────────────────────────
 model Role {
   id       Int    @id @default(autoincrement())
-  name     String @db.VarChar(50)
+  name     String 
   team_id  Int?   // null ise global sistem rolü
 
   // Relations
@@ -82,7 +82,7 @@ model Role {
 // ─── Permissions ─────────────────────────────
 model Permission {
   id             Int    @id @default(autoincrement())
-  permission_key String @unique @db.VarChar(100)
+  permission_key String @unique 
 
   // Relations
   role_permissions RolePermission[]
@@ -105,8 +105,8 @@ model RolePermission {
 // ─── Teams ───────────────────────────────────
 model Team {
   id         Int       @id @default(autoincrement())
-  name       String    @db.VarChar(150)
-  team_code  String?   @unique @db.VarChar(50)
+  name       String    
+  team_code  String?   @unique 
   created_by Int
   created_at DateTime  @default(now())
   updated_at DateTime? @updatedAt
@@ -143,9 +143,9 @@ model TeamMember {
 model Project {
   id          Int       @id @default(autoincrement())
   team_id     Int
-  name        String    @db.VarChar(150)
+  name        String    
   description String?
-  visibility  String    @default("public") @db.VarChar(20)
+  visibility  String    @default("public") 
   created_by  Int
   created_at  DateTime  @default(now())
   updated_at  DateTime? @updatedAt
@@ -199,10 +199,10 @@ model Task {
   id             Int       @id @default(autoincrement())
   project_id     Int
   parent_task_id Int?      // For subtasks
-  title          String    @db.VarChar(200)
+  title          String    
   description    String?
-  status         String    @db.VarChar(30) // 'todo', 'in_progress', 'review', 'done'
-  priority       String?   @db.VarChar(20) // 'low', 'medium', 'high'
+  status         String     // 'todo', 'in_progress', 'review', 'done'
+  priority       String?    // 'low', 'medium', 'high'
   due_date       DateTime?
   started_at     DateTime?
   completed_at   DateTime?
@@ -269,8 +269,8 @@ model TaskComment {
 // ─── Labels ──────────────────────────────────
 model Label {
   id         Int     @id @default(autoincrement())
-  name       String  @db.VarChar(50)
-  color      String? @db.VarChar(20)
+  name       String  
+  color      String? 
   project_id Int?    // NULL if global label
 
   project Project?    @relation(fields: [project_id], references: [id], onDelete: Cascade)
@@ -294,9 +294,9 @@ model TaskLabel {
 // ─── Attachments (Polymorphic) ───────────────
 model Attachment {
   id          Int      @id @default(autoincrement())
-  entity_type String   @db.VarChar(30) // 'task', 'project', 'meeting'
+  entity_type String    // 'task', 'project', 'meeting'
   entity_id   Int
-  file_url    String   @db.VarChar(500)
+  file_url    String   
   uploaded_by Int
   uploaded_at DateTime @default(now())
 
@@ -309,7 +309,7 @@ model Attachment {
 model Meeting {
   id          Int      @id @default(autoincrement())
   project_id  Int?
-  title       String   @db.VarChar(200)
+  title       String   
   description String?
   date        DateTime
   created_by  Int
@@ -328,7 +328,7 @@ model MeetingParticipant {
   meeting_id     Int
   user_id        Int
   attended       Boolean @default(false)
-  personal_notes String? @db.Text
+  personal_notes String? 
 
   meeting Meeting @relation(fields: [meeting_id], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
@@ -377,7 +377,7 @@ model Message {
   id              Int      @id @default(autoincrement())
   conversation_id Int
   sender_id       Int
-  content         String   @db.Text
+  content         String   
   sent_at         DateTime @default(now())
   is_read         Boolean  @default(false)
 
@@ -391,11 +391,11 @@ model Message {
 model Notification {
   id                  Int      @id @default(autoincrement())
   user_id             Int
-  content             String   @db.Text
-  type                String   @db.VarChar(30)
+  content             String   
+  type                String   
   is_read             Boolean  @default(false)
   email_sent          Boolean  @default(false)
-  related_entity_type String?  @db.VarChar(30)
+  related_entity_type String?  
   related_entity_id   Int?
   created_at          DateTime @default(now())
 
@@ -408,9 +408,9 @@ model Notification {
 model PersonalNote {
   id         Int      @id @default(autoincrement())
   user_id    Int
-  title      String   @db.VarChar(200)
-  content    String   @db.Text
-  color      String?  @db.VarChar(20)
+  title      String   
+  content    String   
+  color      String?  
   pinned     Boolean  @default(false)
   created_at DateTime @default(now())
   updated_at DateTime? @updatedAt
@@ -427,12 +427,14 @@ model Invitation {
   id            Int      @id @default(autoincrement())
   team_id       Int
   project_id    Int?     // Optional: If invite is specifically for a project
-  invited_email String?  @db.VarChar(255) // Optional: If generating a generic link
+  invited_email String?   // Optional: If generating a generic link
   invited_user_id Int?
   invited_by    Int
   role_id       Int
-  token         String   @unique @db.VarChar(255)
-  status        String   @default("pending") @db.VarChar(20) // pending, accepted, expired
+  token         String   @unique 
+  status        String   @default("pending")  // pending, accepted, expired
+  max_uses      Int      @default(1)
+  uses          Int      @default(0)
   expires_at    DateTime
   created_at    DateTime @default(now())
 
@@ -450,7 +452,7 @@ model AIReport {
   id         Int      @id @default(autoincrement())
   project_id Int
   created_by Int
-  content    String   @db.Text
+  content    String   
   created_at DateTime @default(now())
 
   project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
@@ -464,8 +466,8 @@ model ActivityLog {
   id          Int      @id @default(autoincrement())
   project_id  Int
   user_id     Int?     // Null if system action
-  action_type String   @db.VarChar(50) 
-  details     String   @db.Text
+  action_type String    
+  details     String   
   created_at  DateTime @default(now())
 
   project     Project  @relation(fields: [project_id], references: [id], onDelete: Cascade)

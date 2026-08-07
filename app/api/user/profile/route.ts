@@ -1,19 +1,19 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { getUserFromRequest } from '@/app/lib/auth';
 
 // GET /api/user/profile — Get user profile info
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
-
-    if (!userId) {
-      return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+    // Token'dan gerçek kullanıcıyı al
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
     const user = await prisma.user.findUnique({
-      where: { id: Number(userId) },
+      where: { id: authUser.userId },
       select: {
         id: true,
         name: true,
@@ -35,16 +35,18 @@ export async function GET(request: Request) {
 }
 
 // PUT /api/user/profile — Update user profile
-export async function PUT(request: Request) {
+export async function PUT(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { userId, name, email, bio, currentPassword, newPassword } = body;
-
-    if (!userId) {
-      return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+    // Token'dan gerçek kullanıcıyı al
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
-    const user = await prisma.user.findUnique({ where: { id: Number(userId) } });
+    const body = await request.json();
+    const { name, email, bio, currentPassword, newPassword } = body;
+
+    const user = await prisma.user.findUnique({ where: { id: authUser.userId } });
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
@@ -73,7 +75,7 @@ export async function PUT(request: Request) {
     }
 
     const updatedUser = await prisma.user.update({
-      where: { id: Number(userId) },
+      where: { id: authUser.userId },
       data: updateData,
       select: {
         id: true,

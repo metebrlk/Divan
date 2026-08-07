@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 import * as bcrypt from 'bcryptjs';
+import { createToken, getAuthCookieHeader } from '@/app/lib/auth';
 
 // POST /api/auth/login
 export async function POST(request: Request) {
@@ -48,7 +49,14 @@ export async function POST(request: Request) {
       data: { last_login_at: new Date() },
     });
 
-    return NextResponse.json({
+    // JWT token oluştur
+    const token = await createToken({
+      userId: user.id,
+      email: user.email,
+      name: user.name,
+    });
+
+    const userData = {
       id: user.id,
       name: user.name,
       email: user.email,
@@ -58,7 +66,12 @@ export async function POST(request: Request) {
         name: m.team.name,
         role: m.role.name,
       })),
-    });
+    };
+
+    // Response ile birlikte HttpOnly cookie set et
+    const response = NextResponse.json(userData);
+    response.headers.set('Set-Cookie', getAuthCookieHeader(token));
+    return response;
   } catch (error) {
     console.error('Login error:', error);
     return NextResponse.json(

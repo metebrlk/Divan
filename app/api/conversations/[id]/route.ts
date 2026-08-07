@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const conversationId = parseInt(params.id);
+    const { id } = await params;
+    const conversationId = parseInt(id);
     if (isNaN(conversationId)) {
       return NextResponse.json({ error: 'Geçersiz konuşma ID' }, { status: 400 });
     }

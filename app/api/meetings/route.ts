@@ -21,7 +21,15 @@ export async function GET(request: Request) {
         OR: [
           { created_by: userId },
           { participants: { some: { user_id: userId } } }
-        ]
+        ],
+        // Exclude meetings whose project has been soft-deleted
+        // Allow meetings with no project (project_id is null) to still appear
+        AND: {
+          OR: [
+            { project_id: null },
+            { project: { deleted_at: null } }
+          ]
+        }
       },
       include: {
         project: { select: { id: true, name: true, team_id: true } },

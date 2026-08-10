@@ -4,7 +4,7 @@ import "./globals.css";
 import "./components.css";
 
 export const metadata: Metadata = {
-  title: "Divan — Ekibinle birlikte, her işi takip et",
+  title: "Aytemiz | Birlikte Daha Güçlü !",
   description: "Şirketler, departmanlar ve küçük ekipler için modern iş takip platformu. Kanban board, proje yönetimi ve ekip işbirliği.",
 };
 

@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     const completedTasks = project.tasks.filter(t => t.status === 'done').length;
     const todoTasks = project.tasks.filter(t => t.status === 'todo').length;
     const inProgressTasks = project.tasks.filter(t => t.status === 'in_progress').length;
-    
+
     // Geciken görevler
     const now = new Date();
     const overdueTasks = project.tasks.filter(t => t.due_date && new Date(t.due_date) < now && t.status !== 'done');
@@ -105,7 +105,7 @@ Lütfen bu projeyi analiz et ve aşağıdaki bilgileri içeren şık bir "Proje 
 
     const report = response.text;
     if (!report) {
-       return NextResponse.json({ error: 'Yapay zeka yanıt üretemedi.' }, { status: 500 });
+      return NextResponse.json({ error: 'Yapay zeka yanıt üretemedi.' }, { status: 500 });
     }
 
     // Save report to database

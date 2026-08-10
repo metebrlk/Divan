@@ -85,7 +85,7 @@ export async function PUT(
 
     const updatedTeam = await prisma.team.update({
       where: { id: teamId },
-      data: { name, description },
+      data: { name },
     });
 
     return NextResponse.json(updatedTeam);
@@ -117,9 +117,33 @@ export async function DELETE(
       return NextResponse.json({ error: 'Only members with team.delete permission can delete the team' }, { status: 403 });
     }
 
+    const now = new Date();
+
+    // 1. Get all active projects belonging to this team
+    const teamProjects = await prisma.project.findMany({
+      where: { team_id: teamId, deleted_at: null },
+      select: { id: true }
+    });
+    const projectIds = teamProjects.map(p => p.id);
+
+    // 2. Cascade: soft delete all tasks in those projects
+    if (projectIds.length > 0) {
+      await prisma.task.updateMany({
+        where: { project_id: { in: projectIds }, deleted_at: null },
+        data: { deleted_at: now }
+      });
+    }
+
+    // 3. Cascade: soft delete all projects belonging to this team
+    await prisma.project.updateMany({
+      where: { team_id: teamId, deleted_at: null },
+      data: { deleted_at: now }
+    });
+
+    // 4. Soft delete the team itself
     await prisma.team.update({
       where: { id: teamId },
-      data: { deleted_at: new Date() }
+      data: { deleted_at: now }
     });
 
     return NextResponse.json({ success: true });

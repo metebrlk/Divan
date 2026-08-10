@@ -86,10 +86,18 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       return NextResponse.json({ error: 'Projeyi silme yetkiniz yok.' }, { status: 403 });
     }
 
-    // Soft delete
+    const now = new Date();
+
+    // Soft delete project
     await prisma.project.update({
       where: { id: projectId },
-      data: { deleted_at: new Date() }
+      data: { deleted_at: now }
+    });
+
+    // Cascade: soft delete all tasks belonging to this project
+    await prisma.task.updateMany({
+      where: { project_id: projectId, deleted_at: null },
+      data: { deleted_at: now }
     });
 
     return NextResponse.json({ success: true, message: 'Proje başarıyla silindi' });

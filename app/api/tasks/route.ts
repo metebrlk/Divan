@@ -12,7 +12,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'projectId or userId is required' }, { status: 400 });
     }
 
-    const where: any = { deleted_at: null };
+    const where: any = { deleted_at: null, project: { deleted_at: null } };
     if (projectId) where.project_id = parseInt(projectId);
     if (userId) {
       const uId = parseInt(userId);

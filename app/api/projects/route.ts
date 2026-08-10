@@ -124,6 +124,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Bu takımda proje oluşturma yetkiniz yok.' }, { status: 403 });
     }
 
+    // Find all team admins (role_id = 1) to auto-add as project admins
+    const teamAdmins = await prisma.teamMember.findMany({
+      where: { team_id: tId, role_id: 1 },
+      select: { user_id: true }
+    });
+
+    // Build members list: creator + all team admins (deduplicated)
+    const adminUserIds = new Set<number>([cId, ...teamAdmins.map(a => a.user_id)]);
+    const membersCreate = Array.from(adminUserIds).map(userId => ({
+      user_id: userId,
+      role_id: 1, // Admin
+    }));
+
     const project = await prisma.project.create({
       data: {
         team_id: tId,
@@ -132,10 +145,7 @@ export async function POST(request: Request) {
         visibility: visibility || 'public',
         created_by: cId,
         members: {
-          create: {
-            user_id: cId,
-            role_id: 1, // Admin
-          },
+          create: membersCreate,
         },
       },
       include: {

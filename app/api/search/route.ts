@@ -40,7 +40,7 @@ export async function GET(request: Request) {
             { name: { contains: searchTerm, mode: 'insensitive' } },
             { description: { contains: searchTerm, mode: 'insensitive' } }
           ]
-        },
+        } as any,
         take: 5,
         select: { id: true, name: true, description: true }
       }),
@@ -54,7 +54,7 @@ export async function GET(request: Request) {
             { title: { contains: searchTerm, mode: 'insensitive' } },
             { description: { contains: searchTerm, mode: 'insensitive' } }
           ]
-        },
+        } as any,
         take: 5,
         select: { id: true, title: true, description: true, project_id: true, status: true }
       }),
@@ -69,7 +69,7 @@ export async function GET(request: Request) {
           ],
           id: { not: uId },
           deleted_at: null
-        },
+        } as any,
         take: 10,
         select: { id: true, name: true, email: true }
       })

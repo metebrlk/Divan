@@ -11,7 +11,7 @@ const COOKIE_NAME = 'auth_token';
 // Korumasız sayfalar (giriş yapmadan erişilebilir)
 const PUBLIC_PATHS = ['/login', '/register', '/api/auth/login', '/api/auth/register'];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Public path'lere izin ver

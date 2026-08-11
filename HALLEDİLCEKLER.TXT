@@ -2,7 +2,7 @@ GÜNCELLEŞTİRMELER
 [-] -Yapay zeka kullanımı çeşitlendirilebilir, toplantı notlarından görev cıkarması gibi şeyleri yaparken bir proje seçili olmalı ama 2 proje seçiliyse ne olucak
 [-] -Kullanıcı kolaylığı için tipler oluşturulcak rollerin neler yapabildiği gibi gibi
 [-] -Rollerin ne yapıp yapamayacağını belirleyeceğiz veya rol oluşturma eklenecek seçenkleri olucak işte kendi rolüne terfi ettirebilir mi görev oluşturabilir mi görev atayabilir mi gibi gibi bu iş için açılır güzel bir pencere yapılacak
-[-] -Feedback eklenecek 
+[-] -Feedback eklenecek
 
 GÜVENLİK (Bunları sunuculara uygun yap yapamyacaksan hiç dokunma)
 [-] -brute force atağına uygun hale getirilecek

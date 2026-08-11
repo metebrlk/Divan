@@ -55,7 +55,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
     return NextResponse.json(project);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('Project GET error:', error);
+    return NextResponse.json({ error: 'Sunucu hatası oluştu' }, { status: 500 });
   }
 }
 

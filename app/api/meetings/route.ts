@@ -50,7 +50,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json(meetings);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('API Error:', error);
+    return NextResponse.json({ error: 'Sunucu hatası oluştu' }, { status: 500 });
   }
 }
 

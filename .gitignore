@@ -45,3 +45,15 @@ next-env.d.ts
 # local database
 prisma/*.db
 prisma/*.db-journal
+
+# ZAP security reports
+zap-baseline-report.html
+zap.yaml
+
+# Build/debug output
+tsc_output.txt
+vercel_logs.txt
+
+# One-off fix scripts
+scripts/fix*.js
+scripts/fix*.ts

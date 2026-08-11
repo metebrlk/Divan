@@ -33,6 +33,7 @@ export async function POST(request: Request) {
     if (error.code === 'P2025') {
       return NextResponse.json({ error: 'Participant not found' }, { status: 404 });
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('API Error:', error);
+    return NextResponse.json({ error: 'Sunucu hatası oluştu' }, { status: 500 });
   }
 }

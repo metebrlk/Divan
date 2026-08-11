@@ -168,7 +168,7 @@
 
 .tableHeader {
   display: grid;
-  grid-template-columns: 1fr 120px 140px 48px;
+  grid-template-columns: 1fr 180px 140px 48px;
   padding: 12px 20px;
   font-size: 0.75rem;
   font-weight: 600;
@@ -183,7 +183,7 @@
 
 .memberRow {
   display: grid;
-  grid-template-columns: 1fr 120px 140px 48px;
+  grid-template-columns: 1fr 180px 140px 48px;
   padding: 14px 20px;
   align-items: center;
   border-bottom: 1px solid var(--border-default);

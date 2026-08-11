@@ -101,6 +101,8 @@ export default function TeamDetailPage() {
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
   const [isCreatingRole, setIsCreatingRole] = useState(false);
   const [editingRoleId, setEditingRoleId] = useState<number | null>(null);
+  const [showViewRoleModal, setShowViewRoleModal] = useState(false);
+  const [viewingRole, setViewingRole] = useState<any>(null);
 
   // New Project Form State
   const [projectName, setProjectName] = useState('');
@@ -817,19 +819,17 @@ export default function TeamDetailPage() {
                     )}
                   </div>
                   
-                  <div>
-                    <h5 style={{ margin: '0 0 10px 0', fontSize: '13px', color: 'var(--text-secondary)' }}>Sahip Olduğu İzinler:</h5>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                      {r.role_permissions.length === 0 ? (
-                        <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Hiçbir izni yok</span>
-                      ) : (
-                        r.role_permissions.map((rp: any) => (
-                          <span key={rp.permission.id} className="badge" style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-color)', fontSize: '11px' }}>
-                            {PERMISSION_LABELS[rp.permission.permission_key] || rp.permission.permission_key}
-                          </span>
-                        ))
-                      )}
-                    </div>
+                  <div style={{ marginTop: 'auto', paddingTop: '15px', borderTop: '1px solid var(--border-color)' }}>
+                    <button 
+                      onClick={() => {
+                        setViewingRole(r);
+                        setShowViewRoleModal(true);
+                      }}
+                      style={{ background: 'none', border: 'none', padding: 0, color: 'var(--text-secondary)', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 500 }}
+                    >
+                      <Settings size={14} />
+                      Yetkileri Gör
+                    </button>
                   </div>
                 </div>
               ))}
@@ -904,7 +904,7 @@ export default function TeamDetailPage() {
                               fontWeight: r.id === 5 ? 'bold' : 'normal' 
                             }}
                           >
-                            {r.name} {r.team_id ? '(Özel)' : ''}
+                            {r.name}
                           </option>
                         );
                       })}
@@ -948,7 +948,7 @@ export default function TeamDetailPage() {
                             className="btn btn-ghost btn-sm" 
                             style={{ width: '100%', justifyContent: 'flex-start', color: 'var(--text-color)' }}
                             onClick={() => {
-                              router.push('/messages');
+                              router.push(`/messages?userId=${member.user.id}`);
                             }}
                           >
                             Mesaj Gönder
@@ -1329,6 +1329,56 @@ export default function TeamDetailPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* View Role Modal */}
+      {showViewRoleModal && viewingRole && (
+        <div className="modal-overlay" onClick={() => setShowViewRoleModal(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px' }}>
+            <div className="modal-header">
+              <h3>{viewingRole.name} - Yetkiler</h3>
+              <button className="modal-close" onClick={() => setShowViewRoleModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ maxHeight: '60vh', overflowY: 'auto', padding: '20px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                {[
+                  { title: 'Görevler', prefix: 'task.' },
+                  { title: 'Projeler', prefix: 'project.' },
+                  { title: 'Toplantılar', prefix: 'meeting.' },
+                  { title: 'Ekip & Üyeler', prefix: 'team.', extraPrefix: 'member.' },
+                  { title: 'İletişim & Ekler', prefix: 'comment.', extraPrefix: 'attachment.' }
+                ].map(group => {
+                  const groupPerms = viewingRole.role_permissions.filter((rp: any) => 
+                    rp.permission.permission_key.startsWith(group.prefix) || 
+                    (group.extraPrefix && rp.permission.permission_key.startsWith(group.extraPrefix))
+                  );
+                  if (groupPerms.length === 0) return null;
+                  
+                  return (
+                    <div key={group.title} style={{ background: 'var(--bg-secondary)', padding: '15px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                      <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', color: 'var(--text-color)' }}>{group.title}</h4>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                        {groupPerms.map((rp: any) => (
+                          <div key={rp.permission.id} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--accent-primary)' }}></div>
+                            <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+                              {PERMISSION_LABELS[rp.permission.permission_key] || rp.permission.permission_key}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+                {viewingRole.role_permissions.length === 0 && (
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '14px', textAlign: 'center' }}>Bu rolün hiçbir yetkisi bulunmuyor.</p>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

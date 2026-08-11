@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { Send, MessageSquareOff, User as UserIcon, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import io, { Socket } from 'socket.io-client';
 import styles from './messages.module.css';
 
-export default function MessagesPage() {
+function MessagesContent() {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [conversations, setConversations] = useState<any[]>([]);
@@ -15,6 +16,10 @@ export default function MessagesPage() {
   const [inputValue, setInputValue] = useState('');
   const [searchEmail, setSearchEmail] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  
+  const searchParams = useSearchParams();
+  const autoOpenUserId = searchParams.get('userId');
+  const [autoOpened, setAutoOpened] = useState(false);
   
   const socketRef = useRef<Socket | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -63,6 +68,36 @@ export default function MessagesPage() {
       socket.disconnect();
     };
   }, [currentUser]);
+
+  // Auto-open chat when coming from team page with ?userId=X
+  useEffect(() => {
+    if (!autoOpenUserId || !currentUser || autoOpened) return;
+    const targetId = parseInt(autoOpenUserId);
+    if (isNaN(targetId)) return;
+    
+    // Wait for conversations to load, then find or create the chat
+    const timer = setTimeout(async () => {
+      await handleStartChat(targetId);
+      setAutoOpened(true);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [autoOpenUserId, currentUser, conversations, autoOpened]);
+
+  // VERCEL'E ÖZEL GEÇİCİ ÇÖZÜM (POLLING):
+  // NOT: Bu projeyi Vercel'den kendi fiziksel sunucunuza (VPS/EC2 vb.) taşıdığınızda
+  // aşağıdaki useEffect bloğunu (5 saniyede bir kontrol eden kısmı) SİLEBİLİRSİNİZ.
+  // Normal sunucularda yukarıdaki Socket.io (WebSocket) yapısı kusursuz çalışacağı için
+  // bu polling işlemine gerek kalmayacak ve sunucu yükü azalacaktır.
+  useEffect(() => {
+    if (!currentUser) return;
+    const interval = setInterval(() => {
+      fetchConversations();
+      if (activeConversation) {
+        fetchMessages(activeConversation.id);
+      }
+    }, 5000); // 5 saniyede bir kontrol et
+    return () => clearInterval(interval);
+  }, [currentUser, activeConversation]);
 
   // Join conversation room when activeConversation changes
   useEffect(() => {
@@ -336,5 +371,13 @@ export default function MessagesPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function MessagesPage() {
+  return (
+    <Suspense fallback={null}>
+      <MessagesContent />
+    </Suspense>
   );
 }

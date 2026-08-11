@@ -45,52 +45,13 @@ export default function RegisterPage() {
 
   return (
     <div className={styles.container}>
-      {/* Left - Branding */}
-      <div className={styles.branding}>
-        <div className={styles.brandingContent}>
-          <div className={styles.logo}>
-            <div className={styles.logoIcon} style={{ width: '100%', maxWidth: '350px' }}>
-              <img src="/logo.svg" alt="Divan" style={{ width: '100%', height: 'auto', objectFit: 'contain' }} />
-            </div>
-          </div>
-          <h1 className={styles.brandingTitle}>
-            Yeni bir maceraya<br />
-            <span className={styles.gradientText}>başlamaya hazır mısın?</span>
-          </h1>
-          <p className={styles.brandingDesc}>
-            Ücretsiz hesap oluştur, ekibini davet et ve projelerini yönetmeye hemen başla.
-          </p>
-          <div className={styles.socialProof}>
-            <div className={styles.avatarGroup}>
-              {['SA', 'MA', 'AŞ', 'BÇ'].map((initials, i) => (
-                <div
-                  key={i}
-                  className={styles.proofAvatar}
-                  style={{
-                    background: ['#8b5cf6', '#ef4444', '#10b981', '#3b82f6'][i],
-                    zIndex: 4 - i,
-                  }}
-                >
-                  {initials}
-                </div>
-              ))}
-            </div>
-            <span className={styles.proofText}>Bugün 48 yeni ekip katıldı</span>
-          </div>
-        </div>
-        <div className={styles.bgDecor}>
-          <div className={styles.bgCircle1} />
-          <div className={styles.bgCircle2} />
-          <div className={styles.bgGrid} />
-        </div>
-      </div>
+      <div className={styles.spacer}></div>
 
-      {/* Right - Form */}
+      {/* Form */}
       <div className={styles.formSide}>
         <div className={styles.formContainer}>
-          <div className={styles.formHeader}>
-            <h2>Hesap Oluştur</h2>
-            <p className="text-secondary">Hemen başlamak için bilgilerini gir</p>
+          <div className={styles.formHeader} style={{ display: 'flex', justifyContent: 'center', marginBottom: '32px' }}>
+            <img src="/logo.svg" alt="Aytemiz Makelsan" style={{ width: '100%', maxWidth: '260px', height: 'auto' }} />
           </div>
 
           <form onSubmit={handleSubmit} className={styles.form}>

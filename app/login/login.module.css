@@ -1,19 +1,39 @@
 .container {
   display: flex;
+  flex-direction: row-reverse; /* Formu sola, yazıları sağa alır */
   min-height: 100vh;
   overflow: hidden;
+  background-image: url('/login-bg.png');
+  background-size: cover;
+  background-position: center; /* Fotoğrafı tam ortalar */
+  background-repeat: no-repeat;
+  position: relative;
 }
 
-/* ── Branding Side ── */
+.container::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.1); /* Sadece yazılar okunsun diye %10'luk çok çok hafif bir gölge */
+  backdrop-filter: none; /* Blur tamamen kaldırıldı */
+  z-index: 1;
+}
+
+/* Spacer to push form */
+.spacer {
+  flex: 1.5; /* Form'un çok ortaya gelmemesi, solda durması için */
+}
+
+/* ── Branding Side (Removed) ── */
 .branding {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
-  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
-  overflow: hidden;
+  background: transparent;
   padding: 40px;
+  z-index: 2;
 }
 
 .brandingContent {
@@ -125,12 +145,7 @@
 }
 
 .bgGrid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 60px 60px;
+  display: none;
 }
 
 /* ── Form Side ── */
@@ -140,13 +155,45 @@
   align-items: center;
   justify-content: center;
   padding: 40px;
-  background: var(--bg-primary);
+  background: transparent; /* Tamamen saydam! */
+  backdrop-filter: none;
+  border-left: none; /* Çizgi kaldırıldı */
+  z-index: 2;
 }
 
 .formContainer {
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   animation: fadeIn 0.4s ease;
+  background: rgba(255, 255, 255, 0.25); /* Daha saydam, tam buzlu cam */
+  backdrop-filter: blur(16px); /* Buğuyu artırdık */
+  padding: 40px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+  color: #0f172a; /* Koyu metin rengi */
+}
+
+/* Beyaz kutu içinde koyu renkli elementler */
+.formContainer label, 
+.formContainer p, 
+.formContainer span,
+.formContainer .switchText {
+  color: #334155 !important;
+}
+
+.formContainer input {
+  background: rgba(0, 0, 0, 0.03) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+}
+
+.formContainer input::placeholder {
+  color: #94a3b8 !important;
+}
+
+.formContainer .inputIcon {
+  color: #64748b !important;
 }
 
 .formHeader {

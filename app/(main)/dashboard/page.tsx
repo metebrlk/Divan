@@ -12,6 +12,7 @@ import styles from './dashboard.module.css';
 
 const PRIORITY_COLORS: Record<string, string> = {
   critical: '#ef4444',
+  urgent: '#ef4444',
   high: '#f97316',
   medium: '#eab308',
   low: '#22c55e',
@@ -19,6 +20,7 @@ const PRIORITY_COLORS: Record<string, string> = {
 
 const PRIORITY_ORDER: Record<string, number> = {
   critical: 0,
+  urgent: 0,
   high: 1,
   medium: 2,
   low: 3,
@@ -115,7 +117,7 @@ export default function DashboardPage() {
       const da = new Date(a.due_date || '9999-12-31').getTime();
       const db = new Date(b.due_date || '9999-12-31').getTime();
       if (da !== db) return da - db;
-      return (PRIORITY_ORDER[a.priority] ?? 99) - (PRIORITY_ORDER[a.priority] ?? 99);
+      return (PRIORITY_ORDER[a.priority] ?? 99) - (PRIORITY_ORDER[b.priority] ?? 99);
     }
   });
 
@@ -471,10 +473,7 @@ export default function DashboardPage() {
                     </div>
                   );
                 })}
-                <div className={styles.newNoteCard} onClick={() => { closeNoteModal(); setShowNoteModal(true); }}>
-                  <Plus size={24} />
-                  <span>Yeni Not Ekle</span>
-                </div>
+
               </div>
             </div>
           </div>

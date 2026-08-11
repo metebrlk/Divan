@@ -41,54 +41,13 @@ export default function LoginPage() {
 
   return (
     <div className={styles.container}>
-      {/* Left - Branding */}
-      <div className={styles.branding}>
-        <div className={styles.brandingContent}>
-          <div className={styles.logo}>
-            <div className={styles.logoIcon} style={{ width: '100%', maxWidth: '350px' }}>
-              <img src="/logo.svg" alt="Divan" style={{ width: '100%', height: 'auto', objectFit: 'contain' }} />
-            </div>
-          </div>
-          <h1 className={styles.brandingTitle}>
-            Ekibinle birlikte,<br />
-            <span className={styles.gradientText}>her işi takip et.</span>
-          </h1>
-          <p className={styles.brandingDesc}>
-            Projelerini organize et, görevlerini takip et ve ekibinle verimli bir şekilde çalış.
-          </p>
-          <div className={styles.socialProof}>
-            <div className={styles.avatarGroup}>
-              {['AY', 'ED', 'CÖ', 'ZK', 'BÇ'].map((initials, i) => (
-                <div
-                  key={i}
-                  className={styles.proofAvatar}
-                  style={{
-                    background: ['#6366f1', '#ec4899', '#14b8a6', '#f59e0b', '#3b82f6'][i],
-                    zIndex: 5 - i,
-                  }}
-                >
-                  {initials}
-                </div>
-              ))}
-            </div>
-            <span className={styles.proofText}>1,200+ ekip güveniyor</span>
-          </div>
-        </div>
+      <div className={styles.spacer}></div>
 
-        {/* Background decorative elements */}
-        <div className={styles.bgDecor}>
-          <div className={styles.bgCircle1} />
-          <div className={styles.bgCircle2} />
-          <div className={styles.bgGrid} />
-        </div>
-      </div>
-
-      {/* Right - Form */}
+      {/* Form */}
       <div className={styles.formSide}>
         <div className={styles.formContainer}>
-          <div className={styles.formHeader}>
-            <h2>Tekrar Hoş Geldin</h2>
-            <p className="text-secondary">Hesabına giriş yap</p>
+          <div className={styles.formHeader} style={{ display: 'flex', justifyContent: 'center', marginBottom: '32px' }}>
+            <img src="/logo.svg" alt="Aytemiz Makelsan" style={{ width: '100%', maxWidth: '260px', height: 'auto' }} />
           </div>
 
           <form onSubmit={handleSubmit} className={styles.form}>

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { hasProjectPermission } from '@/app/lib/permissions';
 
 // GET /api/projects/[id]/teams — List all teams (owner + guests) in a project
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -42,6 +44,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const { id } = await params;
     const projectId = Number(id);
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+
+    if (!(await hasProjectPermission(authUser.userId, projectId, 'project.update'))) {
+      return NextResponse.json({ error: 'Bu projeye ekip ekleme yetkiniz yok.' }, { status: 403 });
+    }
+
     const { team_code } = await request.json();
 
     if (!team_code) {
@@ -97,11 +106,13 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   try {
     const { id } = await params;
     const projectId = Number(id);
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const currentUserId = authUser.userId;
     const url = new URL(request.url);
     const targetTeamId = url.searchParams.get('team_id');
-    const currentUserId = url.searchParams.get('current_user_id');
 
-    if (!targetTeamId || !currentUserId) {
+    if (!targetTeamId) {
       return NextResponse.json({ error: 'Eksik parametreler' }, { status: 400 });
     }
 

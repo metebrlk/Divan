@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 import { sendTaskAssignmentEmail } from '@/app/lib/email';
 import { hasProjectPermission } from '@/app/lib/permissions';
 
@@ -9,6 +10,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { id } = await params;
     const taskId = Number(id);
     if (!taskId) return NextResponse.json({ error: 'Geçersiz görev ID' }, { status: 400 });
+
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const actorId = authUser.userId;
 
     const body = await request.json();
     
@@ -40,10 +45,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const currentTask = await prisma.task.findUnique({ where: { id: taskId }, include: { project: true, assignees: true } });
     if (!currentTask) return NextResponse.json({ error: 'Görev bulunamadı' }, { status: 404 });
 
-    if (body.current_user_id) {
-      const hasPerm = await hasProjectPermission(Number(body.current_user_id), currentTask.project_id, 'task.update');
-      if (!hasPerm) return NextResponse.json({ error: 'Görevi güncelleme yetkiniz yok' }, { status: 403 });
-    }
+    const hasPerm = await hasProjectPermission(actorId, currentTask.project_id, 'task.update');
+    if (!hasPerm) return NextResponse.json({ error: 'Görevi güncelleme yetkiniz yok' }, { status: 403 });
 
     const updatedTask = await prisma.task.update({
       where: { id: taskId },
@@ -61,8 +64,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       const newAssigneeIds = body.assignees.filter((id: number) => !currentAssigneeIds.includes(id));
       
       let assignerNameStr = 'Bir yönetici';
-      if (body.current_user_id) {
-        const creator = await prisma.user.findUnique({ where: { id: Number(body.current_user_id) } });
+      {
+        const creator = await prisma.user.findUnique({ where: { id: actorId } });
         if (creator) {
           let roleName = 'Yönetici';
           if (currentTask.project_id) {
@@ -89,7 +92,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
       for (const uId of newAssigneeIds) {
         const userObj = updatedTask.assignees.find(a => a.user_id === uId)?.user;
-        if (userObj && uId !== Number(body.current_user_id)) {
+        if (userObj && uId !== actorId) {
           await prisma.notification.create({
             data: {
               user_id: uId,
@@ -112,15 +115,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         // Aktivite Kaydı: Görev Atama
         if (userObj) {
           let assignerName = 'Bir kullanıcı';
-          if (body.current_user_id) {
-            const assignerObj = await prisma.user.findUnique({ where: { id: Number(body.current_user_id) } });
-            if (assignerObj) assignerName = assignerObj.name;
-          }
+          const assignerObj = await prisma.user.findUnique({ where: { id: actorId } });
+          if (assignerObj) assignerName = assignerObj.name;
 
           await prisma.activityLog.create({
             data: {
               project_id: updatedTask.project_id,
-              user_id: body.current_user_id ? Number(body.current_user_id) : null,
+              user_id: actorId,
               action_type: 'TASK_ASSIGNED',
               details: `${assignerName}, "${updatedTask.title}" görevini ${userObj.name} adlı kullanıcıya atadı.`
             }
@@ -134,10 +135,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       let actionType = 'TASK_UPDATED';
       let userName = 'Bir kullanıcı';
       
-      if (body.current_user_id) {
-        const userObj = await prisma.user.findUnique({ where: { id: Number(body.current_user_id) } });
-        if (userObj) userName = userObj.name;
-      }
+      const userObj = await prisma.user.findUnique({ where: { id: actorId } });
+      if (userObj) userName = userObj.name;
       
       let details = `${userName}, "${updatedTask.title}" görevini "${body.status}" durumuna getirdi.`;
       
@@ -157,7 +156,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       await prisma.activityLog.create({
         data: {
           project_id: updatedTask.project_id,
-          user_id: body.current_user_id ? Number(body.current_user_id) : null,
+          user_id: actorId,
           action_type: actionType,
           details: details
         }
@@ -178,32 +177,24 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const taskId = Number(id);
     if (!taskId) return NextResponse.json({ error: 'Geçersiz görev ID' }, { status: 400 });
 
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+
     const currentTask = await prisma.task.findUnique({ where: { id: taskId } });
     if (!currentTask) return NextResponse.json({ error: 'Görev bulunamadı' }, { status: 404 });
 
-    const { searchParams } = new URL(request.url);
-    const current_user_id = searchParams.get('current_user_id');
-    
-    if (current_user_id) {
-      const hasPerm = await hasProjectPermission(Number(current_user_id), currentTask.project_id, 'task.delete');
-      if (!hasPerm) return NextResponse.json({ error: 'Görevi silme yetkiniz yok' }, { status: 403 });
-    }
+    const hasPerm = await hasProjectPermission(authUser.userId, currentTask.project_id, 'task.delete');
+    if (!hasPerm) return NextResponse.json({ error: 'Görevi silme yetkiniz yok' }, { status: 403 });
     
     await prisma.task.delete({
       where: { id: taskId }
     });
 
     if (currentTask) {
-      const { searchParams } = new URL(request.url);
-      const current_user_id = searchParams.get('current_user_id');
       let userName = 'Bir kullanıcı';
-      let userId = null;
-
-      if (current_user_id) {
-        userId = Number(current_user_id);
-        const userObj = await prisma.user.findUnique({ where: { id: userId } });
-        if (userObj) userName = userObj.name;
-      }
+      const userId = authUser.userId;
+      const userObj = await prisma.user.findUnique({ where: { id: userId } });
+      if (userObj) userName = userObj.name;
 
       await prisma.activityLog.create({
         data: {

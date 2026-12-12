@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 
 export async function POST(request: Request) {
   try {
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+
     const body = await request.json();
     const { notifId, invitationId, action } = body;
 
@@ -15,6 +17,11 @@ export async function POST(request: Request) {
     const invitation = await prisma.invitation.findUnique({ where: { id: invitationId } });
     if (!invitation) {
       return NextResponse.json({ error: 'Davet bulunamadı' }, { status: 404 });
+    }
+
+    // Davet yalnızca davet edilen kullanıcı tarafından cevaplanabilir
+    if (invitation.invited_user_id !== authUser.userId) {
+      return NextResponse.json({ error: 'Bu davet size ait değil' }, { status: 403 });
     }
 
     if (invitation.status !== 'pending') {
@@ -46,8 +53,8 @@ export async function POST(request: Request) {
     }
 
     // Bildirimi okundu olarak işaretle
-    await prisma.notification.update({
-      where: { id: notifId },
+    await prisma.notification.updateMany({
+      where: { id: notifId, user_id: authUser.userId },
       data: { is_read: true }
     });
 

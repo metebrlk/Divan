@@ -1,18 +1,21 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 
 export const dynamic = 'force-dynamic';
-
-const prisma = new PrismaClient();
 
 // POST: Katılımcının kişisel notunu kaydet/güncelle
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { meeting_id, user_id, personal_notes } = body;
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const user_id = authUser.userId;
 
-    if (!meeting_id || !user_id) {
-      return NextResponse.json({ error: 'meeting_id and user_id are required' }, { status: 400 });
+    const body = await request.json();
+    const { meeting_id, personal_notes } = body;
+
+    if (!meeting_id) {
+      return NextResponse.json({ error: 'meeting_id is required' }, { status: 400 });
     }
 
     // MeetingParticipant kaydını bul ve güncelle

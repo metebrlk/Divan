@@ -1,15 +1,28 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 import { sendTaskReminderEmail, sendTaskOverdueEmail } from '@/app/lib/email';
+import { timingSafeEqual } from 'crypto';
+
+function isAuthorizedCronRequest(request: Request): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) {
+    // Gizli anahtar tanımlı değilse endpoint tamamen kapalı kalır (fail-closed)
+    console.error('CRON_SECRET tanımlı değil; cron isteği reddedildi.');
+    return false;
+  }
+  const expected = Buffer.from(`Bearer ${secret}`);
+  const received = Buffer.from(request.headers.get('authorization') || '');
+  return received.length === expected.length && timingSafeEqual(received, expected);
+}
 
 // Vercel Cron gibi servisler için GET isteği
 export async function GET(request: Request) {
   try {
-    const authHeader = request.headers.get('authorization');
-    // Eğer projeyi cron-job.org vs ile dışarıdan tetikleyecekseniz basit bir token kontrolü yapabilirsiniz
-    // if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    //   return new NextResponse('Unauthorized', { status: 401 });
-    // }
+    // Cron endpoint'i oturum çerezi kullanmaz (proxy.ts bu yolu çerez kontrolünden muaf tutar);
+    // bunun yerine Vercel Cron'un gönderdiği "Authorization: Bearer <CRON_SECRET>" başlığı zorunludur.
+    if (!isAuthorizedCronRequest(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
     const now = new Date();
     // 30 dakika sonrası

@@ -1,17 +1,18 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 
 // GET /api/teams — List teams (strictly filter by user)
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
 
-    const where: any = { deleted_at: null };
-    
-    if (userId) {
-      where.members = { some: { user_id: Number(userId) } };
-    }
+    // Yalnızca oturumdaki kullanıcının üyesi olduğu ekipler listelenir
+    const where: any = {
+      deleted_at: null,
+      members: { some: { user_id: authUser.userId } },
+    };
 
     const teams = await prisma.team.findMany({
       where,
@@ -47,22 +48,19 @@ export async function GET(request: Request) {
 // POST /api/teams — Create new team
 export async function POST(request: Request) {
   try {
-    const { name, created_by } = await request.json();
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
 
-    if (!name || !created_by) {
+    const { name } = await request.json();
+
+    if (!name) {
       return NextResponse.json(
-        { error: 'Team name and creator are required.' },
+        { error: 'Team name is required.' },
         { status: 400 }
       );
     }
 
-    const creatorId = Number(created_by);
-    if (isNaN(creatorId)) {
-      return NextResponse.json(
-        { error: 'Invalid user ID.' },
-        { status: 400 }
-      );
-    }
+    const creatorId = authUser.userId;
 
     const team_code = 'TEAM-' + Math.random().toString(36).substring(2, 8).toUpperCase();
 

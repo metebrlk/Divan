@@ -1,19 +1,17 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 import { hasTeamPermission } from '@/app/lib/permissions';
 
-// GET /api/projects?team_id=X&userId=Y — List projects (or /api/projects?userId=Y for all user projects)
+// GET /api/projects?team_id=X — List projects (or /api/projects for all of the session user's projects)
 export async function GET(request: Request) {
   try {
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+
     const { searchParams } = new URL(request.url);
     const teamId = searchParams.get('team_id');
-    const userId = searchParams.get('userId');
-
-    if (!userId) {
-      return NextResponse.json({ error: 'userId is required' }, { status: 400 });
-    }
-
-    const uId = parseInt(userId);
+    const uId = authUser.userId;
 
     let whereClause: any = { deleted_at: null };
 
@@ -92,21 +90,24 @@ export async function GET(request: Request) {
 // POST /api/projects — Create new project
 export async function POST(request: Request) {
   try {
-    const { team_id, name, description, visibility, created_by } = await request.json();
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
 
-    if (!team_id || !name || !created_by) {
+    const { team_id, name, description, visibility } = await request.json();
+
+    if (!team_id || !name) {
       return NextResponse.json(
-        { error: 'Team ID, project name and creator are required.' },
+        { error: 'Team ID and project name are required.' },
         { status: 400 }
       );
     }
 
     const tId = Number(team_id);
-    const cId = Number(created_by);
+    const cId = authUser.userId;
 
-    if (isNaN(tId) || isNaN(cId)) {
+    if (isNaN(tId)) {
       return NextResponse.json(
-        { error: 'Invalid team ID or creator ID.' },
+        { error: 'Invalid team ID.' },
         { status: 400 }
       );
     }

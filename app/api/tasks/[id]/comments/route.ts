@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { hasProjectPermission } from '@/app/lib/permissions';
 
 // POST /api/tasks/[id]/comments — Add a comment to a task
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -8,17 +10,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const taskId = Number(id);
     if (!taskId) return NextResponse.json({ error: 'Geçersiz görev ID' }, { status: 400 });
 
-    const body = await request.json();
-    const { user_id, content } = body;
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
 
-    if (!user_id || !content) {
-      return NextResponse.json({ error: 'Kullanıcı ve yorum içeriği zorunludur' }, { status: 400 });
+    const body = await request.json();
+    const { content } = body;
+
+    if (!content) {
+      return NextResponse.json({ error: 'Yorum içeriği zorunludur' }, { status: 400 });
+    }
+
+    const task = await prisma.task.findUnique({ where: { id: taskId } });
+    if (!task) return NextResponse.json({ error: 'Görev bulunamadı' }, { status: 404 });
+    if (!(await hasProjectPermission(authUser.userId, task.project_id, 'comment.create'))) {
+      return NextResponse.json({ error: 'Bu göreve yorum yazma yetkiniz yok' }, { status: 403 });
     }
 
     const comment = await prisma.taskComment.create({
       data: {
         task_id: taskId,
-        user_id: Number(user_id),
+        user_id: authUser.userId,
         content,
       },
       include: {

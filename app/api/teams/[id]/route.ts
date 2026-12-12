@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 import { hasTeamPermission } from '@/app/lib/permissions';
 
 // GET /api/teams/[id] — Team details
@@ -71,13 +72,16 @@ export async function PUT(
       return NextResponse.json({ error: 'Invalid team ID.' }, { status: 400 });
     }
 
-    const { name, description, current_user_id } = await request.json();
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
 
-    if (!name || !current_user_id) {
-      return NextResponse.json({ error: 'Name and current_user_id are required' }, { status: 400 });
+    const { name } = await request.json();
+
+    if (!name) {
+      return NextResponse.json({ error: 'Name is required' }, { status: 400 });
     }
 
-    const hasPerm = await hasTeamPermission(Number(current_user_id), teamId, 'team.update');
+    const hasPerm = await hasTeamPermission(authUser.userId, teamId, 'team.update');
 
     if (!hasPerm) {
       return NextResponse.json({ error: 'Only members with team.update permission can edit team settings' }, { status: 403 });
@@ -104,14 +108,14 @@ export async function DELETE(
     const { id } = await params;
     const teamId = parseInt(id);
     
-    const { searchParams } = new URL(request.url);
-    const current_user_id = searchParams.get('current_user_id');
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
 
-    if (isNaN(teamId) || !current_user_id) {
-      return NextResponse.json({ error: 'Invalid team ID or current_user_id missing' }, { status: 400 });
+    if (isNaN(teamId)) {
+      return NextResponse.json({ error: 'Invalid team ID' }, { status: 400 });
     }
 
-    const hasPerm = await hasTeamPermission(parseInt(current_user_id), teamId, 'team.delete');
+    const hasPerm = await hasTeamPermission(authUser.userId, teamId, 'team.delete');
 
     if (!hasPerm) {
       return NextResponse.json({ error: 'Only members with team.delete permission can delete the team' }, { status: 403 });

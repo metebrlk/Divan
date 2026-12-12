@@ -1,21 +1,21 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 import { sendMeetingInviteEmail } from '@/app/lib/email';
 
 export const dynamic = 'force-dynamic';
-const prisma = new PrismaClient();
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const resolvedParams = await params;
     const meetingId = Number(resolvedParams.id);
     
-    // Check searchParams for userId to authorize deletion
-    const { searchParams } = new URL(request.url);
-    const userId = Number(searchParams.get('userId'));
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const userId = authUser.userId;
 
-    if (!meetingId || !userId) {
-      return NextResponse.json({ error: 'Missing meeting id or userId' }, { status: 400 });
+    if (!meetingId) {
+      return NextResponse.json({ error: 'Missing meeting id' }, { status: 400 });
     }
 
     const meeting = await prisma.meeting.findUnique({
@@ -54,11 +54,15 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   try {
     const resolvedParams = await params;
     const meetingId = Number(resolvedParams.id);
-    const body = await request.json();
-    const { title, description, date, new_project_ids = [], new_team_ids = [], userId } = body;
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const userId = authUser.userId;
 
-    if (!meetingId || !userId) {
-      return NextResponse.json({ error: 'Missing meeting id or userId' }, { status: 400 });
+    const body = await request.json();
+    const { title, description, date, new_project_ids = [], new_team_ids = [] } = body;
+
+    if (!meetingId) {
+      return NextResponse.json({ error: 'Missing meeting id' }, { status: 400 });
     }
 
     const meeting = await prisma.meeting.findUnique({

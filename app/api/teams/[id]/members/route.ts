@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 import { hasTeamPermission } from '@/app/lib/permissions';
 
 // Helper function to check role hierarchy
@@ -22,18 +23,32 @@ export async function POST(
   try {
     const { id } = await params;
     const teamId = parseInt(id);
-    const { user_id, role_id, current_user_id } = await request.json();
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const current_user_id = authUser.userId;
 
-    if (isNaN(teamId) || !user_id || !current_user_id) {
+    const { user_id, role_id } = await request.json();
+
+    if (isNaN(teamId) || !user_id) {
       return NextResponse.json(
-        { error: 'Team ID, user ID and current_user_id are required.' },
+        { error: 'Team ID and user ID are required.' },
         { status: 400 }
       );
     }
 
-    const hasPerm = await hasTeamPermission(Number(current_user_id), teamId, 'member.invite');
+    const hasPerm = await hasTeamPermission(current_user_id, teamId, 'member.invite');
     if (!hasPerm) {
       return NextResponse.json({ error: 'Takıma üye davet etme yetkiniz yok.' }, { status: 403 });
+    }
+
+    // Admin rolü yalnızca Admin'ler tarafından verilebilir (PUT ile aynı kural)
+    if (Number(role_id) === 1) {
+      const currentMember = await prisma.teamMember.findUnique({
+        where: { team_id_user_id: { team_id: teamId, user_id: current_user_id } }
+      });
+      if (currentMember?.role_id !== 1) {
+        return NextResponse.json({ error: 'Yönetici yetkisi vermeye izniniz yok' }, { status: 403 });
+      }
     }
 
     const team = await prisma.team.findFirst({
@@ -106,9 +121,13 @@ export async function PUT(
   try {
     const { id } = await params;
     const teamId = parseInt(id);
-    const { target_user_id, current_user_id, new_role_id } = await request.json();
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const current_user_id = authUser.userId;
 
-    if (!target_user_id || !current_user_id || !new_role_id) {
+    const { target_user_id, new_role_id } = await request.json();
+
+    if (!target_user_id || !new_role_id) {
       return NextResponse.json({ error: 'Eksik parametreler' }, { status: 400 });
     }
 
@@ -179,11 +198,14 @@ export async function DELETE(
   try {
     const { id } = await params;
     const teamId = parseInt(id);
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const currentUserId = authUser.userId;
+
     const url = new URL(request.url);
     const targetUserId = url.searchParams.get('target_user_id');
-    const currentUserId = url.searchParams.get('current_user_id');
 
-    if (!targetUserId || !currentUserId) {
+    if (!targetUserId) {
       return NextResponse.json({ error: 'Eksik parametreler' }, { status: 400 });
     }
 
@@ -199,7 +221,7 @@ export async function DELETE(
     }
 
     // Check permissions only if kicking someone else
-    if (currentUserId !== targetUserId) {
+    if (currentUserId !== Number(targetUserId)) {
       const hasPerm = await hasTeamPermission(Number(currentUserId), teamId, 'member.remove');
       if (!hasPerm) {
         return NextResponse.json({ error: 'Bu kişiyi ekipten atmaya yetkiniz yok (Yetki eksik)' }, { status: 403 });
@@ -279,7 +301,7 @@ export async function DELETE(
         await prisma.notification.create({
           data: {
             user_id: admin.user_id,
-            content: `${leftUser?.name || 'Bir kullanıcı'} adlı kişi "${team?.name}" ekibinden ${currentUserId === targetUserId ? 'ayrıldı' : 'çıkarıldı'}.`,
+            content: `${leftUser?.name || 'Bir kullanıcı'} adlı kişi "${team?.name}" ekibinden ${currentUserId === Number(targetUserId) ? 'ayrıldı' : 'çıkarıldı'}.`,
             type: 'team_member_left',
             related_entity_type: 'team',
             related_entity_id: teamId,

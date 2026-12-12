@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 import { hasTeamPermission } from '@/app/lib/permissions';
 
 // POST /api/teams/[id]/roles/reset — Fazladan eklenen tüm rolleri siler, 4 temel rolü fabrika ayarlarına (default yetkilere) döndürür
@@ -9,15 +10,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const teamId = Number(id);
     if (!teamId) return NextResponse.json({ error: 'Geçersiz takım ID' }, { status: 400 });
 
-    const { headers } = request;
-    const userIdHeader = headers.get('x-user-id');
-    const currentUser = userIdHeader ? { id: Number(userIdHeader) } : null;
-    const { searchParams } = new URL(request.url);
-    const userId = currentUser ? currentUser.id : Number(searchParams.get('userId'));
-
-    if (!userId) {
-      return NextResponse.json({ error: 'Yetkisiz işlem' }, { status: 401 });
-    }
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const userId = authUser.userId;
 
     // Sadece rol değiştirme yetkisi olanlar (yani Admin'ler veya yöneticiler) sıfırlama yapabilir
     const hasPermission = await hasTeamPermission(userId, teamId, 'member.role_change');

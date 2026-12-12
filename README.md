@@ -5,7 +5,7 @@
 <p align="center">Küçük ekipler için proje, görev ve toplantı yönetimi. Türkçe arayüz, telefona uygulama olarak kurulabilir (PWA).</p>
 
 <p align="center">
-  <b>Canlı demo:</b> <a href="__LIVE_URL__">__LIVE_URL__</a> · giriş ekranında <b>“Demo hesabıyla dene”</b>
+  <b>Canlı demo:</b> <a href="https://divan-xi.vercel.app">https://divan-xi.vercel.app</a> · giriş ekranında <b>“Demo hesabıyla dene”</b>
 </p>
 
 ---

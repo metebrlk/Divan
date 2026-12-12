@@ -74,4 +74,4 @@ npm run build && npx playwright install chromium && npm run test:e2e
 
 ## Lisans
 
-Henüz bir lisans seçilmedi; depo herkese açılmadan önce iki geliştiricinin birlikte karar vermesi gerekiyor.
+[MIT](LICENSE) © 2026 metebrlk ve kadrcan.

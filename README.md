@@ -30,7 +30,7 @@ Next.js 16 (App Router, `proxy.ts`), React 19, TypeScript, Prisma 6 + PostgreSQL
 
 - **Tek yetki katmanı:** `app/lib/server/access.ts` ekip, proje, görev ve toplantı erişimini hesaplar. Tüm API route'ları `authed()` sarmalayıcısıyla oturumu çerezden okur; kimlik asla istek gövdesinden alınmaz. Görünmeyen kaynaklar 403 yerine 404 döner, böylece varlıkları sızmaz.
 - **Sunucusuz uyum:** WebSocket yerine görünür sekmede kısa aralıklı yoklama (mesajlar 4 sn, bildirimler 30 sn); hatırlatma cron'u yerine istek anında hesaplama; giriş hız sınırı veritabanında.
-- **Demo çalışma alanı:** `prisma/seed.ts` sistem rollerini ve örnek verili bir demo hesabını kurar. Vercel Cron her gece 03:00'te (UTC) `/api/cron/reset-demo` ile demoyu sıfırlar (`CRON_SECRET` gerekir). Demo hesabında şifre, e-posta ve API anahtarı değiştirilemez.
+- **Demo çalışma alanı:** `prisma/seed.ts` sistem rollerini ve örnek verili bir demo hesabını kurar. Vercel Cron her gece 03:00'te (UTC) `/api/cron/reset-demo` ile demoyu sıfırlar (`CRON_SECRET` tanımlıysa onu ister; tanımlı değilse uç nokta 20 saatte en fazla bir kez çalışır ve yalnızca demo verisine dokunur). Demo hesabında şifre, e-posta ve API anahtarı değiştirilemez.
 
 ```
 app/
@@ -66,7 +66,7 @@ npm run build && npx playwright install chromium && npm run test:e2e
 
 1. Vercel'de depoyu içe aktarın ve Storage sekmesinden bir Neon Postgres veritabanı bağlayın. `DATABASE_URL` ve `DATABASE_URL_UNPOOLED` otomatik gelir.
 2. Vercel, `package.json` içindeki `vercel-build` betiğini kendiliğinden çalıştırır: migration + demo seed + build (`scripts/vercel-build.sh`).
-3. Önerilen ortam değişkenleri: `JWT_SECRET` (yoksa veritabanı adresinden türetilir), `CRON_SECRET` (yoksa gece demo sıfırlaması çalışmaz), isteğe bağlı `NEXT_PUBLIC_APP_URL`.
+3. Önerilen ortam değişkenleri: `JWT_SECRET` (yoksa veritabanı adresinden türetilir), `CRON_SECRET` (isteğe bağlı; yoksa sıfırlama uç noktası 20 saatlik sınırla açık kalır), isteğe bağlı `NEXT_PUBLIC_APP_URL`.
 
 ## Kapsam dışı bırakılanlar
 

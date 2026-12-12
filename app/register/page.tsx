@@ -1,142 +1,98 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Mail, Lock, User, ArrowRight } from 'lucide-react';
-import styles from '../login/login.module.css';
+import { useSearchParams } from 'next/navigation';
+import { ArrowRight, Lock, Mail, Phone, User } from 'lucide-react';
+import AuthLayout, { authStyles as styles } from '@/app/components/auth/AuthLayout';
+import { api, errorMessage } from '@/app/lib/client/api';
+import { passwordProblem } from '@/app/lib/validation';
 
-export default function RegisterPage() {
-  const router = useRouter();
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+function RegisterForm() {
+  const nextParam = useSearchParams().get('next');
+  const next = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/dashboard';
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirm: '' });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value });
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password !== confirmPassword) {
-      alert('Şifreler eşleşmiyor.');
-      return;
-    }
-    
-    setIsLoading(true);
+    const problem = passwordProblem(form.password);
+    if (problem) return setError(problem);
+    if (form.password !== form.confirm) return setError('Şifreler eşleşmiyor.');
+    setLoading(true);
+    setError('');
     try {
-      const res = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password }),
-      });
-      
-      if (res.ok) {
-        alert('Kayıt başarılı! Şimdi giriş yapabilirsiniz.');
-        router.push('/login');
-      } else {
-        const data = await res.json();
-        alert(data.error || 'Kayıt başarısız oldu.');
-      }
+      await api.post('/api/auth/register', { name: form.name, email: form.email, phone: form.phone, password: form.password });
+      window.location.href = next;
     } catch (err) {
-      alert('Sunucuya bağlanılamadı.');
-    } finally {
-      setIsLoading(false);
+      setError(errorMessage(err));
+      setLoading(false);
     }
   };
 
   return (
-    <div className={styles.container}>
-      <div className={styles.spacer}></div>
+    <>
+      <h2>Hesap oluştur</h2>
+      <p className={styles.subtitle}>Bir dakikada başlayın, ekibinizi davet edin.</p>
 
-      {/* Form */}
-      <div className={styles.formSide}>
-        <div className={styles.formContainer}>
-          <div className={styles.formHeader} style={{ display: 'flex', justifyContent: 'center', marginBottom: '32px' }}>
-            <img src="/logo.svg" alt="Aytemiz Makelsan" style={{ width: '100%', maxWidth: '260px', height: 'auto' }} />
+      <form onSubmit={submit} className={styles.form}>
+        <div className={styles.field}>
+          <label htmlFor="name">Ad soyad</label>
+          <div className={styles.inputWrap}>
+            <User size={18} />
+            <input id="name" className="input" placeholder="Adınız Soyadınız" autoComplete="name" value={form.name} onChange={set('name')} required maxLength={100} />
           </div>
-
-          <form onSubmit={handleSubmit} className={styles.form}>
-            <div className="input-group">
-              <label className="input-label">Ad Soyad</label>
-              <div className={styles.inputWrapper}>
-                <User size={18} className={styles.inputIcon} />
-                <input
-                  type="text"
-                  className={`input ${styles.inputWithIcon}`}
-                  placeholder="Adınız Soyadınız"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="input-group">
-              <label className="input-label">E-posta</label>
-              <div className={styles.inputWrapper}>
-                <Mail size={18} className={styles.inputIcon} />
-                <input
-                  type="email"
-                  className={`input ${styles.inputWithIcon}`}
-                  placeholder="ornek@email.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="input-group">
-              <label className="input-label">Şifre</label>
-              <div className={styles.inputWrapper}>
-                <Lock size={18} className={styles.inputIcon} />
-                <input
-                  type="password"
-                  className={`input ${styles.inputWithIcon}`}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="input-group">
-              <label className="input-label">Şifre Tekrar</label>
-              <div className={styles.inputWrapper}>
-                <Lock size={18} className={styles.inputIcon} />
-                <input
-                  type="password"
-                  className={`input ${styles.inputWithIcon}`}
-                  placeholder="••••••••"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className={`btn btn-primary btn-lg ${styles.submitBtn}`}
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <span className={styles.spinner} />
-              ) : (
-                <>
-                  Kayıt Ol
-                  <ArrowRight size={18} />
-                </>
-              )}
-            </button>
-          </form>
-
-          <p className={styles.switchText}>
-            Zaten hesabın var mı?{' '}
-            <Link href="/login" className={styles.switchLink}>Giriş Yap</Link>
-          </p>
         </div>
-      </div>
-    </div>
+        <div className={styles.field}>
+          <label htmlFor="email">E-posta</label>
+          <div className={styles.inputWrap}>
+            <Mail size={18} />
+            <input id="email" type="email" className="input" placeholder="ornek@email.com" autoComplete="email" value={form.email} onChange={set('email')} required />
+          </div>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="phone">Telefon (isteğe bağlı)</label>
+          <div className={styles.inputWrap}>
+            <Phone size={18} />
+            <input id="phone" type="tel" className="input" placeholder="05xx xxx xx xx" autoComplete="tel" value={form.phone} onChange={set('phone')} maxLength={30} />
+          </div>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="password">Şifre</label>
+          <div className={styles.inputWrap}>
+            <Lock size={18} />
+            <input id="password" type="password" className="input" placeholder="••••••••" autoComplete="new-password" value={form.password} onChange={set('password')} required />
+          </div>
+          <span className={styles.hint}>En az 8 karakter; büyük harf, küçük harf ve rakam içermeli.</span>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="confirm">Şifre (tekrar)</label>
+          <div className={styles.inputWrap}>
+            <Lock size={18} />
+            <input id="confirm" type="password" className="input" placeholder="••••••••" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} required />
+          </div>
+        </div>
+        {error && <div className={styles.error}>{error}</div>}
+        <button type="submit" className={`btn btn-primary ${styles.submit}`} disabled={loading}>
+          {loading ? <span className={styles.spinner} /> : <>Kayıt ol <ArrowRight size={18} /></>}
+        </button>
+      </form>
+
+      <p className={styles.switch}>
+        Zaten hesabın var mı? <Link href="/login">Giriş yap</Link>
+      </p>
+    </>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <AuthLayout>
+      <Suspense>
+        <RegisterForm />
+      </Suspense>
+    </AuthLayout>
   );
 }

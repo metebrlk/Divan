@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<p align="center">
+  <img src="public/brand/divan-logo.png" alt="Divan" height="72" />
+</p>
 
-## Getting Started
+<p align="center">Küçük ekipler için proje, görev ve toplantı yönetimi. Türkçe arayüz, telefona uygulama olarak kurulabilir (PWA).</p>
 
-First, run the development server:
+<p align="center">
+  <b>Canlı demo:</b> <a href="__LIVE_URL__">__LIVE_URL__</a> · giriş ekranında <b>“Demo hesabıyla dene”</b>
+</p>
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Özellikler
+
+- **Ekipler ve roller** — Yönetici, Proje Yöneticisi, Üye, İzleyici, Kısıtlı sistem rolleri ve ekibe özel roller (yetkiler tek tek seçilir). Kimse kendinden yetkili bir rol veremez.
+- **Davet** — kayıtlı kişiye uygulama içi davet ya da kullanım sınırlı, 7 gün geçerli bağlantı.
+- **Projeler** — ekibe açık ya da gizli; başka ekipler kodla “misafir ekip” olarak eklenebilir. Kişi bazında proje rolü.
+- **Kanban panosu** — sürükle-bırak (telefonda dokunarak), öncelik, son tarih, etiketler, alt görevler, yorumlar, bağlantı ekleri (Drive, Figma, GitHub…), filtreler, aktivite akışı.
+- **Bildirimler** — atama, yorum, toplantı daveti, rol değişikliği; teslim tarihi yaklaşan ya da geçen görevler sayfa açıldığında hesaplanır (cron gerekmez).
+- **Toplantılar** — ekip ya da proje üyelerine davet, ortak notlar, yalnızca sahibinin gördüğü kişisel notlar.
+- **Mesajlaşma** — ortak ekipteki kişilerle birebir sohbet; okunmamış sayısı, sohbeti yalnızca kendi tarafında silme.
+- **Yapay zekâ (Gemini)** — proje sağlık raporu ve toplantı notlarından otomatik görev çıkarma. Herkes kendi anahtarını ekler; anahtar AES-256-GCM ile şifreli saklanır.
+- **PWA** — ana ekrana eklenebilir, alt gezinme çubuklu mobil arayüz, çevrimdışı sayfası.
+
+## Teknoloji
+
+Next.js 16 (App Router, `proxy.ts`), React 19, TypeScript, Prisma 6 + PostgreSQL, CSS Modules, JWT (HttpOnly çerez, `jose`), dnd-kit, Google Gemini (`@google/genai`), Vitest, Playwright, GitHub Actions. Yayın: Vercel + Neon.
+
+## Mimari notlar
+
+- **Tek yetki katmanı:** `app/lib/server/access.ts` ekip, proje, görev ve toplantı erişimini hesaplar. Tüm API route'ları `authed()` sarmalayıcısıyla oturumu çerezden okur; kimlik asla istek gövdesinden alınmaz. Görünmeyen kaynaklar 403 yerine 404 döner, böylece varlıkları sızmaz.
+- **Sunucusuz uyum:** WebSocket yerine görünür sekmede kısa aralıklı yoklama (mesajlar 4 sn, bildirimler 30 sn); hatırlatma cron'u yerine istek anında hesaplama; giriş hız sınırı veritabanında.
+- **Demo çalışma alanı:** `prisma/seed.ts` sistem rollerini ve örnek verili bir demo hesabını kurar. Vercel Cron her gece 03:00'te (UTC) `/api/cron/reset-demo` ile demoyu sıfırlar (`CRON_SECRET` gerekir). Demo hesabında şifre, e-posta ve API anahtarı değiştirilemez.
+
+```
+app/
+  (main)/            oturum gerektiren sayfalar (pano, projeler, ekipler, toplantılar, mesajlar…)
+  api/               REST uç noktaları
+  components/        layout, ui, projects, teams, auth bileşenleri
+  lib/server/        prisma, oturum, yetki, bildirim, demo, şifreleme
+  lib/client/        fetch yardımcıları, oturum bağlamı, biçimlendirme, tipler
+prisma/              şema, migration'lar, seed
+tests/unit           Vitest
+tests/e2e            Playwright (API yetki senaryoları + masaüstü/mobil arayüz)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Yerelde çalıştırma
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+docker compose up -d            # PostgreSQL 16
+cp .env.example .env            # JWT_SECRET'ı doldurun: openssl rand -hex 32
+npm ci
+npx prisma migrate deploy
+npm run db:seed                 # sistem rolleri + demo verisi (demo@divan.app / Demo1234)
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Testler:
 
-## Learn More
+```bash
+npm run typecheck && npm run lint && npm test
+npm run build && npx playwright install chromium && npm run test:e2e
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Yayına alma (Vercel + Neon)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Vercel'de depoyu içe aktarın, Storage sekmesinden bir Neon Postgres veritabanı bağlayın (`DATABASE_URL`, `DATABASE_URL_UNPOOLED` gelir; `DIRECT_URL` olarak ikincisini ekleyin).
+2. Ortam değişkenleri: `JWT_SECRET`, `CRON_SECRET`, isteğe bağlı `NEXT_PUBLIC_APP_URL`, `ENCRYPTION_KEY`.
+3. Build Command: `npm run vercel-build` (migration + seed + build).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Kapsam dışı bırakılanlar
 
-## Deploy on Vercel
+Ücretsiz sunucusuz barındırmada güvenilir çalışmayan ya da gerçek bir e-posta altyapısı gerektiren özellikler bilinçli olarak çıkarıldı: e-posta bildirimleri ve doğrulama, şifre sıfırlama e-postası, Socket.IO ile gerçek zamanlı mesajlaşma (yoklama ile değiştirildi), zamanlanmış hatırlatma e-postaları (istek anında bildirim ile değiştirildi), dosya yükleme (bağlantı ekleriyle değiştirildi).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Lisans
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Henüz bir lisans seçilmedi; depo herkese açılmadan önce iki geliştiricinin birlikte karar vermesi gerekiyor.

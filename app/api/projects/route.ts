@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/app/lib/server/prisma';
 import { authed, oneOf, optionalId, readJson, requiredText, text, toId } from '@/app/lib/server/api';
-import { requireTeamMember, requireTeamPermission, visibleProjectsWhere } from '@/app/lib/server/access';
+import { getProjectAccess, requireTeamMember, requireTeamPermission, visibleProjectsWhere } from '@/app/lib/server/access';
 import { ROLE } from '@/app/lib/roles';
 
 // GET /api/projects[?team_id=X] — kullanıcının görebildiği projeler, görev sayılarıyla
@@ -31,14 +31,18 @@ export const GET = authed(async (request, { session }) => {
     _count: { _all: true },
   });
 
-  return projects.map((project) => {
-    const rows = counts.filter((c) => c.project_id === project.id);
-    return {
-      ...project,
-      task_count: rows.reduce((sum, r) => sum + r._count._all, 0),
-      done_count: rows.find((r) => r.status === 'done')?._count._all ?? 0,
-    };
-  });
+  return Promise.all(
+    projects.map(async (project) => {
+      const rows = counts.filter((c) => c.project_id === project.id);
+      const access = await getProjectAccess(session.userId, project.id);
+      return {
+        ...project,
+        task_count: rows.reduce((sum, r) => sum + r._count._all, 0),
+        done_count: rows.find((r) => r.status === 'done')?._count._all ?? 0,
+        my_permissions: access ? Array.from(access.permissions) : [],
+      };
+    }),
+  );
 });
 
 // POST /api/projects — ekip içinde yeni proje. Oluşturan kişi ve ekip yöneticileri proje yöneticisi olur.

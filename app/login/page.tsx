@@ -1,117 +1,81 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Mail, Lock, ArrowRight } from 'lucide-react';
-import styles from './login.module.css';
+import { useSearchParams } from 'next/navigation';
+import { ArrowRight, Lock, Mail } from 'lucide-react';
+import AuthLayout, { authStyles as styles } from '@/app/components/auth/AuthLayout';
+import DemoButton from '@/app/components/auth/DemoButton';
+import { api, errorMessage } from '@/app/lib/client/api';
 
-export default function LoginPage() {
-  const router = useRouter();
+function safeNext(value: string | null) {
+  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/dashboard';
+}
+
+function LoginForm() {
+  const next = safeNext(useSearchParams().get('next'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
-    
+    setLoading(true);
+    setError('');
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      
-      const data = await res.json();
-      
-      if (res.ok) {
-        // Gerçek API'den dönen veriyi localStorage'a kaydedelim (şimdilik)
-        localStorage.setItem('currentUser', JSON.stringify(data));
-        router.push('/dashboard');
-      } else {
-        alert(data.error || 'Giriş başarısız');
-        setIsLoading(false);
-      }
+      await api.post('/api/auth/login', { email, password });
+      window.location.href = next;
     } catch (err) {
-      alert('Sunucuya bağlanılamadı.');
-      setIsLoading(false);
+      setError(errorMessage(err));
+      setLoading(false);
     }
   };
 
   return (
-    <div className={styles.container}>
-      <div className={styles.spacer}></div>
+    <>
+      <h2>Tekrar hoş geldiniz</h2>
+      <p className={styles.subtitle}>Hesabınıza giriş yapın.</p>
 
-      {/* Form */}
-      <div className={styles.formSide}>
-        <div className={styles.formContainer}>
-          <div className={styles.formHeader} style={{ display: 'flex', justifyContent: 'center', marginBottom: '32px' }}>
-            <img src="/logo.svg" alt="Aytemiz Makelsan" style={{ width: '100%', maxWidth: '260px', height: 'auto' }} />
+      <form onSubmit={submit} className={styles.form}>
+        <div className={styles.field}>
+          <label htmlFor="email">E-posta</label>
+          <div className={styles.inputWrap}>
+            <Mail size={18} />
+            <input id="email" type="email" className="input" placeholder="ornek@email.com" autoComplete="email"
+              value={email} onChange={(e) => setEmail(e.target.value)} required />
           </div>
-
-          <form onSubmit={handleSubmit} className={styles.form}>
-            <div className="input-group">
-              <label className="input-label">E-posta</label>
-              <div className={styles.inputWrapper}>
-                <Mail size={18} className={styles.inputIcon} />
-                <input
-                  type="email"
-                  className={`input ${styles.inputWithIcon}`}
-                  placeholder="ornek@email.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="input-group">
-              <label className="input-label">Şifre</label>
-              <div className={styles.inputWrapper}>
-                <Lock size={18} className={styles.inputIcon} />
-                <input
-                  type="password"
-                  className={`input ${styles.inputWithIcon}`}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className={styles.formActions}>
-              <label className={styles.remember}>
-                <input type="checkbox" />
-                <span>Beni hatırla</span>
-              </label>
-              {/* <a href="#" className={styles.forgotLink}>Şifremi unuttum</a> */}
-            </div>
-
-            <button
-              type="submit"
-              className={`btn btn-primary btn-lg ${styles.submitBtn}`}
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <span className={styles.spinner} />
-              ) : (
-                <>
-                  Giriş Yap
-                  <ArrowRight size={18} />
-                </>
-              )}
-            </button>
-          </form>
-
-
-          <p className={styles.switchText}>
-            Hesabın yok mu?{' '}
-            <Link href="/register" className={styles.switchLink}>Kayıt Ol</Link>
-          </p>
         </div>
-      </div>
-    </div>
+        <div className={styles.field}>
+          <label htmlFor="password">Şifre</label>
+          <div className={styles.inputWrap}>
+            <Lock size={18} />
+            <input id="password" type="password" className="input" placeholder="••••••••" autoComplete="current-password"
+              value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </div>
+        </div>
+        {error && <div className={styles.error}>{error}</div>}
+        <button type="submit" className={`btn btn-primary ${styles.submit}`} disabled={loading}>
+          {loading ? <span className={styles.spinner} /> : <>Giriş yap <ArrowRight size={18} /></>}
+        </button>
+      </form>
+
+      <div className={styles.divider}>ya da</div>
+      <DemoButton next={next} />
+
+      <p className={styles.switch}>
+        Hesabın yok mu? <Link href={`/register${next !== '/dashboard' ? `?next=${encodeURIComponent(next)}` : ''}`}>Kayıt ol</Link>
+      </p>
+    </>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <AuthLayout>
+      <Suspense>
+        <LoginForm />
+      </Suspense>
+    </AuthLayout>
   );
 }

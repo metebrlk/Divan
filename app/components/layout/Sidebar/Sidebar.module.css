@@ -19,7 +19,7 @@
 
 /* ── Logo ── */
 .logoArea {
-  height: 120px;
+  height: 96px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -40,6 +40,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.logoFull {
+  width: 180px;
+  height: auto;
+}
+
+.logoMark {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
 }
 
 .logoText {
@@ -82,7 +93,7 @@
 }
 
 .navItemActive {
-  background: rgba(99, 102, 241, 0.1);
+  background: rgba(212, 167, 44, 0.1);
   color: var(--accent-primary-hover);
 }
 
@@ -164,7 +175,7 @@
 
 .toggleBtn:hover {
   background: var(--accent-primary);
-  color: white;
+  color: var(--text-on-accent);
   border-color: var(--accent-primary);
 }
 
@@ -228,4 +239,10 @@
 .logoutBtn:hover {
   background: rgba(239, 68, 68, 0.1);
   color: var(--accent-danger);
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    display: none;
+  }
 }

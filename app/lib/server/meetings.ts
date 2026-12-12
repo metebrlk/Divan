@@ -42,6 +42,7 @@ export async function resolveParticipants(
   for (const teamId of teamIds) {
     const access = await getTeamAccess(userId, teamId);
     if (!access) throw forbidden('Üyesi olmadığınız bir ekip için toplantı oluşturamazsınız.');
+    if (!access.permissions.has('meeting.create')) throw forbidden('Bu ekipte toplantı oluşturma yetkiniz yok.');
     const members = await prisma.teamMember.findMany({ where: { team_id: teamId }, select: { user_id: true, role_id: true } });
     members.filter((m) => !onlyManagers || managerRoles.includes(m.role_id)).forEach((m) => participants.add(m.user_id));
   }

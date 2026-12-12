@@ -21,7 +21,7 @@
 }
 
 .newProjectBtn {
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-hover) 100%);
   border: none;
   border-radius: 12px;
   padding: 10px 20px;
@@ -32,12 +32,12 @@
   gap: 8px;
   cursor: pointer;
   transition: all 0.2s ease;
-  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 4px 14px rgba(212, 167, 44, 0.3);
 }
 
 .newProjectBtn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+  box-shadow: 0 6px 20px rgba(212, 167, 44, 0.4);
 }
 
 .projectsGrid {
@@ -69,7 +69,7 @@
   left: 0;
   width: 100%;
   height: 4px;
-  background: linear-gradient(90deg, #6366f1, #3b82f6);
+  background: linear-gradient(90deg, var(--accent-primary), #3b82f6);
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -96,18 +96,18 @@
   width: 48px;
   height: 48px;
   border-radius: 14px;
-  background: rgba(99, 102, 241, 0.1);
-  color: #818cf8;
+  background: rgba(212, 167, 44, 0.1);
+  color: var(--accent-primary-hover);
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(99, 102, 241, 0.2);
+  border: 1px solid rgba(212, 167, 44, 0.2);
 }
 
 .projectTitle {
   font-size: 1.25rem;
   font-weight: 600;
-  color: var(--text-color);
+  color: var(--text-primary);
   margin: 0 0 8px 0;
 }
 

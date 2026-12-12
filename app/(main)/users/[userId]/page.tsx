@@ -1,180 +1,75 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { Calendar, Mail, MessageSquare, Users } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
-import { Users, Mail, Calendar, MessageCircle, Shield } from 'lucide-react';
-import styles from './user-profile.module.css';
+import Avatar from '@/app/components/ui/Avatar';
+import { api, errorMessage } from '@/app/lib/client/api';
+import { useCurrentUser } from '@/app/lib/client/user';
+import { formatDate } from '@/app/lib/client/format';
+
+interface Profile {
+  user: { id: number; name: string; email: string; bio: string | null; created_at: string };
+  mutualTeams: { id: number; name: string; role: string }[];
+}
 
 export default function UserProfilePage() {
-  const params = useParams();
-  const router = useRouter();
-  const targetUserId = params.userId as string;
-
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [profileUser, setProfileUser] = useState<any>(null);
-  const [mutualTeams, setMutualTeams] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { userId } = useParams<{ userId: string }>();
+  const { user: me } = useCurrentUser();
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const u = localStorage.getItem('currentUser');
-    if (u) {
-      setCurrentUser(JSON.parse(u));
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!currentUser) return;
-
-    const fetchUserProfile = async () => {
-      try {
-        const res = await fetch(`/api/users/${targetUserId}?currentUserId=${currentUser.id}`);
-        if (res.ok) {
-          const data = await res.json();
-          setProfileUser(data.user);
-          setMutualTeams(data.mutualTeams || []);
-        } else {
-          const errData = await res.json();
-          setError(errData.error || 'Kullanıcı profili yüklenemedi.');
-        }
-      } catch (err) {
-        console.error(err);
-        setError('Sunucu bağlantı hatası.');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchUserProfile();
-  }, [targetUserId, currentUser]);
-
-  const handleSendMessage = async () => {
-    if (!currentUser || !profileUser) return;
-    try {
-      // Initiate a conversation and redirect to messages
-      const res = await fetch('/api/conversations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          currentUserId: currentUser.id,
-          targetUserId: profileUser.id
-        })
-      });
-      
-      if (res.ok) {
-        router.push('/messages');
-      } else {
-        alert('Mesajlaşma başlatılamadı.');
-      }
-    } catch (e) {
-      console.error(e);
-      alert('Sistem hatası.');
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <>
-        <TopBar breadcrumb="Kullanıcı Profili" title="Yükleniyor..." />
-        <div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-tertiary)' }}>Yükleniyor...</div>
-      </>
-    );
-  }
-
-  if (error || !profileUser) {
-    return (
-      <>
-        <TopBar breadcrumb="Kullanıcı Profili" title="Hata" />
-        <div style={{ padding: '48px', textAlign: 'center', color: 'var(--accent-danger)' }}>{error || 'Kullanıcı bulunamadı.'}</div>
-      </>
-    );
-  }
+    api.get<Profile>(`/api/users/${userId}`).then(setProfile).catch((err) => setError(errorMessage(err)));
+  }, [userId]);
 
   return (
     <>
-      <TopBar breadcrumb="Kullanıcı Profili" title={profileUser.name} />
-      
-      <div className={styles.container}>
-        <div className={styles.profileHeader}>
-          <div className={styles.cover}></div>
-          <div className={styles.avatarContainer}>
-            <div className={styles.avatarWrapper}>
-              <div className={styles.avatar}>
-                {profileUser.name.charAt(0).toUpperCase()}
-              </div>
-            </div>
-            <div className={styles.userInfo}>
-              <h2 className={styles.userName}>{profileUser.name}</h2>
-              <p className={styles.userEmail}>{profileUser.email}</p>
-              {profileUser.bio && (
-                <p className={styles.userBio}>{profileUser.bio}</p>
-              )}
-            </div>
+      <TopBar breadcrumb="Kişiler" title={profile?.user.name ?? 'Profil'} />
+      <div className="page-container" style={{ maxWidth: 720 }}>
+        {error && (
+          <div className="empty-state">
+            <div className="empty-state-title">{error}</div>
           </div>
-          
-          {currentUser.id !== profileUser.id && (
-            <div className={styles.actionArea}>
-              <button className="btn btn-primary" onClick={handleSendMessage} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <MessageCircle size={18} /> Mesaj Gönder
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className={styles.content}>
-          <div className={styles.mainColumn}>
-            <div className={styles.card}>
-              <h3 className={styles.sectionTitle}>
-                <Users size={20} className={styles.sectionIcon} /> Ortak Ekipleriniz
-              </h3>
-              
-              {mutualTeams.length > 0 ? (
-                <div className={styles.teamList}>
-                  {mutualTeams.map((team, idx) => (
-                    <div key={idx} className={styles.teamItem}>
-                      <div className={styles.teamIcon}>
-                        <Shield size={24} />
-                      </div>
-                      <div className={styles.teamInfo}>
-                        <h4 className={styles.teamName}>{team.name}</h4>
-                        <p className={styles.teamRole}>Rolü: {team.role}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className={styles.emptyState}>
-                  Henüz ortak bir ekibiniz bulunmuyor.
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className={styles.sidebarColumn}>
-            <div className={styles.card}>
-              <h3 className={styles.sectionTitle}>İletişim Bilgileri</h3>
-              <div className={styles.infoList}>
-                <div className={styles.infoItem}>
-                  <Mail size={18} className={styles.infoIcon} />
-                  <div className={styles.infoContent}>
-                    <span className={styles.infoLabel}>E-Posta</span>
-                    <span className={styles.infoValue}>{profileUser.email}</span>
-                  </div>
-                </div>
-                <div className={styles.infoItem}>
-                  <Calendar size={18} className={styles.infoIcon} />
-                  <div className={styles.infoContent}>
-                    <span className={styles.infoLabel}>Katılma Tarihi</span>
-                    <span className={styles.infoValue}>
-                      {new Date(profileUser.created_at).toLocaleDateString('tr-TR', { year: 'numeric', month: 'long', day: 'numeric' })}
-                    </span>
-                  </div>
+        )}
+        {!error && !profile && <p className="text-secondary">Yükleniyor…</p>}
+        {profile && (
+          <div className="card" style={{ padding: 24 }}>
+            <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+              <Avatar user={profile.user} size={72} />
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <h2 style={{ fontSize: '1.375rem' }}>{profile.user.name}</h2>
+                <div className="text-sm text-secondary" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
+                  <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><Mail size={14} /> {profile.user.email}</span>
+                  <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><Calendar size={14} /> {formatDate(profile.user.created_at)} tarihinden beri</span>
                 </div>
               </div>
+              {me && me.id !== profile.user.id && (
+                <Link href={`/messages?userId=${profile.user.id}`} className="btn btn-primary">
+                  <MessageSquare size={16} /> Mesaj gönder
+                </Link>
+              )}
             </div>
+            {profile.user.bio && <p className="text-secondary" style={{ marginTop: 20, whiteSpace: 'pre-wrap' }}>{profile.user.bio}</p>}
+            <h3 style={{ fontSize: '0.9375rem', margin: '24px 0 10px', display: 'flex', gap: 8, alignItems: 'center' }}>
+              <Users size={16} /> Ortak ekipler
+            </h3>
+            {profile.mutualTeams.length === 0 ? (
+              <p className="text-sm text-tertiary">Ortak ekip yok.</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {profile.mutualTeams.map((t) => (
+                  <Link key={t.id} href={`/teams/${t.id}`} className="card" style={{ padding: '10px 14px', display: 'flex', justifyContent: 'space-between' }}>
+                    <span>{t.name}</span>
+                    <span className="badge">{t.role}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
+        )}
       </div>
     </>
   );

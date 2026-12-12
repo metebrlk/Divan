@@ -44,3 +44,20 @@ export const POST = authed(async (request, { session }) => {
     { status: 201 },
   );
 });
+
+// GET /api/invitations — bana gelen, yanıt bekleyen uygulama içi davetler
+export const GET = authed(async (_request, { session }) =>
+  prisma.invitation.findMany({
+    where: { invited_user_id: session.userId, status: 'pending', expires_at: { gt: new Date() }, team: { deleted_at: null } },
+    select: {
+      id: true,
+      created_at: true,
+      expires_at: true,
+      team: { select: { id: true, name: true } },
+      project: { select: { id: true, name: true } },
+      inviter: { select: { id: true, name: true } },
+      role: { select: { id: true, name: true } },
+    },
+    orderBy: { created_at: 'desc' },
+  }),
+);

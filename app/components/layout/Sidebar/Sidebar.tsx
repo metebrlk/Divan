@@ -1,38 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import {
-  LayoutDashboard,
-  Users,
-  FolderKanban,
-  Bell,
-  Settings,
-  Calendar,
-  MessageSquare,
-  ChevronLeft,
-  ChevronRight,
-  LogOut,
-} from 'lucide-react';
-import { currentUser } from '@/app/lib/mockData';
+import { usePathname } from 'next/navigation';
+import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
+import { useCurrentUser, logout } from '@/app/lib/client/user';
+import { avatarColor, initials } from '@/app/lib/client/format';
+import { NAV_ITEMS } from '../nav';
 import styles from './Sidebar.module.css';
-
-type NavItem = {
-  href: string;
-  icon: any;
-  label: string;
-  badge?: string;
-};
-
-const navItems: NavItem[] = [
-  { href: '/dashboard', icon: LayoutDashboard, label: 'Ana Sayfa' },
-  { href: '/teams', icon: Users, label: 'Ekiplerim' },
-  { href: '/projects', icon: FolderKanban, label: 'Projeler' },
-  { href: '/messages', icon: MessageSquare, label: 'Mesajlar' },
-  { href: '/meetings', icon: Calendar, label: 'Toplantılar' },
-  { href: '/notifications', icon: Bell, label: 'Bildirimler' },
-];
 
 interface SidebarProps {
   collapsed: boolean;
@@ -41,92 +15,57 @@ interface SidebarProps {
 
 export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [user, setUser] = useState<any>(null);
-
-  useEffect(() => {
-    const u = localStorage.getItem('currentUser');
-    if (u) {
-      try {
-        setUser(JSON.parse(u));
-      } catch (e) { }
-    }
-  }, []);
-
-  const handleLogout = async () => {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-    } catch {}
-    localStorage.removeItem('currentUser');
-    router.push('/login');
-  };
+  const { user } = useCurrentUser();
 
   return (
     <aside className={`${styles.sidebar} ${collapsed ? styles.collapsed : ''}`}>
-      {/* Logo */}
       <div className={styles.logoArea}>
-        <Link href="/dashboard" className={styles.logo}>
-          <div className={styles.logoIcon}>
-            <img src="/logo.svg" alt="Divan" style={{ width: '220px', height: 'auto', objectFit: 'contain' }} />
-          </div>
+        <Link href="/dashboard" className={styles.logo} aria-label="Divan ana sayfa">
+          {collapsed ? (
+            <img src="/brand/divan-mark.png" alt="Divan" className={styles.logoMark} />
+          ) : (
+            <img src="/brand/divan-logo.png" alt="Divan" className={styles.logoFull} />
+          )}
         </Link>
       </div>
 
-      {/* Navigation */}
       <nav className={styles.nav}>
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
-
+        {NAV_ITEMS.map(({ href, icon: Icon, label }) => {
+          const active = pathname === href || pathname.startsWith(href + '/');
           return (
             <Link
-              key={item.href}
-              href={item.href}
-              className={`${styles.navItem} ${isActive ? styles.navItemActive : ''}`}
+              key={href}
+              href={href}
+              title={collapsed ? label : undefined}
+              className={`${styles.navItem} ${active ? styles.navItemActive : ''}`}
             >
-              <div className={styles.navIcon}>
+              <span className={styles.navIcon}>
                 <Icon size={20} />
-              </div>
-              {!collapsed && (
-                <>
-                  <span className={styles.navLabel}>{item.label}</span>
-                  {item.badge && (
-                    <span className={styles.navBadge}>{item.badge}</span>
-                  )}
-                </>
-              )}
-              {collapsed && item.badge && (
-                <span className={styles.navBadgeDot} />
-              )}
+              </span>
+              {!collapsed && <span className={styles.navLabel}>{label}</span>}
             </Link>
           );
         })}
       </nav>
 
-      {/* Toggle */}
-      <button onClick={onToggle} className={styles.toggleBtn}>
+      <button onClick={onToggle} className={styles.toggleBtn} aria-label={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt'}>
         {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
       </button>
 
-      {/* User */}
       <div className={styles.userArea}>
-        <div className={styles.userAvatar} style={{ background: '#6366f1' }}>
-          {user ? (user.name ? user.name.charAt(0).toUpperCase() : 'U') : 'U'}
-        </div>
+        <Link href="/settings" className={styles.userAvatar} style={{ background: avatarColor(user?.id) }} title="Ayarlar">
+          {initials(user?.name)}
+        </Link>
         {!collapsed && (
-          <div className={styles.userInfo}>
-            <span className={styles.userName}>
-              {user ? user.name : 'Kullanıcı'}
-            </span>
-            <span className={styles.userEmail}>
-              {user ? user.email : ''}
-            </span>
-          </div>
-        )}
-        {!collapsed && (
-          <button onClick={handleLogout} className={styles.logoutBtn}>
-            <LogOut size={16} />
-          </button>
+          <>
+            <div className={styles.userInfo}>
+              <span className={styles.userName}>{user?.name ?? '…'}</span>
+              <span className={styles.userEmail}>{user?.is_demo ? 'Demo hesabı' : user?.email}</span>
+            </div>
+            <button onClick={logout} className={styles.logoutBtn} aria-label="Çıkış yap" title="Çıkış yap">
+              <LogOut size={16} />
+            </button>
+          </>
         )}
       </div>
     </aside>

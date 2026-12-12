@@ -1,245 +1,240 @@
-.pageContainer {
-  padding: 32px;
-  max-width: 1400px;
-  margin: 0 auto;
-  width: 100%;
-  animation: fadeIn 0.4s ease-out;
-}
+/* Divan — Toplantılar */
 
-.header {
+.tabs {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 32px;
-}
-
-.pageTitle {
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: -0.02em;
-}
-
-.meetingsGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 24px;
-}
-
-.meetingCard {
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-md);
   background: var(--bg-secondary);
-  backdrop-filter: blur(12px);
   border: 1px solid var(--border-default);
-  border-radius: 20px;
-  padding: 24px;
-  position: relative;
-  overflow: hidden;
+}
+
+.tabs button {
+  padding: 6px 14px;
+  font-size: 0.8125rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+
+.tabs .active {
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.card {
   display: flex;
   flex-direction: column;
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-  cursor: pointer;
-  box-shadow: var(--shadow-sm);
-}
-
-.meetingCard::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 4px;
-  background: linear-gradient(90deg, #14b8a6, #3b82f6);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.meetingCard:hover {
-  transform: translateY(-6px);
-  border-color: var(--accent-primary);
-  box-shadow: var(--shadow-md);
+  gap: 10px;
+  padding: 16px;
   background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  text-align: left;
+  transition: border-color var(--transition-base), transform var(--transition-base);
 }
 
-.meetingCard:hover::before {
-  opacity: 1;
+.card:hover {
+  border-color: var(--accent-primary);
+  transform: translateY(-2px);
 }
 
-.cardHeader {
+.cardTop {
   display: flex;
-  justify-content: space-between;
+  gap: 12px;
   align-items: flex-start;
-  margin-bottom: 16px;
 }
 
-.iconWrapper {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: rgba(20, 184, 166, 0.1);
-  color: #2dd4bf;
+.dateBox {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(20, 184, 166, 0.2);
+  min-width: 52px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font-size: 0.6875rem;
+  color: var(--text-secondary);
 }
 
-.meetingTitle {
-  font-size: 1.25rem;
+.dateBox strong {
+  font-size: 1.125rem;
+  color: var(--accent-primary);
+}
+
+.title {
+  font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--text-color);
-  margin: 0 0 8px 0;
 }
 
-.meetingProject {
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+
+.meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.desc {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.checkList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.checkList label {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #818cf8;
-  font-size: 0.875rem;
-  margin-bottom: 16px;
-}
-
-.cardFooter {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  margin-top: auto;
-}
-
-.metaInfo {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.metaItem {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-secondary);
   font-size: 0.8125rem;
-  font-weight: 500;
 }
 
-/* Modals */
-.detailOverlay {
+/* ── Ayrıntı paneli ── */
+
+.overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.8);
-  backdrop-filter: blur(8px);
-  z-index: 100;
+  z-index: 200;
   display: flex;
   justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.5);
 }
 
-.detailPanel {
-  width: 500px;
-  background: var(--bg-secondary);
+.panel {
+  width: 600px;
+  max-width: 100vw;
   height: 100%;
-  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.5);
+  overflow-y: auto;
+  background: var(--bg-secondary);
+  border-left: 1px solid var(--border-default);
+  animation: slideIn 0.2s ease-out;
+}
+
+.panelHeader {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 24px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.panelHeader h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.panelBody {
+  padding: 20px 24px 40px;
   display: flex;
   flex-direction: column;
-  animation: slideInRight 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-  border-left: 1px solid rgba(255,255,255,0.05);
+  gap: 24px;
 }
 
-.modalPanel {
-  width: 460px;
-  background: var(--bg-secondary);
-  border-radius: 16px;
-  padding: 32px;
-  margin: auto;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-  animation: scaleIn 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-  border: 1px solid rgba(255,255,255,0.1);
-}
-
-.detailHeader {
-  padding: 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  background: rgba(0,0,0,0.1);
-}
-
-.detailTitle {
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #fff;
-}
-
-.detailClose {
-  background: rgba(255,255,255,0.1);
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
+.section h4 {
   display: flex;
   align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-}
-
-.detailClose:hover {
-  background: rgba(255,255,255,0.2);
-  transform: rotate(90deg);
-}
-
-.detailBody {
-  padding: 24px;
-  overflow-y: auto;
-  flex: 1;
-}
-
-.detailSection {
-  margin-bottom: 28px;
-}
-
-.detailSection h4 {
-  font-size: 0.875rem;
-  color: #94a3b8;
-  margin-bottom: 12px;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.04em;
 }
 
-.detailMeta {
+.people {
   display: flex;
-  gap: 24px;
-  margin-bottom: 28px;
-  padding: 16px;
-  background: rgba(0,0,0,0.2);
-  border-radius: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.commentCard {
-  background: rgba(255,255,255,0.03);
-  padding: 16px;
-  border-radius: 12px;
-  margin-bottom: 12px;
-  border: 1px solid rgba(255,255,255,0.05);
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 3px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  font-size: 0.75rem;
+}
+
+.comment {
+  display: flex;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-default);
+  font-size: 0.8125rem;
+}
+
+.comment:last-child {
+  border-bottom: none;
+}
+
+.commentHead {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-bottom: 2px;
+}
+
+.commentHead span {
+  font-size: 0.6875rem;
+  color: var(--text-tertiary);
 }
 
 .aiBox {
-  background: linear-gradient(135deg, rgba(139,92,246,0.1) 0%, rgba(59,130,246,0.1) 100%);
-  padding: 20px;
-  border-radius: 12px;
-  border: 1px solid rgba(139,92,246,0.2);
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--accent-primary);
+  background: rgba(212, 167, 44, 0.06);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
 }
 
-@keyframes slideInRight {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
+@keyframes slideIn {
+  from {
+    transform: translateX(30px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
 }
 
-@keyframes scaleIn {
-  from { transform: scale(0.95); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+@media (max-width: 768px) {
+  .panelHeader,
+  .panelBody {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
 }

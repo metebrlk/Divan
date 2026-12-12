@@ -1,214 +1,95 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
-import { Folder, Users, Plus, Shield, Globe, X, Lock } from 'lucide-react';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import toast from 'react-hot-toast';
+import { Folder, FolderKanban, Globe, Lock, Plus, Users } from 'lucide-react';
+import TopBar from '@/app/components/layout/TopBar/TopBar';
+import CreateProjectModal from '@/app/components/projects/CreateProjectModal';
+import { api, errorMessage } from '@/app/lib/client/api';
+import type { ProjectListItem, TeamListItem } from '@/app/lib/client/types';
 import styles from './projects.module.css';
 
-export default function GlobalProjectsPage() {
-  const [projects, setProjects] = useState<any[]>([]);
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [teams, setTeams] = useState<any[]>([]);
-
-  // Create project modal
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [projectName, setProjectName] = useState('');
-  const [projectDesc, setProjectDesc] = useState('');
-  const [selectedTeamId, setSelectedTeamId] = useState('');
-  const [projectVisibility, setProjectVisibility] = useState<'public' | 'private'>('public');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const fetchData = useCallback(async (user: any) => {
-    try {
-      const [projRes, teamsRes] = await Promise.all([
-        fetch(`/api/projects?userId=${user.id}`),
-        fetch(`/api/teams?userId=${user.id}`),
-      ]);
-
-      if (projRes.ok) {
-        const data = await projRes.json();
-        setProjects(Array.isArray(data) ? data : []);
-      }
-      if (teamsRes.ok) {
-        const data = await teamsRes.json();
-        setTeams(Array.isArray(data) ? data : []);
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
+export default function ProjectsPage() {
+  const [projects, setProjects] = useState<ProjectListItem[] | null>(null);
+  const [teams, setTeams] = useState<TeamListItem[]>([]);
+  const [showCreate, setShowCreate] = useState(false);
+  const [filter, setFilter] = useState<number | 'all'>('all');
 
   useEffect(() => {
-    const stored = localStorage.getItem('currentUser');
-    if (stored) {
-      const user = JSON.parse(stored);
-      setCurrentUser(user);
-      fetchData(user);
-    }
-  }, [fetchData]);
+    Promise.all([api.get<ProjectListItem[]>('/api/projects'), api.get<TeamListItem[]>('/api/teams')])
+      .then(([p, t]) => {
+        setProjects(p);
+        setTeams(t);
+      })
+      .catch((e) => toast.error(errorMessage(e)));
+  }, []);
 
-  const handleCreateProject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!projectName.trim() || !selectedTeamId) return;
-
-    setIsSubmitting(true);
-    try {
-      const res = await fetch('/api/projects', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: projectName,
-          description: projectDesc,
-          team_id: Number(selectedTeamId),
-          visibility: projectVisibility,
-          created_by: currentUser.id,
-        }),
-      });
-
-      if (res.ok) {
-        setShowCreateModal(false);
-        setProjectName('');
-        setProjectDesc('');
-        setSelectedTeamId('');
-        fetchData(currentUser);
-      } else {
-        const data = await res.json().catch(() => ({ error: 'Sunucu hatası' }));
-        alert(data.error || 'Proje oluşturulamadı.');
-      }
-    } catch (err) {
-      console.error('Create project error:', err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  if (!currentUser) return <div>Yükleniyor...</div>;
+  const creatableTeams = teams.filter((t) => t.my_permissions.includes('project.create'));
+  const shown = (projects ?? []).filter((p) => filter === 'all' || p.team_id === filter);
 
   return (
-    <div className={styles.pageContainer}>
-      <div className={styles.header}>
-        <h2 className={styles.pageTitle}>Tüm Projeler</h2>
-        <button className={styles.newProjectBtn} onClick={() => setShowCreateModal(true)}>
-          <Plus size={18} />
-          Yeni Proje
-        </button>
-      </div>
+    <>
+      <TopBar title="Projeler" />
+      <div className="page-container">
+        <div className="page-header">
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button className={`btn btn-sm ${filter === 'all' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setFilter('all')}>Tümü</button>
+            {teams.map((t) => (
+              <button key={t.id} className={`btn btn-sm ${filter === t.id ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setFilter(t.id)}>{t.name}</button>
+            ))}
+          </div>
+          {creatableTeams.length > 0 && (
+            <button className="btn btn-primary" onClick={() => setShowCreate(true)}><Plus size={18} /> Yeni proje</button>
+          )}
+        </div>
 
-      <div className={styles.projectsGrid}>
-        {projects.length === 0 && (
-          <p style={{ color: 'var(--text-muted)' }}>Dahil olduğunuz bir proje bulunamadı.</p>
-        )}
-        {projects.map(project => (
-          <Link href={`/projects/${project.id}`} key={project.id} className={styles.projectCard}>
-            <div className={styles.cardHeader}>
-              <div className={styles.iconWrapper}>
-                <Folder size={24} />
-              </div>
-              {project.visibility === 'public' ? (
-                <span title="Herkese Açık (Public)"><Globe size={16} color="#94a3b8" /></span>
-              ) : (
-                <span title="Özel (Private)"><Shield size={16} color="#f59e0b" /></span>
-              )}
-            </div>
-            
-            <h4 className={styles.projectTitle}>{project.name}</h4>
-            <p className={styles.projectDesc}>
-              {project.description || 'Bu proje için henüz bir açıklama eklenmemiş.'}
+        {projects && shown.length === 0 && (
+          <div className="empty-state">
+            <div className="empty-state-icon"><FolderKanban size={32} /></div>
+            <div className="empty-state-title">Görebildiğiniz bir proje yok</div>
+            <p className="empty-state-desc">
+              {teams.length === 0 ? 'Proje oluşturmak için önce bir ekip kurun ya da bir ekibe katılın.' : 'Ekiplerinizden birinde yeni bir proje başlatın.'}
             </p>
+            {teams.length === 0 ? (
+              <Link href="/teams" className="btn btn-primary">Ekiplere git</Link>
+            ) : creatableTeams.length > 0 && (
+              <button className="btn btn-primary" onClick={() => setShowCreate(true)}><Plus size={18} /> Proje oluştur</button>
+            )}
+          </div>
+        )}
 
-            <div className={styles.cardFooter}>
-              <span className={styles.teamBadge}>
-                {project.team?.name || 'Bireysel'}
-              </span>
-              
-              <div className={styles.metaInfo}>
-                <div className={styles.metaItem} title="Proje Üyeleri">
-                  <Users size={14} />
-                  <span>{project._count?.members || 1}</span>
+        <div className={styles.projectsGrid}>
+          {shown.map((p) => {
+            const progress = p.task_count ? Math.round((p.done_count / p.task_count) * 100) : 0;
+            return (
+              <Link href={`/projects/${p.id}`} key={p.id} className={styles.projectCard}>
+                <div className={styles.cardHeader}>
+                  <div className={styles.iconWrapper}><Folder size={22} /></div>
+                  {p.visibility === 'public' ? (
+                    <span title="Ekibe açık" className="text-tertiary"><Globe size={16} /></span>
+                  ) : (
+                    <span title="Özel" style={{ color: 'var(--accent-warning)' }}><Lock size={16} /></span>
+                  )}
                 </div>
-              </div>
-            </div>
-          </Link>
-        ))}
-      </div>
-
-      {/* Create Project Modal */}
-      {showCreateModal && (
-        <div className="modal-overlay" onClick={() => setShowCreateModal(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Yeni Proje Oluştur</h3>
-              <button className="modal-close" onClick={() => setShowCreateModal(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={handleCreateProject}>
-              <div className="modal-body">
-                <div className="input-group">
-                  <label className="input-label">Ekip Seçimi</label>
-                  <select
-                    className="input"
-                    value={selectedTeamId}
-                    onChange={e => setSelectedTeamId(e.target.value)}
-                    required
-                  >
-                    <option value="">Hangi ekip için proje oluşturmak istiyorsunuz?</option>
-                    {teams.map(team => (
-                      <option key={team.id} value={team.id}>{team.name}</option>
-                    ))}
-                  </select>
+                <h4 className={styles.projectTitle}>{p.name}</h4>
+                <p className={styles.projectDesc}>{p.description || 'Açıklama eklenmemiş.'}</p>
+                <div style={{ margin: '12px 0 4px' }}>
+                  <div className="progress-bar"><div className="progress-bar-fill" style={{ width: `${progress}%` }} /></div>
+                  <span className="text-tertiary text-xs">{p.done_count}/{p.task_count} görev tamamlandı</span>
                 </div>
-                <div className="input-group">
-                  <label className="input-label">Proje Adı</label>
-                  <input
-                    type="text"
-                    className="input"
-                    placeholder="Örn: Website Redesign"
-                    value={projectName}
-                    onChange={e => setProjectName(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="input-group">
-                  <label className="input-label">Açıklama</label>
-                  <textarea
-                    className="input textarea"
-                    placeholder="Proje hakkında kısa bir açıklama..."
-                    value={projectDesc}
-                    onChange={e => setProjectDesc(e.target.value)}
-                  />
-                </div>
-                <div className="input-group">
-                  <label className="input-label">Görünürlük</label>
-                  <div className="button-group">
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${projectVisibility === 'public' ? 'btn-primary' : 'btn-ghost'}`}
-                      onClick={() => setProjectVisibility('public')}
-                      style={{ flex: 1 }}
-                    >
-                      <Globe size={16} /> Public (Ekibe Açık)
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${projectVisibility === 'private' ? 'btn-primary' : 'btn-ghost'}`}
-                      onClick={() => setProjectVisibility('private')}
-                      style={{ flex: 1 }}
-                    >
-                      <Lock size={16} /> Private (Gizli)
-                    </button>
+                <div className={styles.cardFooter}>
+                  <span className={styles.teamBadge}>{p.team.name}</span>
+                  <div className={styles.metaInfo}>
+                    <div className={styles.metaItem} title="Proje üyeleri"><Users size={14} /><span>{p._count.members}</span></div>
                   </div>
                 </div>
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={() => setShowCreateModal(false)}>İptal</button>
-                <button type="submit" className="btn btn-primary" disabled={isSubmitting || !selectedTeamId}>
-                  {isSubmitting ? 'Oluşturuluyor...' : 'Oluştur'}
-                </button>
-              </div>
-            </form>
-          </div>
+              </Link>
+            );
+          })}
         </div>
-      )}
-    </div>
+      </div>
+      {showCreate && <CreateProjectModal teams={creatableTeams} onClose={() => setShowCreate(false)} />}
+    </>
   );
 }

@@ -1,215 +1,140 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import toast from 'react-hot-toast';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Plus, Lock, Globe, Users, FolderKanban, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
+import { FolderKanban, Plus, Users } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
+import Modal from '@/app/components/ui/Modal';
+import Avatar from '@/app/components/ui/Avatar';
+import { api, errorMessage } from '@/app/lib/client/api';
+import { avatarColor } from '@/app/lib/client/format';
 import styles from './teams.module.css';
 
-// Type definitions based on new schema
-export type Team = {
+interface TeamListItem {
   id: number;
   name: string;
-  description: string;
-  color: string;
-  team_code?: string;
-  members: any[];
-  projects?: any[];
-  _count?: { projects: number };
-  createdAt: string;
-};
+  description: string | null;
+  my_role_id: number | null;
+  members: { user: { id: number; name: string }; role: { id: number; name: string } }[];
+  _count: { projects: number };
+}
 
 export default function TeamsPage() {
-  const [teamsList, setTeamsList] = useState<Team[]>([]);
-  const [filter, setFilter] = useState('all');
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newTeam, setNewTeam] = useState({ name: '', description: '' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const router = useRouter();
+  const [teams, setTeams] = useState<TeamListItem[] | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [form, setForm] = useState({ name: '', description: '' });
+  const [saving, setSaving] = useState(false);
 
-  const fetchTeams = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
-      const stored = localStorage.getItem('currentUser');
-      const user = stored ? JSON.parse(stored) : null;
-      const url = user ? `/api/teams?userId=${user.id}` : '/api/teams';
-      const res = await fetch(url, { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-            const mapped: Team[] = data.map((t: any) => ({
-              id: t.id,
-              name: t.name,
-              description: t.description || '',
-              team_code: t.team_code,
-              color: '#6366f1',      // Removed from DB, defaulting for UI
-              members: t.members?.map((m: any) => ({
-                role: m.role,
-                user: m.user,
-                joinedAt: m.joinedAt,
-              })) || [],
-              _count: t._count,
-              createdAt: t.created_at,
-            }));
-            setTeamsList(mapped);
-        }
-      }
+      setTeams(await api.get<TeamListItem[]>('/api/teams'));
     } catch (e) {
-      console.error('Fetch teams error:', e);
+      toast.error(errorMessage(e));
+      setTeams([]);
     }
   }, []);
 
   useEffect(() => {
-    fetchTeams();
-  }, [fetchTeams]);
+    load();
+  }, [load]);
 
-  const handleCreateTeam = async (e: React.FormEvent) => {
+  const create = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTeam.name.trim()) return;
-
-    setIsSubmitting(true);
-
+    setSaving(true);
     try {
-      const storedUserStr = localStorage.getItem('currentUser');
-      if (!storedUserStr) {
-        toast.error('Lütfen önce giriş yapın.');
-        return;
-      }
-      const user = JSON.parse(storedUserStr);
-
-      const res = await fetch('/api/teams', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: newTeam.name,
-          description: newTeam.description,
-          created_by: user.id,
-        }),
-      });
-
-      if (res.ok) {
-        toast.success('Ekip başarıyla oluşturuldu!');
-        setShowCreateModal(false);
-        setNewTeam({ name: '', description: '' });
-        await fetchTeams();
-      } else {
-        const data = await res.json();
-        toast.error(data.error || 'Ekip oluşturulamadı');
-      }
+      const team = await api.post<{ id: number }>('/api/teams', form);
+      toast.success('Ekip oluşturuldu');
+      router.push(`/teams/${team.id}`);
     } catch (err) {
-      console.error('Create team error:', err);
-    } finally {
-      setIsSubmitting(false);
+      toast.error(errorMessage(err));
+      setSaving(false);
     }
   };
 
-  const filteredTeams = teamsList; // All teams are now private, no need for filter
-
   return (
-    <div className={styles.pageContainer}>
-      {/* Header */}
-      <div className={styles.header}>
-        <h2 className={styles.pageTitle}>Tüm Ekiplerim</h2>
-          <button className="btn btn-primary" onClick={() => setShowCreateModal(true)}>
-            <Plus size={18} />
-            Yeni Ekip Oluştur
+    <>
+      <TopBar title="Ekiplerim" />
+      <div className="page-container">
+        <div className="page-header">
+          <p>Üyesi olduğunuz ekipler. Projeler ekiplerin içinde oluşturulur.</p>
+          <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
+            <Plus size={18} /> Yeni ekip
           </button>
         </div>
 
-        {/* Team Cards Grid */}
+        {teams && teams.length === 0 && (
+          <div className="empty-state">
+            <div className="empty-state-icon"><Users size={32} /></div>
+            <div className="empty-state-title">Henüz bir ekipte değilsiniz</div>
+            <p className="empty-state-desc">Yeni bir ekip oluşturun ya da bir ekip yöneticisinden davet bağlantısı isteyin.</p>
+            <button className="btn btn-primary" onClick={() => setShowCreate(true)}><Plus size={18} /> Ekip oluştur</button>
+          </div>
+        )}
+
         <div className={styles.teamsGrid}>
-          {filteredTeams.map((team, i) => (
-            <Link
-              key={team.id}
-              href={`/teams/${team.id}`}
-              className={`${styles.teamCard} animate-slide-up delay-${i + 1}`}
-            >
-              <div className={styles.cardHeader} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div className={styles.teamIcon} style={{ background: team.color }}>
-                  {team.name.charAt(0)}
+          {(teams ?? []).map((team) => (
+            <Link key={team.id} href={`/teams/${team.id}`} className={`${styles.teamCard} animate-slide-up`}>
+              <div className={styles.cardHeader}>
+                <div className={styles.teamIcon} style={{ background: avatarColor(team.id) }}>
+                  {team.name.charAt(0).toLocaleUpperCase('tr-TR')}
                 </div>
-                {team.team_code && (
-                  <div style={{ fontSize: '11px', background: 'var(--bg-secondary)', padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--border-color)', color: 'var(--text-color)' }}>
-                    Kod: <strong>{team.team_code}</strong>
-                  </div>
-                )}
+                <span className="badge badge-neutral">
+                  {team.members.find((m) => m.role.id === team.my_role_id)?.role.name ?? ''}
+                </span>
               </div>
-
               <h3 className={styles.teamName}>{team.name}</h3>
-              <p className={styles.teamDesc}>{team.description}</p>
-
+              <p className={styles.teamDesc}>{team.description || 'Açıklama eklenmemiş.'}</p>
               <div className={styles.cardFooter}>
                 <div className={styles.memberAvatars}>
-                  {team.members.slice(0, 4).map((member) => (
-                    <div
-                      key={member.user?.id}
-                      className={styles.memberAvatar}
-                      style={{ background: '#6366f1' }}
-                    >
-                      {member.user?.name ? member.user.name.charAt(0).toUpperCase() : 'U'}
-                    </div>
+                  {team.members.slice(0, 4).map((m) => (
+                    <span key={m.user.id} style={{ marginRight: -8 }}>
+                      <Avatar user={m.user} size={28} />
+                    </span>
                   ))}
                   {team.members.length > 4 && (
-                    <div className={`${styles.memberAvatar} ${styles.memberMore}`}>
-                      +{team.members.length - 4}
-                    </div>
+                    <div className={`${styles.memberAvatar} ${styles.memberMore}`}>+{team.members.length - 4}</div>
                   )}
                 </div>
                 <div className={styles.cardStats}>
-                  <span className={styles.cardStat}>
-                    <Users size={14} /> {team.members.length}
-                  </span>
-                  <span className={styles.cardStat}>
-                    <FolderKanban size={14} /> {team._count?.projects || 0}
-                  </span>
+                  <span className={styles.cardStat} title="Üye"><Users size={14} /> {team.members.length}</span>
+                  <span className={styles.cardStat} title="Proje"><FolderKanban size={14} /> {team._count.projects}</span>
                 </div>
               </div>
             </Link>
           ))}
         </div>
+      </div>
 
-      {/* Create Team Modal */}
-      {showCreateModal && (
-        <div className="modal-overlay" onClick={() => setShowCreateModal(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Yeni Ekip Oluştur</h3>
-              <button className="modal-close" onClick={() => setShowCreateModal(false)}>
-                <X size={18} />
+      {showCreate && (
+        <Modal
+          title="Yeni ekip"
+          onClose={() => setShowCreate(false)}
+          footer={
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>Vazgeç</button>
+              <button type="submit" form="create-team" className="btn btn-primary" disabled={saving || !form.name.trim()}>
+                {saving ? 'Oluşturuluyor...' : 'Oluştur'}
               </button>
+            </>
+          }
+        >
+          <form id="create-team" onSubmit={create} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="input-group">
+              <label className="input-label">Ekip adı</label>
+              <input className="input" placeholder="Örn: Yazılım Geliştirme" value={form.name} maxLength={80}
+                onChange={(e) => setForm({ ...form, name: e.target.value })} required autoFocus />
             </div>
-            <form onSubmit={handleCreateTeam}>
-              <div className="modal-body">
-                <div className="input-group">
-                  <label className="input-label">Ekip Adı</label>
-                  <input
-                    type="text"
-                    className="input"
-                    placeholder="Örn: Yazılım Geliştirme"
-                    value={newTeam.name}
-                    onChange={e => setNewTeam({ ...newTeam, name: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="input-group">
-                  <label className="input-label">Açıklama</label>
-                  <textarea
-                    className="input textarea"
-                    placeholder="Ekip hakkında kısa bir açıklama..."
-                    value={newTeam.description}
-                    onChange={e => setNewTeam({ ...newTeam, description: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={() => setShowCreateModal(false)}>İptal</button>
-                <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                  {isSubmitting ? 'Oluşturuluyor...' : 'Oluştur'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="input-group">
+              <label className="input-label">Açıklama</label>
+              <textarea className="input textarea" placeholder="Ekip hakkında kısa bir açıklama..." value={form.description} maxLength={500}
+                onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            </div>
+          </form>
+        </Modal>
       )}
-    </div>
+    </>
   );
 }

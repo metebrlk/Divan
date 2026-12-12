@@ -1,180 +1,168 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Bell, CheckCircle2, MessageSquare, Tag, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
+import { Bell, Check, CheckCheck, Mail, Trash2 } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
+import { api, errorMessage } from '@/app/lib/client/api';
+import { useCurrentUser } from '@/app/lib/client/user';
+import { relativeTime } from '@/app/lib/client/format';
+import { NOTIFICATION_ICONS, notificationHref, type AppNotification } from '@/app/lib/client/notifications';
 import styles from './notifications.module.css';
 
+interface PendingInvitation {
+  id: number;
+  team: { id: number; name: string };
+  project: { id: number; name: string } | null;
+  inviter: { id: number; name: string };
+  role: { id: number; name: string };
+  expires_at: string;
+}
+
 export default function NotificationsPage() {
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [filter, setFilter] = useState('unread');
-  const [notifs, setNotifs] = useState<any[]>([]);
+  const router = useRouter();
+  const { refresh } = useCurrentUser();
+  const [items, setItems] = useState<AppNotification[] | null>(null);
+  const [invites, setInvites] = useState<PendingInvitation[]>([]);
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
   useEffect(() => {
-    const u = localStorage.getItem('currentUser');
-    if (u) {
-      const parsedUser = JSON.parse(u);
-      setCurrentUser(parsedUser);
-      fetchNotifications(parsedUser.id);
-    }
+    Promise.all([api.get<AppNotification[]>('/api/notifications'), api.get<PendingInvitation[]>('/api/invitations')])
+      .then(([n, i]) => {
+        setItems(n);
+        setInvites(i);
+      })
+      .catch((err) => toast.error(errorMessage(err)));
   }, []);
 
-  const fetchNotifications = async (userId: number) => {
+  const markRead = async (n: AppNotification) => {
+    if (n.is_read) return;
+    setItems((prev) => prev?.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)) ?? prev);
+    await api.patch('/api/notifications', { notificationId: n.id }).catch(() => undefined);
+  };
+
+  const open = async (n: AppNotification) => {
+    await markRead(n);
+    const href = notificationHref(n);
+    if (href && href !== '/notifications') router.push(href);
+  };
+
+  const markAll = async () => {
     try {
-      const res = await fetch(`/api/notifications?userId=${userId}`);
-      const data = await res.json();
-      setNotifs(data);
-    } catch (e) {
-      console.error(e);
+      await api.patch('/api/notifications', { markAll: true });
+      setItems((prev) => prev?.map((x) => ({ ...x, is_read: true })) ?? prev);
+    } catch (err) {
+      toast.error(errorMessage(err));
     }
   };
 
-  const filteredNotifs = notifs.filter(n => {
-    if (filter === 'unread') return !n.is_read;
-    return true;
-  });
-
-  const markAllRead = async () => {
+  const clearRead = async () => {
     try {
-      await fetch('/api/notifications', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: currentUser?.id, markAll: true })
-      });
-      setNotifs(prev => prev.map(n => ({ ...n, is_read: true })));
-    } catch (e) {
-      console.error(e);
+      const { count } = await api.delete<{ count: number }>('/api/notifications?read=all');
+      setItems((prev) => prev?.filter((x) => !x.is_read) ?? prev);
+      toast.success(`${count} bildirim silindi`);
+    } catch (err) {
+      toast.error(errorMessage(err));
     }
   };
 
-  const markAsRead = async (notif: any) => {
-    if (notif.is_read) return;
-    
+  const remove = async (n: AppNotification) => {
     try {
-      // Hızlı (optimistic) UI güncellemesi
-      setNotifs(prev => prev.map(n => n.id === notif.id ? { ...n, is_read: true } : n));
-      await fetch('/api/notifications', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notificationId: notif.id })
-      });
-    } catch (e) {
-      console.error(e);
+      await api.delete(`/api/notifications?id=${n.id}`);
+      setItems((prev) => prev?.filter((x) => x.id !== n.id) ?? prev);
+    } catch (err) {
+      toast.error(errorMessage(err));
     }
   };
 
-  const handleRespondToInvite = async (notifId: number, invitationId: number, action: 'accept' | 'reject') => {
+  const respond = async (inv: PendingInvitation, action: 'accept' | 'reject') => {
     try {
-      const res = await fetch('/api/invitations/respond', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notifId, invitationId, action })
-      });
-      if (res.ok) {
-        setNotifs(prev => prev.map(n => n.id === notifId ? { ...n, is_read: true, action_taken: true } : n));
-        alert(action === 'accept' ? 'Ekibe başarıyla katıldınız!' : 'Daveti reddettiniz.');
+      const res = await api.post<{ teamId: number }>('/api/invitations/respond', { invitationId: inv.id, action });
+      setInvites((prev) => prev.filter((i) => i.id !== inv.id));
+      if (action === 'accept') {
+        toast.success(`${inv.team.name} ekibine katıldınız`);
+        await refresh();
+        router.push(inv.project ? `/projects/${inv.project.id}` : `/teams/${res.teamId}`);
       } else {
-        const data = await res.json();
-        alert(data.error || 'İşlem başarısız oldu.');
+        toast('Davet reddedildi');
       }
-    } catch (e) {
-      console.error(e);
-      alert('Bir hata oluştu.');
+    } catch (err) {
+      toast.error(errorMessage(err));
     }
   };
 
-  const getIcon = (type: string) => {
-    switch (type) {
-      case 'task_assigned': return <CheckCircle2 size={18} />;
-      case 'comment': return <MessageSquare size={18} />;
-      case 'mention': return <Tag size={18} />;
-      case 'team_invite': return <Users size={18} />;
-      default: return <Bell size={18} />;
-    }
-  };
-
-  const getColor = (type: string) => {
-    switch (type) {
-      case 'task_assigned': return '#6366f1';
-      case 'comment': return '#3b82f6';
-      case 'mention': return '#f59e0b';
-      case 'team_invite': return '#14b8a6';
-      default: return '#64748b';
-    }
-  };
+  const shown = (items ?? []).filter((n) => filter === 'all' || !n.is_read);
+  const unread = (items ?? []).filter((n) => !n.is_read).length;
 
   return (
     <>
       <TopBar title="Bildirimler" />
-      <div className={styles.content}>
-        <div className={styles.header}>
-          <div className={styles.filters}>
-            <button
-              className={`${styles.filterBtn} ${filter === 'all' ? styles.filterActive : ''}`}
-              onClick={() => setFilter('all')}
-            >
-              Tümü ({notifs.length})
-            </button>
-            <button
-              className={`${styles.filterBtn} ${filter === 'unread' ? styles.filterActive : ''}`}
-              onClick={() => setFilter('unread')}
-            >
-              Okunmamış ({notifs.filter(n => !n.is_read).length})
-            </button>
-          </div>
-          <button className="btn btn-secondary btn-sm" onClick={markAllRead}>
-            Tümünü okundu işaretle
-          </button>
-        </div>
-
-        <div className={styles.notifList}>
-          {filteredNotifs.map((notif) => (
-            <div
-              key={notif.id}
-              className={`${styles.notifItem} ${!notif.is_read ? styles.unread : ''}`}
-              onClick={() => markAsRead(notif)}
-              style={{ cursor: !notif.is_read ? 'pointer' : 'default' }}
-            >
-              <div className={styles.notifIcon} style={{ background: `${getColor(notif.type)}15`, color: getColor(notif.type) }}>
-                {getIcon(notif.type)}
-              </div>
-              <div className={styles.notifBody}>
-                <div className={styles.notifContent}>
-                  <p className={styles.notifMessage}>{notif.content}</p>
-                  <span className={styles.notifTime}>
-                    {new Date(notif.created_at).toLocaleString()}
-                  </span>
-                  
-                  {notif.type === 'team_invite' && notif.related_entity_type === 'invitation' && !notif.action_taken && (
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                      <button 
-                        className="btn btn-primary btn-sm" 
-                        onClick={(e) => { e.stopPropagation(); handleRespondToInvite(notif.id, notif.related_entity_id, 'accept'); }}
-                      >
-                        Kabul Et
-                      </button>
-                      <button 
-                        className="btn btn-secondary btn-sm"
-                        onClick={(e) => { e.stopPropagation(); handleRespondToInvite(notif.id, notif.related_entity_id, 'reject'); }}
-                      >
-                        Reddet
-                      </button>
-                    </div>
-                  )}
-
+      <div className="page-container" style={{ maxWidth: 820 }}>
+        {invites.length > 0 && (
+          <section className={styles.invites}>
+            <h3><Mail size={16} /> Bekleyen davetler</h3>
+            {invites.map((inv) => (
+              <div key={inv.id} className={styles.invite}>
+                <div className={styles.grow}>
+                  <strong>{inv.inviter.name}</strong> sizi <strong>{inv.team.name}</strong> ekibine
+                  {inv.project && <> (<strong>{inv.project.name}</strong> projesi)</>} &quot;{inv.role.name}&quot; olarak davet etti.
+                  <div className={styles.time}>Son geçerlilik: {relativeTime(inv.expires_at)}</div>
+                </div>
+                <div className={styles.actions}>
+                  <button className="btn btn-secondary btn-sm" onClick={() => respond(inv, 'reject')}>Reddet</button>
+                  <button className="btn btn-primary btn-sm" onClick={() => respond(inv, 'accept')}>Kabul et</button>
                 </div>
               </div>
-              {!notif.is_read && <div className={styles.unreadDot} />}
-            </div>
-          ))}
-          {filteredNotifs.length === 0 && (
-            <div className="empty-state">
-              <div className="empty-state-icon"><Bell size={32} /></div>
-              <div className="empty-state-title">Bildirim yok</div>
-              <p className="empty-state-desc">Tüm bildirimlerinizi okudunuz.</p>
-            </div>
-          )}
+            ))}
+          </section>
+        )}
+
+        <div className="page-header">
+          <div className={styles.tabs}>
+            <button className={filter === 'all' ? styles.active : ''} onClick={() => setFilter('all')}>Tümü</button>
+            <button className={filter === 'unread' ? styles.active : ''} onClick={() => setFilter('unread')}>Okunmamış ({unread})</button>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn btn-secondary btn-sm" onClick={markAll} disabled={unread === 0}>
+              <CheckCheck size={14} /> Tümünü okundu say
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={clearRead}>
+              <Trash2 size={14} /> Okunanları sil
+            </button>
+          </div>
         </div>
+
+        {items === null ? (
+          <p className="text-secondary">Yükleniyor…</p>
+        ) : shown.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-state-icon"><Bell size={32} /></div>
+            <div className="empty-state-title">{filter === 'unread' ? 'Okunmamış bildirim yok' : 'Bildirim yok'}</div>
+          </div>
+        ) : (
+          <div className={styles.list}>
+            {shown.map((n) => (
+              <div key={n.id} className={`${styles.item} ${n.is_read ? '' : styles.unread}`}>
+                <button className={styles.itemMain} onClick={() => open(n)}>
+                  <span className={styles.icon}>{NOTIFICATION_ICONS[n.type] ?? '🔔'}</span>
+                  <span className={styles.grow}>
+                    <span className={styles.content}>{n.content}</span>
+                    <span className={styles.time}>{relativeTime(n.created_at)}</span>
+                  </span>
+                </button>
+                {!n.is_read && (
+                  <button className="btn btn-ghost btn-sm" onClick={() => markRead(n)} aria-label="Okundu say">
+                    <Check size={14} />
+                  </button>
+                )}
+                <button className="btn btn-ghost btn-sm" onClick={() => remove(n)} aria-label="Sil">
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </>
   );

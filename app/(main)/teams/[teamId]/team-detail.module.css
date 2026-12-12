@@ -168,7 +168,7 @@
 
 .tableHeader {
   display: grid;
-  grid-template-columns: 1fr 180px 140px 48px;
+  grid-template-columns: 1fr 180px 120px 120px;
   padding: 12px 20px;
   font-size: 0.75rem;
   font-weight: 600;
@@ -183,7 +183,7 @@
 
 .memberRow {
   display: grid;
-  grid-template-columns: 1fr 180px 140px 48px;
+  grid-template-columns: 1fr 180px 120px 120px;
   padding: 14px 20px;
   align-items: center;
   border-bottom: 1px solid var(--border-default);
@@ -275,5 +275,51 @@
 
   .colDate {
     display: none;
+  }
+}
+
+.codeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  padding: 2px 8px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-full);
+}
+
+.codeChip:hover {
+  border-color: var(--accent-primary);
+}
+
+.rolesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.projectInfo h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 768px) {
+  .tableHeader,
+  .colDate {
+    display: none !important;
+  }
+
+  .memberRow {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .colAction {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
   }
 }

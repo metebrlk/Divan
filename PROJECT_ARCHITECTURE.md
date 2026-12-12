@@ -1,30 +1,27 @@
-# Proje Şablonu ve Mimarisi (TaskFlow / Divan)
+# Divan — Mimari ve Kurallar
 
-Bu belge, yapay zeka ajanlarının (AI Agents) projeyi hızlıca anlayabilmesi ve gereksiz token tüketimini (tüm dosyaları okuma ihtiyacını) azaltması için hazırlanmıştır.
+Bu belge, projede çalışacak kişi ve yapay zekâ ajanları için kısa bir yol haritasıdır.
 
-## 1. Teknoloji Yığını (Tech Stack)
-*   **Framework:** Next.js 16 (App Router)
-*   **Dil:** TypeScript
-*   **Hosting:** Vercel
-*   **Veritabanı ORM:** Prisma
-*   **Veritabanı:** Supabase (PostgreSQL). *Not: Geliştirme sürecinde local kullanılıyor olsa bile canlı sunucu Supabase'dir. Schema değişikliklerinde `npx prisma generate` ve `npx prisma db push` komutlarının Supabase uyumluluğuna dikkat edilmelidir.*
-*   **Stil (CSS):** Vanilla CSS Modules (`.module.css`) + Global Variables (`globals.css`)
-*   **İkonlar:** `lucide-react`
-*   **E-posta:** `nodemailer` (Ethereal test ortamı entegreli)
-*   **Realtime / Soket:** `socket.io` & `socket.io-client`
+## Teknoloji
+- Next.js 16 App Router (`proxy.ts` = eski middleware), React 19, TypeScript
+- Prisma 6 + PostgreSQL. Şema değişikliği: `npx prisma migrate dev --name <ad>` (db push kullanmayın; migration'lar `prisma/migrations` altında).
+- Stil: CSS Modules + `app/globals.css` değişkenleri. Tailwind yok.
+- İkonlar `lucide-react`, bildirim baloncukları `react-hot-toast`, sürükle-bırak `@dnd-kit/core`.
+- Yapay zekâ: `@google/genai`, model `GEMINI_MODEL` ortam değişkeninden.
+- Barındırma: Vercel + Neon. Uzun süre açık kalan bağlantı (WebSocket) ve arka plan işi yok.
 
+## Klasörler
+- `app/(main)/` oturum gerektiren sayfalar; ortak `layout.tsx` (Sidebar, MobileNav, UserProvider).
+- `app/api/` REST uç noktaları. Her route `authed()` ya da `publicRoute()` ile sarılır (`app/lib/server/api.ts`).
+- `app/lib/server/` yalnızca sunucu: `access.ts` (yetki), `auth.ts` (JWT çerez), `notify.ts`, `demo.ts`, `crypto.ts`…
+- `app/lib/client/` yalnızca istemci: `api.ts` (fetch + Türkçe hata), `user.tsx` (oturum bağlamı), `format.ts`, `types.ts`.
+- `app/lib/roles.ts` ve `validation.ts` iki tarafta ortak.
+- `app/components/` `layout/`, `ui/` (Modal, ConfirmDialog, Avatar), `projects/`, `teams/`, `auth/`.
 
-## 2. Klasör Yapısı
-*   `app/`: Next.js App Router kök dizini.
-    *   `app/(main)/`: Giriş yapmış kullanıcıların gördüğü korumalı sayfalar (Dashboard, Projeler, Ekipler, Ayarlar vb.). Ortak bir `layout.tsx` (Sidebar + TopBar) kullanır.
-    *   `app/api/`: Backend servisleri (REST API). Tüm veritabanı işlemleri burada yapılır.
-    *   `app/components/`: Yeniden kullanılabilir UI bileşenleri (`Sidebar`, `TopBar` vb.).
-    *   `app/lib/`: Yardımcı fonksiyonlar (`prisma.ts`, `email.ts` vb.).
-*   `prisma/`: Veritabanı şeması (`schema.prisma`) ve başlangıç verileri (`seed.ts`).
-*   `scripts/`: Veritabanı bakım, temizlik ve onarım betikleri (`fix_*.ts`).
-
-## 3. Temel Tasarım ve Kodlama Kuralları
-1.  **CSS Modülleri:** Tailwind kullanılmaz. Stiller modüler olarak `.module.css` dosyalarında yazılır.
-2.  **Tema Değişkenleri:** Işık ve Karanlık mod (Light/Dark theme) uyumluluğu için renkler `globals.css` içerisindeki `--bg-surface`, `--bg-secondary`, `--text-primary`, `--accent-primary` gibi CSS değişkenleriyle verilir. Kesinlikle hardcoded (örn: `#ffffff` veya `rgba()`) renk kullanılmamalıdır.
-3.  **Veritabanı İşlemleri (Prisma):** API route'larında `import { prisma } from '@/app/lib/prisma'` kullanılarak işlemler yapılır. Silme işlemleri genellikle Soft-Delete mantığıyla (`deleted_at` sütunu doldurularak) yapılır.
-4.  **Rol ve Yetkiler:** Kullanıcı yetkilendirmesi, `TeamMember` tablosundaki `Role` ilişkisi üzerinden yapılır.
+## Kurallar
+1. Kimlik yalnızca çerezdeki oturumdan gelir (`session.userId`). İstek gövdesinde ya da sorguda `userId` kabul edilmez.
+2. Erişim kontrolü `access.ts` fonksiyonlarıyla yapılır (`requireProjectPermission`, `requireTaskAccess`…). Görünmeyen kaynak 404 döner.
+3. Renkler `globals.css` değişkenleriyle verilir (`--accent-primary`, `--bg-secondary`, `--text-primary`…).
+4. `alert`/`confirm` kullanılmaz: `toast` ve `useConfirm()`.
+5. Görev ve projeler yumuşak silinir (`deleted_at`).
+6. Yeni özellik için test: yetki kuralları `tests/e2e/api.spec.ts`, saf fonksiyonlar `tests/unit`.

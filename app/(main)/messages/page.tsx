@@ -1,383 +1,360 @@
 'use client';
 
-import { useState, useEffect, useRef, Suspense } from 'react';
-import { Send, MessageSquareOff, User as UserIcon, Trash2 } from 'lucide-react';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import io, { Socket } from 'socket.io-client';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import toast from 'react-hot-toast';
+import { ArrowLeft, MessageSquare, Plus, Send, Trash2 } from 'lucide-react';
+import TopBar from '@/app/components/layout/TopBar/TopBar';
+import Modal from '@/app/components/ui/Modal';
+import Avatar from '@/app/components/ui/Avatar';
+import { useConfirm } from '@/app/components/ui/ConfirmDialog';
+import { api, errorMessage } from '@/app/lib/client/api';
+import { useCurrentUser } from '@/app/lib/client/user';
+import { formatDate, formatMessageTime, formatTime } from '@/app/lib/client/format';
+import type { TeamListItem, UserSummary } from '@/app/lib/client/types';
 import styles from './messages.module.css';
 
-function MessagesContent() {
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [users, setUsers] = useState<any[]>([]);
-  const [conversations, setConversations] = useState<any[]>([]);
-  const [activeConversation, setActiveConversation] = useState<any>(null);
-  const [messages, setMessages] = useState<any[]>([]);
-  const [inputValue, setInputValue] = useState('');
-  const [searchEmail, setSearchEmail] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
-  
-  const searchParams = useSearchParams();
-  const autoOpenUserId = searchParams.get('userId');
-  const [autoOpened, setAutoOpened] = useState(false);
-  
-  const socketRef = useRef<Socket | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+interface Message {
+  id: number;
+  conversation_id: number;
+  sender_id: number;
+  content: string;
+  sent_at: string;
+  sender: UserSummary;
+}
 
-  // 1. Get currentUser from local storage
+interface Conversation {
+  id: number;
+  is_group: boolean;
+  participants: { user: UserSummary }[];
+  messages: Message[];
+  unread_count: number;
+  last_activity: string;
+}
+
+const MESSAGE_POLL_MS = 4000;
+const LIST_POLL_MS = 15000;
+
+/** Sekme görünürken belirli aralıklarla çalışan zamanlayıcı. */
+function useVisibleInterval(callback: () => void, ms: number, enabled = true) {
+  const saved = useRef(callback);
   useEffect(() => {
-    const u = localStorage.getItem('currentUser');
-    if (u) {
-      setCurrentUser(JSON.parse(u));
+    saved.current = callback;
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    const id = setInterval(() => document.visibilityState === 'visible' && saved.current(), ms);
+    const onVisible = () => document.visibilityState === 'visible' && saved.current();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [ms, enabled]);
+}
+
+function MessagesView() {
+  const { user } = useCurrentUser();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeId = Number(searchParams.get('c')) || null;
+  const startWith = Number(searchParams.get('userId')) || null;
+
+  const [conversations, setConversations] = useState<Conversation[] | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const loadConversations = useCallback(async () => {
+    try {
+      setConversations(await api.get<Conversation[]>('/api/conversations'));
+    } catch (err) {
+      toast.error(errorMessage(err));
     }
   }, []);
 
-  // 2. Fetch users and conversations once currentUser is loaded
+  const select = useCallback((id: number | null) => router.replace(id ? `/messages?c=${id}` : '/messages', { scroll: false }), [router]);
+
   useEffect(() => {
-    if (!currentUser) return;
+    loadConversations();
+  }, [loadConversations]);
 
-    fetchUsers();
-    fetchConversations();
-
-    // Initialize Socket.io
-    const socket = io();
-    socketRef.current = socket;
-
-    socket.on('connect', () => {
-      console.log('Connected to socket server');
-      socket.emit('join_user', currentUser.id);
-    });
-
-    socket.on('new_message', (message) => {
-      setMessages((prev) => {
-        // Only append if it's not already there (prevent duplicates if we sent it)
-        const exists = prev.find(m => m.id === message.id);
-        if (exists) return prev;
-        return [...prev, message];
+  // Profil sayfasından gelen ?userId= → konuşmayı bul ya da başlat
+  useEffect(() => {
+    if (!startWith) return;
+    api
+      .post<{ id: number }>('/api/conversations', { targetUserId: startWith })
+      .then(async (c) => {
+        await loadConversations();
+        select(c.id);
+      })
+      .catch((err) => {
+        toast.error(errorMessage(err));
+        select(null);
       });
-      // Scroll to bottom
-      setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-      
-      // We should also update the conversations list to show the latest message
-      fetchConversations();
-    });
+  }, [startWith, loadConversations, select]);
 
-    return () => {
-      socket.disconnect();
-    };
-  }, [currentUser]);
-
-  // Auto-open chat when coming from team page with ?userId=X
+  // Konuşma değişince mesajları baştan yükle
   useEffect(() => {
-    if (!autoOpenUserId || !currentUser || autoOpened) return;
-    const targetId = parseInt(autoOpenUserId);
-    if (isNaN(targetId)) return;
-    
-    // Wait for conversations to load, then find or create the chat
-    const timer = setTimeout(async () => {
-      await handleStartChat(targetId);
-      setAutoOpened(true);
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [autoOpenUserId, currentUser, conversations, autoOpened]);
-
-  // VERCEL'E ÖZEL GEÇİCİ ÇÖZÜM (POLLING):
-  // NOT: Bu projeyi Vercel'den kendi fiziksel sunucunuza (VPS/EC2 vb.) taşıdığınızda
-  // aşağıdaki useEffect bloğunu (5 saniyede bir kontrol eden kısmı) SİLEBİLİRSİNİZ.
-  // Normal sunucularda yukarıdaki Socket.io (WebSocket) yapısı kusursuz çalışacağı için
-  // bu polling işlemine gerek kalmayacak ve sunucu yükü azalacaktır.
-  useEffect(() => {
-    if (!currentUser) return;
-    const interval = setInterval(() => {
-      fetchConversations();
-      if (activeConversation) {
-        fetchMessages(activeConversation.id);
-      }
-    }, 5000); // 5 saniyede bir kontrol et
-    return () => clearInterval(interval);
-  }, [currentUser, activeConversation]);
-
-  // Join conversation room when activeConversation changes
-  useEffect(() => {
-    if (activeConversation && socketRef.current) {
-      socketRef.current.emit('join_conversation', activeConversation.id);
-      fetchMessages(activeConversation.id);
-    }
-  }, [activeConversation]);
-
-  const fetchUsers = async () => {
-    try {
-      const res = await fetch(`/api/messages/contacts?userId=${currentUser?.id}`);
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        setUsers(data.filter((u: any) => u.id !== currentUser?.id));
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const fetchConversations = async () => {
-    try {
-      const res = await fetch(`/api/conversations?userId=${currentUser?.id}`);
-      const data = await res.json();
-      setConversations(data);
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const fetchMessages = async (convId: number) => {
-    try {
-      const res = await fetch(`/api/conversations/${convId}/messages`);
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        setMessages(data);
-      } else {
-        console.error('Invalid messages response:', data);
-        setMessages([]);
-      }
-      setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
-      }, 100);
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleStartChat = async (targetUserId: number) => {
-    try {
-      const res = await fetch('/api/conversations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          currentUserId: currentUser.id,
-          targetUserId: targetUserId
-        })
+    setMessages([]);
+    if (!activeId) return;
+    api
+      .get<Message[]>(`/api/conversations/${activeId}/messages`)
+      .then((list) => {
+        setMessages(list);
+        setConversations((prev) => prev?.map((c) => (c.id === activeId ? { ...c, unread_count: 0 } : c)) ?? prev);
+      })
+      .catch((err) => {
+        toast.error(errorMessage(err));
+        select(null);
       });
-      const conv = await res.json();
-      
-      // Update conversations list if new
-      if (!conversations.find(c => c.id === conv.id)) {
-        setConversations([conv, ...conversations]);
+  }, [activeId, select]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: 'end' });
+  }, [messages.length]);
+
+  const lastId = messages[messages.length - 1]?.id;
+  useVisibleInterval(
+    async () => {
+      if (!activeId) return;
+      try {
+        const fresh = await api.get<Message[]>(`/api/conversations/${activeId}/messages${lastId ? `?after=${lastId}` : ''}`);
+        if (fresh.length > 0) setMessages((prev) => [...prev, ...fresh.filter((m) => !prev.some((p) => p.id === m.id))]);
+      } catch {
+        /* geçici ağ hatası: bir sonraki turda tekrar denenir */
       }
-      setActiveConversation(conv);
-    } catch (e) {
-      console.error(e);
-    }
-  };
+    },
+    MESSAGE_POLL_MS,
+    !!activeId,
+  );
+  useVisibleInterval(loadConversations, LIST_POLL_MS);
 
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputValue.trim() || !activeConversation || !currentUser) return;
+  const active = conversations?.find((c) => c.id === activeId) ?? null;
+  const other = (c: Conversation) => c.participants.find((p) => p.user.id !== user?.id)?.user ?? c.participants[0]?.user;
 
-    const content = inputValue;
-    setInputValue('');
-
+  const send = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const content = draft.trim();
+    if (!content || !activeId) return;
+    setSending(true);
     try {
-      // Save to database
-      const res = await fetch(`/api/conversations/${activeConversation.id}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          senderId: currentUser.id,
-          content: content
-        })
-      });
-      
-      const newMessage = await res.json();
-
-      // Emit via socket
-      if (socketRef.current) {
-        socketRef.current.emit('send_message', newMessage);
-      }
-
-      // Optimistically add to local state
-      setMessages(prev => [...prev, newMessage]);
-      setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-      
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const getOtherParticipant = (conv: any) => {
-    return conv.participants.find((p: any) => p.user_id !== currentUser?.id)?.user;
-  };
-
-  const handleSearchEmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!searchEmail.trim() || !currentUser) return;
-    setIsSearching(true);
-    try {
-      const res = await fetch(`/api/messages/contacts?userId=${currentUser.id}&email=${searchEmail}`);
-      const data = await res.json();
-      if (res.ok) {
-        await fetchUsers();
-        await fetchConversations();
-        setSearchEmail('');
-        
-        // Find existing or new conversation and select it
-        const convRes = await fetch(`/api/conversations?userId=${currentUser.id}`);
-        const allConvs = await convRes.json();
-        const found = allConvs.find((c: any) => c.id === data.conversationId);
-        if (found) setActiveConversation(found);
-      } else {
-        alert(data.error || 'Kullanıcı bulunamadı.');
-      }
-    } catch (e) {
-      console.error(e);
+      const msg = await api.post<Message>(`/api/conversations/${activeId}/messages`, { content });
+      setMessages((prev) => [...prev, msg]);
+      setDraft('');
+      setConversations((prev) =>
+        prev
+          ? [{ ...prev.find((c) => c.id === activeId)!, messages: [msg], last_activity: msg.sent_at }, ...prev.filter((c) => c.id !== activeId)]
+          : prev,
+      );
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
-      setIsSearching(false);
+      setSending(false);
     }
   };
 
-  const handleDeleteConversation = async () => {
-    if (!activeConversation) return;
-    if (!confirm('Bu sohbeti tamamen silmek istediğinize emin misiniz?')) return;
+  const clear = async () => {
+    if (!active) return;
+    const ok = await confirm({
+      title: 'Sohbeti sil',
+      message: 'Mesajlar yalnızca sizin tarafınızda silinir; karşı taraf görmeye devam eder.',
+      confirmText: 'Sil',
+    });
+    if (!ok) return;
     try {
-      const res = await fetch(`/api/conversations/${activeConversation.id}`, {
-        method: 'DELETE'
-      });
-      if (res.ok) {
-        setActiveConversation(null);
-        setMessages([]);
-        fetchConversations();
-      } else {
-        alert('Sohbet silinirken bir hata oluştu.');
-      }
-    } catch (e) {
-      console.error(e);
+      await api.delete(`/api/conversations/${active.id}`);
+      setConversations((prev) => prev?.filter((c) => c.id !== active.id) ?? prev);
+      select(null);
+    } catch (err) {
+      toast.error(errorMessage(err));
     }
   };
 
-  if (!currentUser) return null;
+  const grouped = useMemo(() => {
+    const out: { day: string; items: Message[] }[] = [];
+    for (const m of messages) {
+      const day = formatDate(m.sent_at);
+      if (out[out.length - 1]?.day !== day) out.push({ day, items: [] });
+      out[out.length - 1].items.push(m);
+    }
+    return out;
+  }, [messages]);
 
   return (
-    <div className={styles.container}>
-      {/* Sidebar: Users & Conversations */}
-      <div className={styles.sidebar}>
-        <div className={styles.sidebarHeader}>
-          <h2>Mesajlar</h2>
-          <form onSubmit={handleSearchEmail} style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-            <input 
-              type="email" 
-              placeholder="Mail adresini girin..." 
-              className="input input-sm"
-              style={{ flex: 1 }}
-              value={searchEmail}
-              onChange={e => setSearchEmail(e.target.value)}
-              required
-            />
-            <button type="submit" className="btn btn-primary btn-sm" disabled={isSearching}>
-              Bul
+    <>
+      <TopBar title="Mesajlar" />
+      <div className={`${styles.layout} ${activeId ? styles.hasChat : ''}`}>
+        <aside className={styles.sidebar}>
+          <div className={styles.sidebarHeader}>
+            <h3>Sohbetler</h3>
+            <button className="btn btn-secondary btn-sm" onClick={() => setPicking(true)}>
+              <Plus size={14} /> Yeni
             </button>
-          </form>
-        </div>
-        <div className={styles.userList}>
-          {users.map(user => (
-            <div 
-              key={user.id} 
-              className={`${styles.userItem} ${activeConversation && getOtherParticipant(activeConversation)?.id === user.id ? styles.active : ''}`}
-              onClick={() => handleStartChat(user.id)}
-            >
-              <div className={styles.userAvatar}>
-                {user.name.charAt(0)}
-              </div>
-              <div className={styles.userInfo}>
-                <span className={styles.userName}>{user.name}</span>
-                <span className={styles.userStatus}>
-                  {conversations.find(c => getOtherParticipant(c)?.id === user.id)?.messages?.[0]?.content || "Yeni mesaj gönder"}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Chat Area */}
-      <div className={styles.chatArea}>
-        {activeConversation ? (
-          <>
-            <div className={styles.chatHeader}>
-              <Link href={`/users/${getOtherParticipant(activeConversation)?.id}`} style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', color: 'inherit' }}>
-                <div className={styles.userAvatar} style={{ background: '#10b981', width: '36px', height: '36px', fontSize: '1rem', cursor: 'pointer' }}>
-                  {getOtherParticipant(activeConversation)?.name.charAt(0)}
-                </div>
-                <div className={styles.chatTitle} style={{ cursor: 'pointer', transition: 'color 0.2s' }} onMouseOver={e => e.currentTarget.style.color = '#6366f1'} onMouseOut={e => e.currentTarget.style.color = 'inherit'}>
-                  {getOtherParticipant(activeConversation)?.name}
-                </div>
-              </Link>
-              <div style={{ marginLeft: 'auto' }}>
-                <button 
-                  onClick={handleDeleteConversation}
-                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '8px', display: 'flex', alignItems: 'center', borderRadius: '8px' }}
-                  title="Sohbeti Sil"
-                  onMouseOver={e => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)'}
-                  onMouseOut={e => e.currentTarget.style.backgroundColor = 'transparent'}
+          </div>
+          <div className={styles.conversations}>
+            {conversations === null && <div className={styles.placeholder}>Yükleniyor…</div>}
+            {conversations?.length === 0 && (
+              <div className={styles.placeholder}>Henüz sohbet yok. Ekip arkadaşlarınızdan birine yazın.</div>
+            )}
+            {conversations?.map((c) => {
+              const person = other(c);
+              const last = c.messages[0];
+              return (
+                <button
+                  key={c.id}
+                  className={`${styles.conversation} ${c.id === activeId ? styles.conversationActive : ''}`}
+                  onClick={() => select(c.id)}
                 >
-                  <Trash2 size={18} />
-                </button>
-              </div>
-            </div>
-            
-            <div className={styles.messageList}>
-              {messages.map(msg => {
-                const isSentByMe = msg.sender_id === currentUser.id;
-                return (
-                  <div key={msg.id} className={`${styles.messageWrapper} ${isSentByMe ? styles.sent : styles.received}`}>
-                    <div className={styles.messageBubble}>
-                      {msg.content}
+                  <Avatar user={person} size={38} />
+                  <div className={styles.conversationMain}>
+                    <div className={styles.conversationTop}>
+                      {person?.name ?? 'Sohbet'}
+                      <span>{formatMessageTime(c.last_activity)}</span>
                     </div>
-                    <div className={styles.messageTime}>
-                      {(() => {
-                        const date = new Date(msg.sent_at);
-                        const today = new Date();
-                        const isToday = date.getDate() === today.getDate() && date.getMonth() === today.getMonth() && date.getFullYear() === today.getFullYear();
-                        return isToday 
-                          ? date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
-                          : date.toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-                      })()}
+                    <div className={styles.preview}>
+                      {last ? `${last.sender_id === user?.id ? 'Siz: ' : ''}${last.content}` : 'Henüz mesaj yok'}
                     </div>
                   </div>
-                );
-              })}
-              <div ref={messagesEndRef} />
-            </div>
-
-            <form className={styles.inputArea} onSubmit={handleSendMessage}>
-              <input 
-                type="text" 
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                placeholder="Mesajınızı yazın..." 
-                className={styles.messageInput}
-              />
-              <button type="submit" className={styles.sendBtn} disabled={!inputValue.trim()}>
-                <Send size={20} />
-              </button>
-            </form>
-          </>
-        ) : (
-          <div className={styles.emptyState}>
-            <MessageSquareOff size={64} className={styles.emptyIcon} />
-            <h3>Sohbet Seçin</h3>
-            <p>Mesajlaşmaya başlamak için sol taraftan bir kişi seçin.</p>
+                  {c.unread_count > 0 && c.id !== activeId && <span className={styles.unread}>{c.unread_count}</span>}
+                </button>
+              );
+            })}
           </div>
-        )}
+        </aside>
+
+        <section className={styles.chat}>
+          {active ? (
+            <>
+              <div className={styles.chatHeader}>
+                <button className={`btn btn-ghost btn-sm ${styles.back}`} onClick={() => select(null)} aria-label="Sohbetlere dön">
+                  <ArrowLeft size={18} />
+                </button>
+                <Avatar user={other(active)} size={34} />
+                <strong>{other(active)?.name}</strong>
+                <button className="btn btn-ghost btn-sm" onClick={clear} aria-label="Sohbeti sil">
+                  <Trash2 size={16} />
+                </button>
+              </div>
+              <div className={styles.messages}>
+                {grouped.map((g) => (
+                  <div key={g.day} style={{ display: 'contents' }}>
+                    <div className={styles.day}>{g.day}</div>
+                    {g.items.map((m) => (
+                      <div key={m.id} className={`${styles.bubble} ${m.sender_id === user?.id ? styles.mine : ''}`}>
+                        {m.content}
+                        <span className={styles.time}>{formatTime(m.sent_at)}</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+                {messages.length === 0 && <div className={styles.placeholder}>İlk mesajı siz yazın.</div>}
+                <div ref={bottomRef} />
+              </div>
+              <form className={styles.composer} onSubmit={send}>
+                <textarea
+                  className="input"
+                  rows={1}
+                  placeholder="Mesaj yazın…"
+                  maxLength={4000}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      send();
+                    }
+                  }}
+                />
+                <button className="btn btn-primary" disabled={sending || !draft.trim()} aria-label="Gönder">
+                  <Send size={16} />
+                </button>
+              </form>
+            </>
+          ) : (
+            <div className={styles.placeholder}>
+              <MessageSquare size={36} />
+              Bir sohbet seçin ya da yeni bir sohbet başlatın.
+            </div>
+          )}
+        </section>
       </div>
-    </div>
+
+      {picking && user && (
+        <ContactPicker
+          currentUserId={user.id}
+          onPick={async (id) => {
+            try {
+              const c = await api.post<{ id: number }>('/api/conversations', { targetUserId: id });
+              setPicking(false);
+              await loadConversations();
+              select(c.id);
+            } catch (err) {
+              toast.error(errorMessage(err));
+            }
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
+      {confirmDialog}
+    </>
+  );
+}
+
+/** Ekip arkadaşları listesinden kişi seçimi: mesajlaşma yalnızca ortak ekibi olanlar arasında. */
+function ContactPicker({ currentUserId, onPick, onClose }: { currentUserId: number; onPick: (id: number) => void; onClose: () => void }) {
+  const [people, setPeople] = useState<(UserSummary & { teams: string[] })[] | null>(null);
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    api
+      .get<TeamListItem[]>('/api/teams')
+      .then((teams) => {
+        const map = new Map<number, UserSummary & { teams: string[] }>();
+        for (const t of teams)
+          for (const m of t.members) {
+            if (m.user.id === currentUserId) continue;
+            const entry = map.get(m.user.id) ?? { ...m.user, teams: [] };
+            entry.teams.push(t.name);
+            map.set(m.user.id, entry);
+          }
+        setPeople(Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'tr')));
+      })
+      .catch((err) => toast.error(errorMessage(err)));
+  }, [currentUserId]);
+
+  const q = query.trim().toLocaleLowerCase('tr');
+  const shown = (people ?? []).filter((p) => !q || `${p.name} ${p.email ?? ''}`.toLocaleLowerCase('tr').includes(q));
+
+  return (
+    <Modal title="Yeni sohbet" onClose={onClose}>
+      <input className="input" autoFocus placeholder="İsim ya da e-posta" value={query} onChange={(e) => setQuery(e.target.value)} style={{ marginBottom: 12 }} />
+      <div className={styles.contacts}>
+        {people === null && <p className="text-secondary text-sm">Yükleniyor…</p>}
+        {people && shown.length === 0 && (
+          <p className="text-secondary text-sm">{people.length === 0 ? 'Mesajlaşmak için önce bir ekibe katılın.' : 'Eşleşen kişi yok.'}</p>
+        )}
+        {shown.map((p) => (
+          <button key={p.id} className={styles.conversation} onClick={() => onPick(p.id)}>
+            <Avatar user={p} size={34} />
+            <div className={styles.conversationMain}>
+              <div className={styles.conversationTop}>{p.name}</div>
+              <div className={styles.preview}>{p.teams.join(', ')}</div>
+            </div>
+          </button>
+        ))}
+      </div>
+    </Modal>
   );
 }
 
 export default function MessagesPage() {
   return (
-    <Suspense fallback={null}>
-      <MessagesContent />
+    <Suspense>
+      <MessagesView />
     </Suspense>
   );
 }

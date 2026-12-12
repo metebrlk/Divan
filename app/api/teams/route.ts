@@ -1,9 +1,10 @@
 import { randomBytes } from 'crypto';
 import { prisma } from '@/app/lib/server/prisma';
 import { authed, readJson, requiredText, text } from '@/app/lib/server/api';
+import { getTeamAccess } from '@/app/lib/server/access';
 import { ROLE } from '@/app/lib/roles';
 
-export function newTeamCode() {
+function newTeamCode() {
   return 'TEAM-' + randomBytes(4).toString('hex').toUpperCase();
 }
 
@@ -25,10 +26,16 @@ export const GET = authed(async (_request, { session }) => {
     orderBy: { created_at: 'desc' },
   });
 
-  return teams.map((team) => ({
-    ...team,
-    my_role_id: team.members.find((m) => m.user_id === session.userId)?.role_id ?? null,
-  }));
+  return Promise.all(
+    teams.map(async (team) => {
+      const access = await getTeamAccess(session.userId, team.id);
+      return {
+        ...team,
+        my_role_id: access?.roleId ?? null,
+        my_permissions: access ? Array.from(access.permissions) : [],
+      };
+    }),
+  );
 });
 
 // POST /api/teams — yeni ekip; oluşturan kişi Yönetici olur

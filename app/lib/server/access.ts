@@ -78,27 +78,47 @@ export async function getProjectAccess(userId: number, projectId: number): Promi
 
   const ownerMembership = await prisma.teamMember.findUnique({
     where: { team_id_user_id: { team_id: project.team_id, user_id: userId } },
-    select: { role_id: true },
+    include: { role: roleWithPermissions },
   });
 
   if (ownerMembership?.role_id === ROLE.ADMIN) {
     return { teamId: project.team_id, roleId: ROLE.ADMIN, roleName: 'Yönetici', permissions: new Set(ALL_PERMISSIONS) };
   }
 
+  // Projeye doğrudan eklenen kişinin proje rolü, ekip rolünün önüne geçer.
   const direct = project.members[0];
   if (direct && direct.role_id !== ROLE.RESTRICTED) {
     return { teamId: project.team_id, roleId: direct.role_id, roleName: direct.role.name, permissions: permissionsOf(direct.role) };
   }
+  if (project.visibility !== 'public') return null;
 
-  if (project.visibility === 'public') {
-    const teamIds = [project.team_id, ...project.guest_teams.map((g) => g.team_id)];
-    const membership = await prisma.teamMember.findFirst({
-      where: { user_id: userId, team_id: { in: teamIds }, role_id: { not: ROLE.RESTRICTED }, team: { deleted_at: null } },
-      select: { team_id: true },
-    });
-    if (membership) {
-      return { teamId: project.team_id, roleId: ROLE.VIEWER, roleName: 'İzleyici', permissions: new Set() };
+  // Açık projede sahip ekibin üyeleri ekip rolleriyle çalışır.
+  if (ownerMembership && ownerMembership.role_id !== ROLE.RESTRICTED) {
+    return {
+      teamId: project.team_id,
+      roleId: ownerMembership.role_id,
+      roleName: ownerMembership.role.name,
+      permissions: permissionsOf(ownerMembership.role),
+    };
+  }
+
+  // Misafir ekiplerin üyeleri en fazla "Üye" yetkisiyle katılır.
+  const guest = await prisma.teamMember.findFirst({
+    where: {
+      user_id: userId,
+      team_id: { in: project.guest_teams.map((g) => g.team_id) },
+      role_id: { not: ROLE.RESTRICTED },
+      team: { deleted_at: null },
+    },
+    include: { role: roleWithPermissions },
+    orderBy: { role_id: 'asc' },
+  });
+  if (guest) {
+    if (guest.role_id === ROLE.ADMIN || guest.role_id === ROLE.MANAGER) {
+      const member = await prisma.role.findUniqueOrThrow({ where: { id: ROLE.MEMBER }, ...roleWithPermissions });
+      return { teamId: project.team_id, roleId: ROLE.MEMBER, roleName: member.name, permissions: permissionsOf(member) };
     }
+    return { teamId: project.team_id, roleId: guest.role_id, roleName: guest.role.name, permissions: permissionsOf(guest.role) };
   }
 
   return null;

@@ -1,13 +1,18 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
 import { GoogleGenAI, Type, Schema } from '@google/genai';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { meetingId, userId } = body;
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const userId = authUser.userId;
 
-    if (!meetingId || !userId) {
+    const body = await request.json();
+    const { meetingId } = body;
+
+    if (!meetingId) {
       return NextResponse.json({ error: 'Eksik parametre' }, { status: 400 });
     }
 

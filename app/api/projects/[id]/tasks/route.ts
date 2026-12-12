@@ -1,18 +1,19 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 import { sendTaskAssignmentEmail } from '@/app/lib/email';
 import { hasProjectPermission } from '@/app/lib/permissions';
 
-// GET /api/projects/[id]/tasks?userId=X — Fetch all tasks for a specific project
+// GET /api/projects/[id]/tasks — Fetch all tasks for a specific project
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     const projectId = Number(id);
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
 
-    if (!projectId || !userId) return NextResponse.json({ error: 'Geçersiz istek' }, { status: 400 });
-    const uId = Number(userId);
+    if (!projectId) return NextResponse.json({ error: 'Geçersiz istek' }, { status: 400 });
+    const uId = authUser.userId;
 
     // Yetki kontrolü (Proje var mı, public mi, üye mi veya ekipte mi?)
     const project = await prisma.project.findUnique({
@@ -57,13 +58,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const projectId = Number(id);
     if (!projectId) return NextResponse.json({ error: 'Geçersiz proje ID' }, { status: 400 });
 
-    const body = await request.json();
-    const { title, description, assignees, assigned_teams, status, priority, due_date, created_by } = body;
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const uId = authUser.userId;
 
-    if (!title || !created_by) {
-      return NextResponse.json({ error: 'Başlık ve oluşturan kişi zorunludur' }, { status: 400 });
+    const body = await request.json();
+    const { title, description, assignees, assigned_teams, status, priority, due_date } = body;
+
+    if (!title) {
+      return NextResponse.json({ error: 'Başlık zorunludur' }, { status: 400 });
     }
-    const uId = Number(created_by);
 
     const project = await prisma.project.findUnique({
       where: { id: projectId },

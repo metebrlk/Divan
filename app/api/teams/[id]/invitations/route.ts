@@ -1,19 +1,27 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { hasTeamPermission } from '@/app/lib/permissions';
 import { sendInvitationEmail } from '@/app/lib/email';
 import crypto from 'crypto';
-
-const prisma = new PrismaClient();
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     const teamId = Number(id);
-    const body = await request.json();
-    const { invitedUserId, invitedBy, roleId } = body;
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const invitedBy = authUser.userId;
 
-    if (!teamId || !invitedUserId || !invitedBy || !roleId) {
-      return NextResponse.json({ error: 'Eksik bilgi (teamId, invitedUserId, invitedBy, roleId)' }, { status: 400 });
+    const body = await request.json();
+    const { invitedUserId, roleId } = body;
+
+    if (!teamId || !invitedUserId || !roleId) {
+      return NextResponse.json({ error: 'Eksik bilgi (teamId, invitedUserId, roleId)' }, { status: 400 });
+    }
+
+    if (!(await hasTeamPermission(invitedBy, teamId, 'member.invite'))) {
+      return NextResponse.json({ error: 'Bu ekibe davet gönderme yetkiniz yok' }, { status: 403 });
     }
 
     // 1. Ekip ve davet eden kişi bilgilerini al

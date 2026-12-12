@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 import { hasProjectPermission } from '@/app/lib/permissions';
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -65,10 +66,10 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   try {
     const { id } = await params;
     const projectId = Number(id);
-    const url = new URL(request.url);
-    const currentUserId = url.searchParams.get('current_user_id');
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
 
-    if (!projectId || !currentUserId) {
+    if (!projectId) {
       return NextResponse.json({ error: 'Geçersiz istek' }, { status: 400 });
     }
 
@@ -80,7 +81,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       return NextResponse.json({ error: 'Proje bulunamadı' }, { status: 404 });
     }
 
-    const cId = Number(currentUserId);
+    const cId = authUser.userId;
     const hasPerm = await hasProjectPermission(cId, projectId, 'project.delete');
     
     if (!hasPerm && project.created_by !== cId) {

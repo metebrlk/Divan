@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { hasProjectPermission } from '@/app/lib/permissions';
 
 // GET /api/projects/[id]/labels — Fetch labels for a project
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -26,6 +28,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const projectId = Number(id);
     if (!projectId) return NextResponse.json({ error: 'Geçersiz proje ID' }, { status: 400 });
+
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    if (!(await hasProjectPermission(authUser.userId, projectId, 'task.update'))) {
+      return NextResponse.json({ error: 'Bu projede etiket oluşturma yetkiniz yok' }, { status: 403 });
+    }
 
     const body = await request.json();
     const { name, color } = body;

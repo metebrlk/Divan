@@ -1,21 +1,19 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const userId = authUser.userId;
     const params = await context.params;
     const projectId = parseInt(params.id);
-
-    if (!userId) {
-      return NextResponse.json({ error: 'Eksik parametre' }, { status: 400 });
-    }
 
     const projectMember = await prisma.projectMember.findFirst({
       where: {
         project_id: projectId,
-        user_id: parseInt(userId)
+        user_id: userId
       }
     });
 

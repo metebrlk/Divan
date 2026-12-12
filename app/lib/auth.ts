@@ -76,3 +76,10 @@ export function getAuthCookieHeader(token: string): string {
 export function getClearAuthCookieHeader(): string {
   return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 }
+
+/**
+ * Oturum yoksa döndürülecek standart 401 yanıtı
+ */
+export function unauthorizedResponse() {
+  return Response.json({ error: 'Oturum açmanız gerekiyor' }, { status: 401 });
+}

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 
 export async function GET(request: Request, context: { params: Promise<{ userId: string }> | { userId: string } }) {
   try {
-    const { searchParams } = new URL(request.url);
-    const currentUserIdStr = searchParams.get('currentUserId');
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
     
     // In Next.js 15+, params is a Promise. We'll handle both.
     const resolvedParams = await context.params;
@@ -24,8 +25,8 @@ export async function GET(request: Request, context: { params: Promise<{ userId:
 
     // Get mutual teams
     let mutualTeams: any[] = [];
-    if (currentUserIdStr) {
-      const currentUserId = parseInt(currentUserIdStr);
+    {
+      const currentUserId = authUser.userId;
       
       const currentUserTeams = await prisma.teamMember.findMany({
         where: { user_id: currentUserId },

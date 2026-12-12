@@ -1,22 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
-
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
-    }
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const userId = authUser.userId;
 
     const conversations = await prisma.conversation.findMany({
       where: {
         participants: {
           some: {
-            user_id: parseInt(userId),
+            user_id: userId,
           },
         },
       },
@@ -53,11 +49,18 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { currentUserId, targetUserId } = body;
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const currentUserId = authUser.userId;
 
-    if (!currentUserId || !targetUserId) {
+    const body = await request.json();
+    const targetUserId = Number(body.targetUserId);
+
+    if (!targetUserId) {
       return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
+    }
+    if (targetUserId === currentUserId) {
+      return NextResponse.json({ error: 'Kendinizle konuşma başlatamazsınız' }, { status: 400 });
     }
 
     // Check if conversation already exists between these two users

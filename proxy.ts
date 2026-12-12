@@ -20,6 +20,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Cron endpoint'leri çerez yerine CRON_SECRET ile korunur (bkz. app/api/cron/*)
+  if (pathname.startsWith('/api/cron/')) {
+    return NextResponse.next();
+  }
+
   // Statik dosyalara (_next, favicon, logo vb.) izin ver
   if (
     pathname.startsWith('/_next') ||

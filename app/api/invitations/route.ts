@@ -1,16 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { hasTeamPermission, hasProjectPermission } from '@/app/lib/permissions';
 import crypto from 'crypto';
-
-const prisma = new PrismaClient();
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { teamId, projectId, invitedBy, roleId, maxUses } = body;
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const invitedBy = authUser.userId;
 
-    if (!teamId || !invitedBy || !roleId) {
+    const body = await request.json();
+    const { teamId, projectId, roleId, maxUses } = body;
+
+    if (!teamId || !roleId) {
       return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
+    }
+
+    // Davet bağlantısı oluşturmak için ekipte (veya projede) member.invite yetkisi gerekir
+    const canInvite =
+      (await hasTeamPermission(invitedBy, parseInt(teamId), 'member.invite')) ||
+      (projectId ? await hasProjectPermission(invitedBy, parseInt(projectId), 'member.invite') : false);
+    if (!canInvite) {
+      return NextResponse.json({ error: 'Davet oluşturma yetkiniz yok' }, { status: 403 });
     }
 
     // Generate a unique token
@@ -25,7 +37,7 @@ export async function POST(request: NextRequest) {
       data: {
         team_id: parseInt(teamId),
         project_id: projectId ? parseInt(projectId) : null,
-        invited_by: parseInt(invitedBy),
+        invited_by: invitedBy,
         role_id: parseInt(roleId),
         max_uses: maxUses ? parseInt(maxUses) : 1,
         token,

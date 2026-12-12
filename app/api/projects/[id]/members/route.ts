@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 import { hasProjectPermission } from '@/app/lib/permissions';
 
 // GET: Fetch team members and their project-specific roles
@@ -104,10 +105,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     
     if (!projectId) return NextResponse.json({ error: 'Geçersiz proje ID' }, { status: 400 });
 
-    const body = await request.json();
-    const { user_id, role_id, current_user_id } = body;
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const current_user_id = authUser.userId;
 
-    if (!user_id || !role_id || !current_user_id) {
+    const body = await request.json();
+    const { user_id, role_id } = body;
+
+    if (!user_id || !role_id) {
       return NextResponse.json({ error: 'Eksik parametreler' }, { status: 400 });
     }
 
@@ -186,11 +191,13 @@ export async function DELETE(
   try {
     const { id } = await params;
     const projectId = Number(id);
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const currentUserId = authUser.userId;
     const url = new URL(request.url);
     const targetUserId = url.searchParams.get('target_user_id');
-    const currentUserId = url.searchParams.get('current_user_id');
 
-    if (!targetUserId || !currentUserId) {
+    if (!targetUserId) {
       return NextResponse.json({ error: 'Eksik parametreler' }, { status: 400 });
     }
 

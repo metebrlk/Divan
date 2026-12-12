@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 
 // GET /api/attachments?entity_type=X&entity_id=Y
 export async function GET(request: Request) {
@@ -33,10 +34,13 @@ export async function GET(request: Request) {
 // POST /api/attachments
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { entity_type, entity_id, file_url, uploaded_by } = body;
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
 
-    if (!entity_type || !entity_id || !file_url || !uploaded_by) {
+    const body = await request.json();
+    const { entity_type, entity_id, file_url } = body;
+
+    if (!entity_type || !entity_id || !file_url) {
       return NextResponse.json({ error: 'Gerekli alanlar eksik' }, { status: 400 });
     }
 
@@ -45,7 +49,7 @@ export async function POST(request: Request) {
         entity_type,
         entity_id: Number(entity_id),
         file_url,
-        uploaded_by: Number(uploaded_by)
+        uploaded_by: authUser.userId
       },
       include: {
         uploader: { select: { id: true, name: true } }

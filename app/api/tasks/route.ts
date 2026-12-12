@@ -1,21 +1,21 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { hasProjectPermission } from '@/app/lib/permissions';
 
-// GET /api/tasks?projectId=X or ?userId=X — Fetch tasks
+// GET /api/tasks — oturumdaki kullanıcıya atanmış görevler (?projectId=X ile tek projeye daraltılabilir)
 export async function GET(request: Request) {
   try {
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get('projectId');
-    const userId = searchParams.get('userId');
-
-    if (!projectId && !userId) {
-      return NextResponse.json({ error: 'projectId or userId is required' }, { status: 400 });
-    }
 
     const where: any = { deleted_at: null, project: { deleted_at: null } };
     if (projectId) where.project_id = parseInt(projectId);
-    if (userId) {
-      const uId = parseInt(userId);
+    {
+      const uId = authUser.userId;
       where.OR = [
         { assignees: { some: { user_id: uId } } },
         { assigned_teams: { some: { team: { members: { some: { user_id: uId } } } } } }
@@ -46,10 +46,17 @@ export async function GET(request: Request) {
 // POST /api/tasks — Create a new task
 export async function POST(request: Request) {
   try {
-    const { project_id, title, description, status, priority, due_date, assignees, assigned_teams, created_by, parent_task_id } = await request.json();
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
 
-    if (!project_id || !title || !created_by) {
-      return NextResponse.json({ error: 'project_id, title, and created_by are required.' }, { status: 400 });
+    const { project_id, title, description, status, priority, due_date, assignees, assigned_teams, parent_task_id } = await request.json();
+
+    if (!project_id || !title) {
+      return NextResponse.json({ error: 'project_id and title are required.' }, { status: 400 });
+    }
+
+    if (!(await hasProjectPermission(authUser.userId, parseInt(project_id), 'task.create'))) {
+      return NextResponse.json({ error: 'Bu projede görev oluşturma yetkiniz yok' }, { status: 403 });
     }
 
     const task = await prisma.task.create({
@@ -60,7 +67,7 @@ export async function POST(request: Request) {
         status: status || 'todo',
         priority: priority || null,
         due_date: due_date ? new Date(due_date) : null,
-        created_by: parseInt(created_by),
+        created_by: authUser.userId,
         parent_task_id: parent_task_id ? parseInt(parent_task_id) : null,
         assignees: assignees && assignees.length > 0 ? {
           create: assignees.map((id: number) => ({ user_id: id }))

@@ -1,20 +1,17 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { hasProjectPermission } from '@/app/lib/permissions';
 import { sendMeetingInviteEmail } from '@/app/lib/email';
 
 export const dynamic = 'force-dynamic';
 
-const prisma = new PrismaClient();
-
 // GET: Kullanıcının dahil olduğu (kendi oluşturduğu veya katılımcı olduğu) tüm toplantıları getir
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const userId = Number(searchParams.get('userId'));
-
-    if (!userId) {
-      return NextResponse.json({ error: 'userId is required' }, { status: 400 });
-    }
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const userId = authUser.userId;
 
     const meetings = await prisma.meeting.findMany({
       where: {
@@ -57,11 +54,30 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { title, description, date, project_ids = [], team_ids = [], created_by, notify_only_managers } = body;
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const created_by = authUser.userId;
 
-    if (!title || !date || !created_by || (project_ids.length === 0 && team_ids.length === 0)) {
+    const body = await request.json();
+    const { title, description, date, project_ids = [], team_ids = [], notify_only_managers } = body;
+
+    if (!title || !date || (project_ids.length === 0 && team_ids.length === 0)) {
       return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
+    }
+
+    // Kullanıcı yalnızca üyesi olduğu ekipler ve erişebildiği projeler için toplantı açabilir
+    for (const teamId of team_ids) {
+      const membership = await prisma.teamMember.findUnique({
+        where: { team_id_user_id: { team_id: Number(teamId), user_id: created_by } }
+      });
+      if (!membership) {
+        return NextResponse.json({ error: 'Üyesi olmadığınız bir ekip için toplantı oluşturamazsınız' }, { status: 403 });
+      }
+    }
+    for (const projectId of project_ids) {
+      if (!(await hasProjectPermission(created_by, Number(projectId), 'project.view'))) {
+        return NextResponse.json({ error: 'Erişiminiz olmayan bir proje için toplantı oluşturamazsınız' }, { status: 403 });
+      }
     }
 
     // Since we support multiple projects/teams now, any authorization check for project creation
@@ -191,11 +207,22 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
     if (!id) {
       return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+    }
+
+    const meeting = await prisma.meeting.findUnique({ where: { id: parseInt(id) } });
+    if (!meeting) {
+      return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
+    }
+    if (meeting.created_by !== authUser.userId) {
+      return NextResponse.json({ error: 'Not authorized to delete this meeting' }, { status: 403 });
     }
 
     await prisma.meeting.delete({

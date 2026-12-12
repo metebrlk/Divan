@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -7,6 +8,15 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const conversationId = parseInt(id);
     if (isNaN(conversationId)) {
       return NextResponse.json({ error: 'Geçersiz konuşma ID' }, { status: 400 });
+    }
+
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const participant = await prisma.conversationParticipant.findFirst({
+      where: { conversation_id: conversationId, user_id: authUser.userId },
+    });
+    if (!participant) {
+      return NextResponse.json({ error: 'Bu konuşmaya erişiminiz yok' }, { status: 403 });
     }
 
     // First delete all messages in the conversation to avoid foreign key constraints

@@ -1,17 +1,20 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 
 export async function GET(request: Request) {
   try {
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
     const query = searchParams.get('q');
 
-    if (!userId || !query || query.length < 2) {
+    if (!query || query.length < 2) {
       return NextResponse.json([]);
     }
 
-    const uId = parseInt(userId);
+    const uId = authUser.userId;
     const searchTerm = query.toLowerCase();
 
     // 1. Get user's teams to determine access
@@ -34,11 +37,17 @@ export async function GET(request: Request) {
     const [projects, tasks, users] = await Promise.all([
       // PROJECTS
       prisma.project.findMany({
+        // Not: erişim koşulu (projectWhereClause.OR) ile arama koşulu ayrı tutulmalı;
+        // ikisi aynı nesnede OR olarak yayılırsa erişim filtresi ezilir.
         where: {
-          ...projectWhereClause,
-          OR: [
-            { name: { contains: searchTerm, mode: 'insensitive' } },
-            { description: { contains: searchTerm, mode: 'insensitive' } }
+          AND: [
+            projectWhereClause,
+            {
+              OR: [
+                { name: { contains: searchTerm, mode: 'insensitive' } },
+                { description: { contains: searchTerm, mode: 'insensitive' } }
+              ]
+            }
           ]
         } as any,
         take: 5,

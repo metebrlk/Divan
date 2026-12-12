@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 
 // GET /api/projects/[id]/activities?days=7
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -11,14 +12,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const { searchParams } = new URL(request.url);
     const daysParam = searchParams.get('days') || '7'; // Varsayılan 7 günlük rapor
     const days = Number(daysParam);
-    const userId = searchParams.get('userId');
 
-    if (!userId) {
-      return NextResponse.json({ error: 'Kullanıcı kimliği eksik' }, { status: 400 });
-    }
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const userId = authUser.userId;
 
     const membership = await prisma.projectMember.findFirst({
-      where: { project_id: projectId, user_id: Number(userId), role_id: 1 } // Sadece Yönetici
+      where: { project_id: projectId, user_id: userId, role_id: 1 } // Sadece Yönetici
     });
 
     if (!membership) {

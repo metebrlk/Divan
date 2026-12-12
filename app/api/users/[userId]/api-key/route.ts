@@ -1,5 +1,16 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+
+// API anahtarı yalnızca sahibi tarafından görüntülenebilir / değiştirilebilir
+async function authorizeOwner(request: Request, userId: string) {
+  const authUser = await getUserFromRequest(request);
+  if (!authUser) return unauthorizedResponse();
+  if (authUser.userId !== Number(userId)) {
+    return Response.json({ error: 'Bu işlem için yetkiniz yok' }, { status: 403 });
+  }
+  return null;
+}
 
 export async function GET(request: Request, { params }: { params: Promise<{ userId: string }> }) {
   try {
@@ -7,6 +18,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
     if (!userId) {
       return NextResponse.json({ error: 'Eksik bilgi' }, { status: 400 });
     }
+
+    const denied = await authorizeOwner(request, userId);
+    if (denied) return denied;
 
     const user = await prisma.user.findUnique({
       where: { id: Number(userId) },
@@ -37,6 +51,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
 export async function POST(request: Request, { params }: { params: Promise<{ userId: string }> }) {
   try {
     const { userId } = await params;
+
+    const denied = await authorizeOwner(request, userId);
+    if (denied) return denied;
+
     const body = await request.json();
     const { apiKey } = body;
 

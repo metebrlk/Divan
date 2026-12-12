@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/app/lib/prisma';
+import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
 
-const prisma = new PrismaClient();
+async function isParticipant(conversationId: number, userId: number) {
+  const participant = await prisma.conversationParticipant.findFirst({
+    where: { conversation_id: conversationId, user_id: userId },
+  });
+  return !!participant;
+}
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -10,6 +16,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     if (isNaN(conversationId)) {
       return NextResponse.json({ error: 'Invalid conversation ID' }, { status: 400 });
+    }
+
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    if (!(await isParticipant(conversationId, authUser.userId))) {
+      return NextResponse.json({ error: 'Bu konuşmaya erişiminiz yok' }, { status: 403 });
     }
 
     const messages = await prisma.message.findMany({
@@ -41,17 +53,24 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     const { id } = await params;
     const conversationId = parseInt(id);
-    const body = await request.json();
-    const { senderId, content } = body;
+    const authUser = await getUserFromRequest(request);
+    if (!authUser) return unauthorizedResponse();
+    const senderId = authUser.userId;
 
-    if (isNaN(conversationId) || !senderId || !content) {
+    const body = await request.json();
+    const { content } = body;
+
+    if (isNaN(conversationId) || !content) {
       return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
+    }
+    if (!(await isParticipant(conversationId, senderId))) {
+      return NextResponse.json({ error: 'Bu konuşmaya erişiminiz yok' }, { status: 403 });
     }
 
     const newMessage = await prisma.message.create({
       data: {
         conversation_id: conversationId,
-        sender_id: parseInt(senderId),
+        sender_id: senderId,
         content,
       },
       include: {
@@ -73,7 +92,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     if (conv) {
       for (const p of conv.participants) {
-        if (p.user_id !== parseInt(senderId)) {
+        if (p.user_id !== senderId) {
           const existingNotif = await prisma.notification.findFirst({
             where: {
               user_id: p.user_id,

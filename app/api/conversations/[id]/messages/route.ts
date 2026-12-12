@@ -1,128 +1,68 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, optionalId, readJson, requiredText, toId } from '@/app/lib/server/api';
+import { requireParticipant } from '@/app/lib/server/conversations';
+import { notify } from '@/app/lib/server/notify';
 
-async function isParticipant(conversationId: number, userId: number) {
-  const participant = await prisma.conversationParticipant.findFirst({
-    where: { conversation_id: conversationId, user_id: userId },
+type Params = { id: string };
+const senderSelect = { select: { id: true, name: true, email: true } } as const;
+
+// GET /api/conversations/[id]/messages[?after=ID] — mesajlar; `after` ile yalnızca yeniler (polling)
+export const GET = authed<Params>(async (request, { session, params }) => {
+  const conversationId = toId(params.id, 'konuşma ID');
+  const me = await requireParticipant(conversationId, session.userId);
+  const after = optionalId(new URL(request.url).searchParams.get('after'), 'mesaj');
+
+  const messages = await prisma.message.findMany({
+    where: {
+      conversation_id: conversationId,
+      ...(after && { id: { gt: after } }),
+      ...(me.cleared_at && { sent_at: { gt: me.cleared_at } }),
+    },
+    include: { sender: senderSelect },
+    orderBy: { sent_at: 'asc' },
+    take: after ? undefined : 500,
   });
-  return !!participant;
-}
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params;
-    const conversationId = parseInt(id);
+  await prisma.message.updateMany({
+    where: { conversation_id: conversationId, sender_id: { not: session.userId }, is_read: false },
+    data: { is_read: true },
+  });
+  // Bu sohbete ait okunmamış "yeni mesaj" bildirimleri de okunmuş sayılır
+  await prisma.notification.updateMany({
+    where: { user_id: session.userId, type: 'new_message', related_entity_id: conversationId, is_read: false },
+    data: { is_read: true },
+  });
+  return messages;
+});
 
-    if (isNaN(conversationId)) {
-      return NextResponse.json({ error: 'Invalid conversation ID' }, { status: 400 });
-    }
+// POST /api/conversations/[id]/messages — mesaj gönder
+export const POST = authed<Params>(async (request, { session, params }) => {
+  const conversationId = toId(params.id, 'konuşma ID');
+  await requireParticipant(conversationId, session.userId);
+  const content = requiredText((await readJson(request)).content, 'Mesaj', 4000);
 
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-    if (!(await isParticipant(conversationId, authUser.userId))) {
-      return NextResponse.json({ error: 'Bu konuşmaya erişiminiz yok' }, { status: 403 });
-    }
+  const message = await prisma.message.create({
+    data: { conversation_id: conversationId, sender_id: session.userId, content },
+    include: { sender: senderSelect },
+  });
 
-    const messages = await prisma.message.findMany({
-      where: {
-        conversation_id: conversationId,
-      },
-      include: {
-        sender: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-      },
-      orderBy: {
-        sent_at: 'asc',
-      },
+  const others = await prisma.conversationParticipant.findMany({
+    where: { conversation_id: conversationId, user_id: { not: session.userId } },
+    select: { user_id: true },
+  });
+  // Aynı sohbet için okunmamış bir bildirim zaten varsa yenisi oluşturulmaz
+  for (const { user_id } of others) {
+    const pending = await prisma.notification.findFirst({
+      where: { user_id, type: 'new_message', related_entity_id: conversationId, is_read: false },
     });
-
-    return NextResponse.json(messages);
-  } catch (error) {
-    console.error('Error fetching messages:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    if (!pending) {
+      await notify([user_id], {
+        content: `${session.name} size yeni bir mesaj gönderdi.`,
+        type: 'new_message',
+        entityType: 'conversation',
+        entityId: conversationId,
+      });
+    }
   }
-}
-
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params;
-    const conversationId = parseInt(id);
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-    const senderId = authUser.userId;
-
-    const body = await request.json();
-    const { content } = body;
-
-    if (isNaN(conversationId) || !content) {
-      return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
-    }
-    if (!(await isParticipant(conversationId, senderId))) {
-      return NextResponse.json({ error: 'Bu konuşmaya erişiminiz yok' }, { status: 403 });
-    }
-
-    const newMessage = await prisma.message.create({
-      data: {
-        conversation_id: conversationId,
-        sender_id: senderId,
-        content,
-      },
-      include: {
-        sender: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-      },
-    });
-
-    // Handle Notifications (Debounced)
-    const conv = await prisma.conversation.findUnique({
-      where: { id: conversationId },
-      include: { participants: true }
-    });
-
-    if (conv) {
-      for (const p of conv.participants) {
-        if (p.user_id !== senderId) {
-          const existingNotif = await prisma.notification.findFirst({
-            where: {
-              user_id: p.user_id,
-              type: 'new_message',
-              related_entity_id: conversationId,
-              is_read: false
-            }
-          });
-
-          if (!existingNotif) {
-            await prisma.notification.create({
-              data: {
-                user_id: p.user_id,
-                content: `${newMessage.sender.name} size yeni bir mesaj gönderdi.`,
-                type: 'new_message',
-                related_entity_type: 'conversation',
-                related_entity_id: conversationId,
-                email_sent: true
-              }
-            });
-          }
-        }
-      }
-    }
-
-    // Update conversation's updated_at (Wait, Conversation has created_at, but we can just use the latest message sent_at for ordering)
-    
-    return NextResponse.json(newMessage, { status: 201 });
-  } catch (error) {
-    console.error('Error sending message:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
-}
+  return Response.json(message, { status: 201 });
+});

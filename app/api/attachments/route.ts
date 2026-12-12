@@ -1,64 +1,54 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, badRequest, forbidden, notFound, oneOf, readJson, requiredText, toId } from '@/app/lib/server/api';
+import { requireTaskAccess } from '@/app/lib/server/access';
 
-// GET /api/attachments?entity_type=X&entity_id=Y
-export async function GET(request: Request) {
+// Ekler dosya değil bağlantıdır (Drive, Figma, GitHub vb.); depolama gerektirmez.
+// Şimdilik yalnızca görevlere eklenebilir.
+
+function parseUrl(value: unknown) {
+  const raw = requiredText(value, 'Bağlantı', 2000);
   try {
-    const { searchParams } = new URL(request.url);
-    const entity_type = searchParams.get('entity_type');
-    const entity_id = searchParams.get('entity_id');
-
-    if (!entity_type || !entity_id) {
-      return NextResponse.json({ error: 'entity_type ve entity_id zorunludur' }, { status: 400 });
-    }
-
-    const attachments = await prisma.attachment.findMany({
-      where: {
-        entity_type,
-        entity_id: Number(entity_id)
-      },
-      include: {
-        uploader: { select: { id: true, name: true } }
-      },
-      orderBy: { uploaded_at: 'desc' }
-    });
-
-    return NextResponse.json(attachments);
-  } catch (error) {
-    console.error('Ekleri getirirken hata:', error);
-    return NextResponse.json({ error: 'Sunucu hatası' }, { status: 500 });
+    const url = new URL(raw);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error();
+    return url.toString();
+  } catch {
+    throw badRequest('Bağlantı http:// ya da https:// ile başlayan geçerli bir adres olmalı.');
   }
 }
 
-// POST /api/attachments
-export async function POST(request: Request) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
+// GET /api/attachments?entity_type=task&entity_id=X
+export const GET = authed(async (request, { session }) => {
+  const params = new URL(request.url).searchParams;
+  oneOf(params.get('entity_type'), ['task'] as const, 'ek türü');
+  const { task } = await requireTaskAccess(session.userId, toId(params.get('entity_id'), 'görev'));
+  return prisma.attachment.findMany({
+    where: { entity_type: 'task', entity_id: task.id },
+    include: { uploader: { select: { id: true, name: true } } },
+    orderBy: { uploaded_at: 'desc' },
+  });
+});
 
-    const body = await request.json();
-    const { entity_type, entity_id, file_url } = body;
+// POST /api/attachments — { entity_type: 'task', entity_id, file_url }
+export const POST = authed(async (request, { session }) => {
+  const body = await readJson(request);
+  oneOf(body.entity_type, ['task'] as const, 'ek türü');
+  const { task, access } = await requireTaskAccess(session.userId, toId(body.entity_id, 'görev'));
+  if (!access.permissions.has('attachment.upload')) throw forbidden('Bu göreve bağlantı ekleme yetkiniz yok.');
 
-    if (!entity_type || !entity_id || !file_url) {
-      return NextResponse.json({ error: 'Gerekli alanlar eksik' }, { status: 400 });
-    }
+  const attachment = await prisma.attachment.create({
+    data: { entity_type: 'task', entity_id: task.id, file_url: parseUrl(body.file_url), uploaded_by: session.userId },
+    include: { uploader: { select: { id: true, name: true } } },
+  });
+  return Response.json(attachment, { status: 201 });
+});
 
-    const attachment = await prisma.attachment.create({
-      data: {
-        entity_type,
-        entity_id: Number(entity_id),
-        file_url,
-        uploaded_by: authUser.userId
-      },
-      include: {
-        uploader: { select: { id: true, name: true } }
-      }
-    });
-
-    return NextResponse.json(attachment, { status: 201 });
-  } catch (error) {
-    console.error('Ek oluşturulurken hata:', error);
-    return NextResponse.json({ error: 'Sunucu hatası' }, { status: 500 });
-  }
-}
+// DELETE /api/attachments?id=X — ekleyen kişi ya da görev düzenleme yetkisi olan
+export const DELETE = authed(async (request, { session }) => {
+  const id = toId(new URL(request.url).searchParams.get('id'), 'ek');
+  const attachment = await prisma.attachment.findUnique({ where: { id } });
+  if (!attachment || attachment.entity_type !== 'task') throw notFound('Ek bulunamadı');
+  const { access } = await requireTaskAccess(session.userId, attachment.entity_id);
+  if (attachment.uploaded_by !== session.userId && !access.permissions.has('task.update')) throw forbidden();
+  await prisma.attachment.delete({ where: { id } });
+  return { success: true };
+});

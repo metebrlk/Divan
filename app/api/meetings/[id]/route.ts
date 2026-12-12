@@ -1,157 +1,67 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
-import { sendMeetingInviteEmail } from '@/app/lib/email';
+import type { Prisma } from '@prisma/client';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, forbidden, readJson, requiredText, text, toDate, toId, toIdList } from '@/app/lib/server/api';
+import { requireMeetingAccess } from '@/app/lib/server/access';
+import { formatMeetingDate, meetingInclude, resolveParticipants, withMyNotes } from '@/app/lib/server/meetings';
+import { deleteMeeting } from '@/app/lib/server/meeting-delete';
+import { notify } from '@/app/lib/server/notify';
 
-export const dynamic = 'force-dynamic';
+type Params = { id: string };
 
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const resolvedParams = await params;
-    const meetingId = Number(resolvedParams.id);
-    
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-    const userId = authUser.userId;
+// GET /api/meetings/[id]
+export const GET = authed<Params>(async (_request, { session, params }) => {
+  const meeting = await requireMeetingAccess(session.userId, toId(params.id, 'toplantı ID'));
+  const full = await prisma.meeting.findUniqueOrThrow({ where: { id: meeting.id }, include: meetingInclude });
+  return (await withMyNotes(session.userId, [full]))[0];
+});
 
-    if (!meetingId) {
-      return NextResponse.json({ error: 'Missing meeting id' }, { status: 400 });
-    }
+// PUT /api/meetings/[id] — bilgileri güncelle / ertele / yeni katılımcı ekle (yalnızca oluşturan)
+export const PUT = authed<Params>(async (request, { session, params }) => {
+  const meeting = await requireMeetingAccess(session.userId, toId(params.id, 'toplantı ID'));
+  if (meeting.created_by !== session.userId) throw forbidden('Toplantıyı yalnızca oluşturan kişi düzenleyebilir.');
+  const body = await readJson(request);
 
-    const meeting = await prisma.meeting.findUnique({
-      where: { id: meetingId }
-    });
+  const data: Prisma.MeetingUpdateInput = {};
+  if (body.title !== undefined) data.title = requiredText(body.title, 'Başlık', 200);
+  if (body.description !== undefined) data.description = text(body.description, { max: 5000, field: 'Açıklama' });
+  const newDate = body.date !== undefined ? toDate(body.date, 'toplantı tarihi') : null;
+  if (newDate) data.date = newDate;
 
-    if (!meeting) {
-      return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
-    }
-
-    if (meeting.created_by !== userId) {
-      return NextResponse.json({ error: 'Not authorized to delete this meeting' }, { status: 403 });
-    }
-
-    // Delete meeting (cascade delete will handle participants and comments if configured, otherwise we delete them first)
-    // To be safe, we delete participants and comments first
-    await prisma.meetingParticipant.deleteMany({
-      where: { meeting_id: meetingId }
-    });
-
-    await prisma.meetingComment.deleteMany({
-      where: { meeting_id: meetingId }
-    });
-
-    await prisma.meeting.delete({
-      where: { id: meetingId }
-    });
-
-    return NextResponse.json({ message: 'Meeting deleted successfully' });
-  } catch (error: any) {
-    console.error('Delete meeting error:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  const projectIds = toIdList(body.new_project_ids, 'projeler');
+  const teamIds = toIdList(body.new_team_ids, 'ekipler');
+  let added: number[] = [];
+  if (projectIds.length > 0 || teamIds.length > 0) {
+    const wanted = await resolveParticipants(session.userId, teamIds, projectIds);
+    const existing = await prisma.meetingParticipant.findMany({ where: { meeting_id: meeting.id }, select: { user_id: true } });
+    added = Array.from(wanted).filter((id) => !existing.some((e) => e.user_id === id));
+    if (added.length > 0) data.participants = { create: added.map((user_id) => ({ user_id })) };
   }
-}
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const resolvedParams = await params;
-    const meetingId = Number(resolvedParams.id);
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-    const userId = authUser.userId;
 
-    const body = await request.json();
-    const { title, description, date, new_project_ids = [], new_team_ids = [] } = body;
+  const updated = await prisma.meeting.update({ where: { id: meeting.id }, data, include: meetingInclude });
+  const when = formatMeetingDate(updated.date);
 
-    if (!meetingId) {
-      return NextResponse.json({ error: 'Missing meeting id' }, { status: 400 });
-    }
-
-    const meeting = await prisma.meeting.findUnique({
-      where: { id: meetingId },
-      include: { participants: true }
-    });
-
-    if (!meeting) {
-      return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
-    }
-
-    if (meeting.created_by !== userId) {
-      return NextResponse.json({ error: 'Not authorized to edit this meeting' }, { status: 403 });
-    }
-
-    let updateData: any = {};
-    if (title) updateData.title = title;
-    if (description !== undefined) updateData.description = description;
-    if (date) updateData.date = new Date(date);
-
-    let targetUserIdsSet = new Set<number>();
-    
-    // Add users from selected teams
-    if (new_team_ids.length > 0) {
-      const teamMembers = await prisma.teamMember.findMany({
-        where: { team_id: { in: new_team_ids } },
-      });
-      teamMembers.forEach(m => targetUserIdsSet.add(m.user_id));
-    }
-
-    // Add users from selected projects
-    if (new_project_ids.length > 0) {
-      const projectMembers = await prisma.projectMember.findMany({
-        where: { project_id: { in: new_project_ids } },
-      });
-      projectMembers.forEach(m => targetUserIdsSet.add(m.user_id));
-    }
-
-    const existingParticipantIds = new Set(meeting.participants.map(p => p.user_id));
-    const newUserIds = Array.from(targetUserIdsSet).filter(id => !existingParticipantIds.has(id));
-
-    let newlyAddedUsers: any[] = [];
-    if (newUserIds.length > 0) {
-      updateData.participants = {
-        create: newUserIds.map(id => ({ user_id: id }))
-      };
-      newlyAddedUsers = await prisma.user.findMany({
-        where: { id: { in: newUserIds } }
-      });
-    }
-
-    const updatedMeeting = await prisma.meeting.update({
-      where: { id: meetingId },
-      data: updateData,
-      include: { 
-        participants: { include: { user: true } },
-        creator: true
-      }
-    });
-
-    if (newUserIds.length > 0) {
-      for (const p of newlyAddedUsers) {
-        if (p.id !== updatedMeeting.created_by) {
-          await prisma.notification.create({
-            data: {
-              user_id: p.id,
-              content: `${updatedMeeting.creator?.name || 'Bir kullanıcı'} sizi sonradan "${updatedMeeting.title}" adlı toplantıya davet etti.`,
-              type: 'meeting_invite',
-              related_entity_type: 'meeting',
-              related_entity_id: updatedMeeting.id,
-              email_sent: true
-            }
-          });
-        }
-
-        if (p.email) {
-          sendMeetingInviteEmail(
-            p.email,
-            updatedMeeting.title,
-            updatedMeeting.creator?.name || 'Bir kullanıcı',
-            updatedMeeting.date.toISOString()
-          ).catch(e => console.error("Toplantı daveti maili başarısız:", e));
-        }
-      }
-    }
-
-    return NextResponse.json(updatedMeeting);
-  } catch (error: any) {
-    console.error('Update meeting error:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  if (added.length > 0) {
+    await notify(added, {
+      content: `${session.name} sizi "${updated.title}" toplantısına ekledi (${when}).`,
+      type: 'meeting_invite',
+      entityType: 'meeting',
+      entityId: updated.id,
+    }, session.userId);
   }
-}
+  if (newDate && newDate.getTime() !== meeting.date.getTime()) {
+    const others = updated.participants.map((p) => p.user_id).filter((id) => !added.includes(id));
+    await notify(others, {
+      content: `"${updated.title}" toplantısının zamanı ${when} olarak değişti.`,
+      type: 'meeting_invite',
+      entityType: 'meeting',
+      entityId: updated.id,
+    }, session.userId);
+  }
+  return (await withMyNotes(session.userId, [updated]))[0];
+});
+
+// DELETE /api/meetings/[id]
+export const DELETE = authed<Params>(async (_request, { session, params }) => {
+  await deleteMeeting(session.userId, toId(params.id, 'toplantı ID'));
+  return { success: true };
+});

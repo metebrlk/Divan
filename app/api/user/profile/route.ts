@@ -1,93 +1,43 @@
-import { NextResponse, NextRequest } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
 import bcrypt from 'bcryptjs';
-import { getUserFromRequest } from '@/app/lib/auth';
+import type { Prisma } from '@prisma/client';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, badRequest, conflict, forbidden, readJson, requiredText, text } from '@/app/lib/server/api';
+import { publicUser } from '@/app/lib/server/users';
+import { EMAIL_RE, normalizeEmail, passwordProblem } from '@/app/lib/validation';
 
-// GET /api/user/profile — Get user profile info
-export async function GET(request: NextRequest) {
-  try {
-    // Token'dan gerçek kullanıcıyı al
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) {
-      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+// GET /api/user/profile
+export const GET = authed(async (_request, { session }) => publicUser(session.userId));
+
+// PUT /api/user/profile — ad, e-posta, telefon, biyografi ve (mevcut şifreyle) şifre değişikliği
+export const PUT = authed(async (request, { session }) => {
+  const body = await readJson(request);
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: session.userId } });
+  const data: Prisma.UserUpdateInput = {};
+
+  if (body.name !== undefined) data.name = requiredText(body.name, 'Ad soyad', 100);
+  if (body.bio !== undefined) data.bio = text(body.bio, { max: 500, field: 'Biyografi' });
+  if (body.phone !== undefined) data.phone = text(body.phone, { max: 30, field: 'Telefon' });
+
+  if (body.email !== undefined) {
+    const email = normalizeEmail(requiredText(body.email, 'E-posta', 254));
+    if (email !== user.email) {
+      if (user.is_demo) throw forbidden('Demo hesabının e-postası değiştirilemez.');
+      if (!EMAIL_RE.test(email)) throw badRequest('Geçerli bir e-posta adresi girin.');
+      if (await prisma.user.findUnique({ where: { email } })) throw conflict('Bu e-posta adresi kullanımda.');
+      data.email = email;
     }
-
-    const user = await prisma.user.findUnique({
-      where: { id: authUser.userId },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        bio: true,
-        created_at: true,
-      }
-    });
-
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    }
-
-    return NextResponse.json(user);
-  } catch (error: any) {
-    console.error('User GET error:', error);
-    return NextResponse.json({ error: 'Sunucu hatası' }, { status: 500 });
   }
-}
 
-// PUT /api/user/profile — Update user profile
-export async function PUT(request: NextRequest) {
-  try {
-    // Token'dan gerçek kullanıcıyı al
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) {
-      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  if (body.newPassword !== undefined && body.newPassword !== '') {
+    if (user.is_demo) throw forbidden('Demo hesabının şifresi değiştirilemez.');
+    if (typeof body.currentPassword !== 'string' || !(await bcrypt.compare(body.currentPassword, user.password_hash))) {
+      throw badRequest('Mevcut şifre hatalı.');
     }
-
-    const body = await request.json();
-    const { name, email, bio, currentPassword, newPassword } = body;
-
-    const user = await prisma.user.findUnique({ where: { id: authUser.userId } });
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    }
-
-    // Prepare update data
-    const updateData: any = {};
-    if (name) updateData.name = name;
-    if (email && email !== user.email) {
-      // Check if email already taken
-      const existing = await prisma.user.findUnique({ where: { email } });
-      if (existing) {
-        return NextResponse.json({ error: 'Bu e-posta adresi kullanımda.' }, { status: 400 });
-      }
-      updateData.email = email;
-    }
-    if (bio !== undefined) updateData.bio = bio;
-
-    // Handle password change if requested
-    if (currentPassword && newPassword) {
-      const isMatch = await bcrypt.compare(currentPassword, user.password_hash);
-      if (!isMatch) {
-        return NextResponse.json({ error: 'Mevcut şifre hatalı.' }, { status: 400 });
-      }
-      const hashed = await bcrypt.hash(newPassword, 10);
-      updateData.password_hash = hashed;
-    }
-
-    const updatedUser = await prisma.user.update({
-      where: { id: authUser.userId },
-      data: updateData,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        bio: true,
-      }
-    });
-
-    return NextResponse.json({ success: true, user: updatedUser });
-  } catch (error: any) {
-    console.error('User PUT error:', error);
-    return NextResponse.json({ error: 'Profil güncellenirken hata oluştu' }, { status: 500 });
+    const problem = passwordProblem(String(body.newPassword));
+    if (problem) throw badRequest(problem);
+    data.password_hash = await bcrypt.hash(String(body.newPassword), 10);
   }
-}
+
+  await prisma.user.update({ where: { id: session.userId }, data });
+  return { success: true, user: await publicUser(session.userId) };
+});

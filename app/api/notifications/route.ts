@@ -1,118 +1,44 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, badRequest, notFound, optionalId, readJson } from '@/app/lib/server/api';
+import { syncDeadlineNotifications } from '@/app/lib/server/notify';
 
-export async function GET(request: NextRequest) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
+// GET /api/notifications — bildirimlerim (son 100). Yaklaşan/geciken görev bildirimleri burada üretilir.
+export const GET = authed(async (_request, { session }) => {
+  await syncDeadlineNotifications(session.userId);
+  return prisma.notification.findMany({
+    where: { user_id: session.userId },
+    orderBy: { created_at: 'desc' },
+    take: 100,
+  });
+});
 
-    const notifications = await prisma.notification.findMany({
-      where: {
-        user_id: authUser.userId,
-      },
-      orderBy: {
-        created_at: 'desc',
-      },
-    });
-
-    return NextResponse.json(notifications);
-  } catch (error) {
-    console.error('Error fetching notifications:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
-}
-
-export async function POST(request: NextRequest) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-
-    // Bildirim yalnızca oturumdaki kullanıcının kendisi için oluşturulabilir;
-    // başka kullanıcılara bildirim sunucu tarafındaki iş akışları tarafından üretilir.
-    const body = await request.json();
-    const { content, type, relatedEntityType, relatedEntityId } = body;
-
-    if (!content || !type) {
-      return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
-    }
-
-    const notification = await prisma.notification.create({
-      data: {
-        user_id: authUser.userId,
-        content,
-        type,
-        related_entity_type: relatedEntityType || null,
-        related_entity_id: relatedEntityId ? parseInt(relatedEntityId) : null,
-      },
-    });
-
-    return NextResponse.json(notification, { status: 201 });
-  } catch (error) {
-    console.error('Error creating notification:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
-}
-
-export async function PATCH(request: NextRequest) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-
-    const body = await request.json();
-    const { notificationId, markAll } = body;
-
-    if (markAll) {
-      const result = await prisma.notification.updateMany({
-        where: { user_id: authUser.userId, is_read: false },
-        data: { is_read: true },
-      });
-      return NextResponse.json({ success: true, count: result.count });
-    }
-
-    if (!notificationId) {
-      return NextResponse.json({ error: 'Missing notificationId' }, { status: 400 });
-    }
-
-    const existing = await prisma.notification.findUnique({ where: { id: parseInt(notificationId) } });
-    if (!existing || existing.user_id !== authUser.userId) {
-      return NextResponse.json({ error: 'Bildirim bulunamadı' }, { status: 404 });
-    }
-
-    const notification = await prisma.notification.update({
-      where: { id: existing.id },
+// PATCH /api/notifications — { notificationId } ya da { markAll: true }
+export const PATCH = authed(async (request, { session }) => {
+  const body = await readJson(request);
+  if (body.markAll === true) {
+    const result = await prisma.notification.updateMany({
+      where: { user_id: session.userId, is_read: false },
       data: { is_read: true },
     });
-
-    return NextResponse.json(notification);
-  } catch (error) {
-    console.error('Error updating notification:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return { success: true, count: result.count };
   }
-}
+  const id = optionalId(body.notificationId, 'bildirim');
+  if (!id) throw badRequest('notificationId ya da markAll gerekli.');
+  const result = await prisma.notification.updateMany({ where: { id, user_id: session.userId }, data: { is_read: true } });
+  if (result.count === 0) throw notFound('Bildirim bulunamadı');
+  return { success: true };
+});
 
-export async function DELETE(request: NextRequest) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-
-    const { searchParams } = new URL(request.url);
-    const id = searchParams.get('id');
-
-    if (!id) {
-      return NextResponse.json({ error: 'Missing id' }, { status: 400 });
-    }
-
-    const result = await prisma.notification.deleteMany({
-      where: { id: parseInt(id), user_id: authUser.userId },
-    });
-    if (result.count === 0) {
-      return NextResponse.json({ error: 'Bildirim bulunamadı' }, { status: 404 });
-    }
-
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error('Error deleting notification:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+// DELETE /api/notifications?id=X  |  ?read=all (okunmuşların hepsi)
+export const DELETE = authed(async (request, { session }) => {
+  const params = new URL(request.url).searchParams;
+  if (params.get('read') === 'all') {
+    const result = await prisma.notification.deleteMany({ where: { user_id: session.userId, is_read: true } });
+    return { success: true, count: result.count };
   }
-}
+  const id = optionalId(params.get('id'), 'bildirim');
+  if (!id) throw badRequest('id gerekli.');
+  const result = await prisma.notification.deleteMany({ where: { id, user_id: session.userId } });
+  if (result.count === 0) throw notFound('Bildirim bulunamadı');
+  return { success: true };
+});

@@ -1,53 +1,36 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import * as bcrypt from 'bcryptjs';
+import bcrypt from 'bcryptjs';
+import { prisma } from '@/app/lib/server/prisma';
+import { publicRoute, readJson, requiredText, text, badRequest, conflict, HttpError } from '@/app/lib/server/api';
+import { authCookie, createToken } from '@/app/lib/server/auth';
+import { clientIp, hitRateLimit } from '@/app/lib/server/rate-limit';
+import { EMAIL_RE, normalizeEmail, passwordProblem } from '@/app/lib/validation';
+import { publicUser } from '@/app/lib/server/users';
 
-// POST /api/auth/register
-export async function POST(request: Request) {
-  try {
-    const { name, email, phone, password } = await request.json();
+// POST /api/auth/register — hesap oluşturur ve doğrudan oturum açar
+export const POST = publicRoute(async (request) => {
+  const body = await readJson(request);
+  const name = requiredText(body.name, 'Ad soyad', 100);
+  const email = normalizeEmail(requiredText(body.email, 'E-posta', 254));
+  const phone = text(body.phone, { max: 30, field: 'Telefon' });
+  const password = typeof body.password === 'string' ? body.password : '';
 
-    if (!name || !email || !password) {
-      return NextResponse.json(
-        { error: 'Name, email and password are required.' },
-        { status: 400 }
-      );
-    }
+  if (!EMAIL_RE.test(email)) throw badRequest('Geçerli bir e-posta adresi girin.');
+  const problem = passwordProblem(password);
+  if (problem) throw badRequest(problem);
 
-    // Check email
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
-      return NextResponse.json(
-        { error: 'This email is already registered.' },
-        { status: 409 }
-      );
-    }
-
-    // Hash password
-    const password_hash = await bcrypt.hash(password, 10);
-
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        phone: phone || null,
-        password_hash,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        created_at: true,
-      },
-    });
-
-    return NextResponse.json(user, { status: 201 });
-  } catch (error) {
-    console.error('Register error:', error);
-    return NextResponse.json(
-      { error: 'Error occurred during registration.' },
-      { status: 500 }
-    );
+  if ((await hitRateLimit(`register:${clientIp(request)}`)) !== null) {
+    throw new HttpError(429, 'Çok fazla kayıt denemesi. Biraz sonra tekrar deneyin.');
   }
-}
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) throw conflict('Bu e-posta adresi zaten kayıtlı.');
+
+  const user = await prisma.user.create({
+    data: { name, email, phone, password_hash: await bcrypt.hash(password, 10) },
+  });
+
+  const token = await createToken({ userId: user.id, email: user.email, name: user.name });
+  const response = Response.json(await publicUser(user.id), { status: 201 });
+  response.headers.set('Set-Cookie', authCookie(token));
+  return response;
+});

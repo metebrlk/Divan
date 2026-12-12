@@ -1,53 +1,21 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
-import { hasTeamPermission } from '@/app/lib/permissions';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, toId } from '@/app/lib/server/api';
+import { requireTeamPermission } from '@/app/lib/server/access';
+import { ROLE } from '@/app/lib/roles';
 
-// POST /api/teams/[id]/roles/reset — Fazladan eklenen tüm rolleri siler, 4 temel rolü fabrika ayarlarına (default yetkilere) döndürür
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params;
-    const teamId = Number(id);
-    if (!teamId) return NextResponse.json({ error: 'Geçersiz takım ID' }, { status: 400 });
+// POST /api/teams/[id]/roles/reset — ekibe özel rolleri siler, sahiplerini "Üye" yapar
+export const POST = authed<{ id: string }>(async (_request, { session, params }) => {
+  const teamId = toId(params.id, 'ekip ID');
+  await requireTeamPermission(session.userId, teamId, 'member.role_change');
 
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-    const userId = authUser.userId;
-
-    // Sadece rol değiştirme yetkisi olanlar (yani Admin'ler veya yöneticiler) sıfırlama yapabilir
-    const hasPermission = await hasTeamPermission(userId, teamId, 'member.role_change');
-    if (!hasPermission) {
-      return NextResponse.json({ error: 'Rolleri sıfırlama yetkiniz yok' }, { status: 403 });
-    }
-
-    await prisma.$transaction(async (tx) => {
-      // 2. Takımın özel (custom) rollerini çekelim
-      const customRoles = await tx.role.findMany({ where: { team_id: teamId } });
-
-      if (customRoles.length > 0) {
-        const customRoleIds = customRoles.map(r => r.id);
-        
-        // Bu özel rollere sahip kullanıcıları "Üye (3)" rolüne taşıyalım
-        await tx.teamMember.updateMany({
-          where: { role_id: { in: customRoleIds }, team_id: teamId },
-          data: { role_id: 3 } // 3 = Member (Global)
-        });
-
-        await tx.projectMember.updateMany({
-          where: { role_id: { in: customRoleIds } },
-          data: { role_id: 3 }
-        });
-
-        // Artık içleri boşaldığı için güvenleilebiliriz
-        await tx.role.deleteMany({
-          where: { id: { in: customRoleIds } }
-        });
-      }
-    });
-
-    return NextResponse.json({ success: true, message: 'Roller başarıyla sıfırlandı' });
-  } catch (error) {
-    console.error('Roles reset error:', error);
-    return NextResponse.json({ error: 'Roller sıfırlanamadı' }, { status: 500 });
+  const customRoleIds = (await prisma.role.findMany({ where: { team_id: teamId }, select: { id: true } })).map((r) => r.id);
+  if (customRoleIds.length > 0) {
+    await prisma.$transaction([
+      prisma.teamMember.updateMany({ where: { role_id: { in: customRoleIds } }, data: { role_id: ROLE.MEMBER } }),
+      prisma.projectMember.updateMany({ where: { role_id: { in: customRoleIds } }, data: { role_id: ROLE.MEMBER } }),
+      prisma.invitation.deleteMany({ where: { role_id: { in: customRoleIds } } }),
+      prisma.role.deleteMany({ where: { id: { in: customRoleIds } } }),
+    ]);
   }
-}
+  return { success: true, removed: customRoleIds.length };
+});

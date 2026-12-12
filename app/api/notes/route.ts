@@ -1,120 +1,70 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import type { Prisma } from '@prisma/client';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, badRequest, notFound, optionalId, readJson, requiredText, toId } from '@/app/lib/server/api';
+import { requireMeetingAccess } from '@/app/lib/server/access';
 
-// GET: Kullanıcının tüm notlarını getir
-export async function GET(request: NextRequest) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
-    const notes = await prisma.personalNote.findMany({
-      where: { user_id: authUser.userId },
-      orderBy: [{ pinned: 'desc' }, { created_at: 'desc' }],
-      include: {
-        meeting: {
-          select: { id: true, title: true, date: true }
-        }
-      }
-    });
-
-    return NextResponse.json(notes);
-  } catch (error) {
-    console.error('Error fetching notes:', error);
-    return NextResponse.json({ error: 'Sunucu hatası' }, { status: 500 });
-  }
+function color(value: unknown) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || !COLOR_RE.test(value)) throw badRequest('Renk #RRGGBB biçiminde olmalı.');
+  return value;
 }
 
-// POST: Yeni not oluştur
-export async function POST(request: NextRequest) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-
-    const body = await request.json();
-    const { title, content, color, meeting_id } = body;
-
-    if (!title || !content) {
-      return NextResponse.json({ error: 'Eksik parametreler' }, { status: 400 });
-    }
-
-    const note = await prisma.personalNote.create({
-      data: {
-        user_id: authUser.userId,
-        title,
-        content,
-        color: color || null,
-        meeting_id: meeting_id ? parseInt(meeting_id) : null,
-      },
-    });
-
-    return NextResponse.json(note, { status: 201 });
-  } catch (error) {
-    console.error('Error creating note:', error);
-    return NextResponse.json({ error: 'Sunucu hatası' }, { status: 500 });
-  }
+async function meetingId(userId: number, value: unknown) {
+  const id = optionalId(value, 'toplantı');
+  if (id) await requireMeetingAccess(userId, id);
+  return id;
 }
 
-// PATCH: Notu güncelle (pin/unpin veya içerik düzenleme)
-export async function PATCH(request: NextRequest) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
+const include = { meeting: { select: { id: true, title: true, date: true } } };
 
-    const body = await request.json();
-    const { id, title, content, color, pinned, meeting_id } = body;
+// GET /api/notes — kişisel notlarım (sabitlenenler önce)
+export const GET = authed(async (_request, { session }) =>
+  prisma.personalNote.findMany({
+    where: { user_id: session.userId },
+    orderBy: [{ pinned: 'desc' }, { created_at: 'desc' }],
+    include,
+  }),
+);
 
-    if (!id) {
-      return NextResponse.json({ error: 'id gerekli' }, { status: 400 });
-    }
+// POST /api/notes
+export const POST = authed(async (request, { session }) => {
+  const body = await readJson(request);
+  const note = await prisma.personalNote.create({
+    data: {
+      user_id: session.userId,
+      title: requiredText(body.title, 'Başlık', 200),
+      content: requiredText(body.content, 'İçerik', 10000),
+      color: color(body.color),
+      meeting_id: await meetingId(session.userId, body.meeting_id),
+    },
+    include,
+  });
+  return Response.json(note, { status: 201 });
+});
 
-    const data: any = {};
-    if (title !== undefined) data.title = title;
-    if (content !== undefined) data.content = content;
-    if (color !== undefined) data.color = color;
-    if (pinned !== undefined) data.pinned = pinned;
-    if (meeting_id !== undefined) data.meeting_id = meeting_id ? parseInt(meeting_id) : null;
+// PATCH /api/notes — { id, ...güncellenecek alanlar }
+export const PATCH = authed(async (request, { session }) => {
+  const body = await readJson(request);
+  const id = toId(body.id, 'not');
+  const existing = await prisma.personalNote.findFirst({ where: { id, user_id: session.userId } });
+  if (!existing) throw notFound('Not bulunamadı');
 
-    const existing = await prisma.personalNote.findUnique({ where: { id: parseInt(id) } });
-    if (!existing || existing.user_id !== authUser.userId) {
-      return NextResponse.json({ error: 'Not bulunamadı' }, { status: 404 });
-    }
+  const data: Prisma.PersonalNoteUncheckedUpdateInput = {};
+  if (body.title !== undefined) data.title = requiredText(body.title, 'Başlık', 200);
+  if (body.content !== undefined) data.content = requiredText(body.content, 'İçerik', 10000);
+  if (body.color !== undefined) data.color = color(body.color);
+  if (body.pinned !== undefined) data.pinned = body.pinned === true;
+  if (body.meeting_id !== undefined) data.meeting_id = await meetingId(session.userId, body.meeting_id);
+  return prisma.personalNote.update({ where: { id }, data, include });
+});
 
-    const note = await prisma.personalNote.update({
-      where: { id: parseInt(id) },
-      data,
-    });
+// DELETE /api/notes?id=X
+export const DELETE = authed(async (request, { session }) => {
+  const id = toId(new URL(request.url).searchParams.get('id'), 'not');
+  const result = await prisma.personalNote.deleteMany({ where: { id, user_id: session.userId } });
+  if (result.count === 0) throw notFound('Not bulunamadı');
+  return { success: true };
+});
 
-    return NextResponse.json(note);
-  } catch (error) {
-    console.error('Error updating note:', error);
-    return NextResponse.json({ error: 'Sunucu hatası' }, { status: 500 });
-  }
-}
-
-// DELETE: Notu sil
-export async function DELETE(request: NextRequest) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-
-    const { searchParams } = new URL(request.url);
-    const id = searchParams.get('id');
-
-    if (!id) {
-      return NextResponse.json({ error: 'id gerekli' }, { status: 400 });
-    }
-
-    const result = await prisma.personalNote.deleteMany({
-      where: { id: parseInt(id), user_id: authUser.userId },
-    });
-    if (result.count === 0) {
-      return NextResponse.json({ error: 'Not bulunamadı' }, { status: 404 });
-    }
-
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error('Error deleting note:', error);
-    return NextResponse.json({ error: 'Sunucu hatası' }, { status: 500 });
-  }
-}

@@ -1,87 +1,23 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, badRequest, notFound } from '@/app/lib/server/api';
+import { findOrCreateDirectConversation } from '@/app/lib/server/conversations';
+import { normalizeEmail } from '@/app/lib/validation';
 
-export async function GET(request: Request) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-    const userId = authUser.userId;
+// GET /api/messages/contacts?email=X — e-posta adresiyle kişi bulup konuşma başlat
+export const GET = authed(async (request, { session }) => {
+  const emailParam = new URL(request.url).searchParams.get('email');
+  if (!emailParam) throw badRequest('E-posta adresi gerekli.');
+  const target = await prisma.user.findFirst({
+    where: { email: normalizeEmail(emailParam), deleted_at: null },
+    select: { id: true, name: true, email: true },
+  });
+  if (!target) throw notFound('Bu e-posta adresine sahip bir kullanıcı bulunamadı.');
+  if (target.id === session.userId) throw badRequest('Kendinize mesaj gönderemezsiniz.');
 
-    const { searchParams } = new URL(request.url);
-    const searchEmail = searchParams.get('email');
-
-    if (searchEmail) {
-      // Find user by exact email
-      const targetUser = await prisma.user.findUnique({
-        where: { email: searchEmail }
-      });
-
-      if (!targetUser) {
-        return NextResponse.json({ error: 'Bu e-posta adresine sahip bir kullanıcı bulunamadı.' }, { status: 404 });
-      }
-
-      if (targetUser.id === userId) {
-        return NextResponse.json({ error: 'Kendinize mesaj gönderemezsiniz.' }, { status: 400 });
-      }
-
-      // Check if conversation exists
-      let conversation = await prisma.conversationParticipant.findFirst({
-        where: {
-          user_id: userId,
-          conversation: {
-            participants: { some: { user_id: targetUser.id } },
-            is_group: false
-          }
-        },
-        include: { conversation: true }
-      });
-
-      if (!conversation) {
-        // Create new conversation (unlocking them)
-        const newConv = await prisma.conversation.create({
-          data: {
-            is_group: false,
-            participants: {
-              create: [
-                { user_id: userId },
-                { user_id: targetUser.id }
-              ]
-            }
-          }
-        });
-        return NextResponse.json({ success: true, user: { id: targetUser.id, name: targetUser.name, email: targetUser.email }, conversationId: newConv.id });
-      } else {
-        return NextResponse.json({ success: true, user: { id: targetUser.id, name: targetUser.name, email: targetUser.email }, conversationId: conversation.conversation_id });
-      }
-    }
-
-    // NORMAL FETCH: Sadece mesajlaşılan (conversation'ı olan) kullanıcıları listele
-    const unlockedUsers = new Map();
-
-    // Get from existing conversations
-    const myConversations = await prisma.conversationParticipant.findMany({
-      where: { user_id: userId },
-      select: { conversation_id: true }
-    });
-
-    if (myConversations.length > 0) {
-      const convIds = myConversations.map(c => c.conversation_id);
-      const otherParticipants = await prisma.conversationParticipant.findMany({
-        where: { conversation_id: { in: convIds }, user_id: { not: userId } },
-        include: { user: { select: { id: true, name: true, email: true } } }
-      });
-      otherParticipants.forEach(op => {
-        if (!unlockedUsers.has(op.user.id)) {
-          unlockedUsers.set(op.user.id, op.user);
-        }
-      });
-    }
-
-    return NextResponse.json(Array.from(unlockedUsers.values()));
-
-  } catch (error) {
-    console.error('Contacts GET error:', error);
-    return NextResponse.json({ error: 'Sunucu hatası' }, { status: 500 });
-  }
-}
+  const conversationId = await findOrCreateDirectConversation(session.userId, target.id);
+  await prisma.conversationParticipant.update({
+    where: { conversation_id_user_id: { conversation_id: conversationId, user_id: session.userId } },
+    data: { cleared_at: null },
+  });
+  return { success: true, user: target, conversationId };
+});

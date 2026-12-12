@@ -1,80 +1,37 @@
-import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
-import { jwtVerify } from 'jose';
+import { NextResponse, type NextRequest } from 'next/server';
+import { AUTH_COOKIE, verifyToken } from '@/app/lib/server/auth';
 
-if (!process.env.JWT_SECRET) {
-  throw new Error('JWT_SECRET environment variable is not defined');
-}
-const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET);
+// İyimser oturum kontrolü: oturumsuz sayfa isteklerini /login'e yönlendirir, API'ye 401 döner.
+// Asıl yetkilendirme her route handler'da (app/lib/server/access.ts) yapılır.
 
-const COOKIE_NAME = 'auth_token';
-
-// Korumasız sayfalar (giriş yapmadan erişilebilir)
-const PUBLIC_PATHS = ['/login', '/register', '/api/auth/login', '/api/auth/register'];
+const PUBLIC_PAGES = ['/login', '/register'];
+const PUBLIC_API = ['/api/auth/login', '/api/auth/register', '/api/auth/demo', '/api/cron/'];
 
 export async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
+  const isApi = pathname.startsWith('/api/');
 
-  // Public path'lere izin ver
-  if (PUBLIC_PATHS.some(p => pathname.startsWith(p))) {
-    return NextResponse.next();
+  if (PUBLIC_API.some((p) => pathname.startsWith(p))) return NextResponse.next();
+
+  const token = request.cookies.get(AUTH_COOKIE)?.value;
+  const session = token ? await verifyToken(token) : null;
+
+  if (PUBLIC_PAGES.includes(pathname)) {
+    // Oturumu açık kullanıcı giriş sayfasına gelirse doğrudan uygulamaya
+    return session ? NextResponse.redirect(new URL('/dashboard', request.url)) : NextResponse.next();
   }
 
-  // Cron endpoint'leri çerez yerine CRON_SECRET ile korunur (bkz. app/api/cron/*)
-  if (pathname.startsWith('/api/cron/')) {
-    return NextResponse.next();
-  }
+  if (session) return NextResponse.next();
 
-  // Statik dosyalara (_next, favicon, logo vb.) izin ver
-  if (
-    pathname.startsWith('/_next') ||
-    pathname.startsWith('/favicon') ||
-    pathname.startsWith('/logo') ||
-    pathname.endsWith('.svg') ||
-    pathname.endsWith('.png') ||
-    pathname.endsWith('.jpg') ||
-    pathname.endsWith('.jpeg') ||
-    pathname.endsWith('.ico')
-  ) {
-    return NextResponse.next();
-  }
-
-  // Cookie'den token al
-  const token = request.cookies.get(COOKIE_NAME)?.value;
-
-  if (!token) {
-    // API isteklerinde 401 döndür
-    if (pathname.startsWith('/api/')) {
-      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-    }
-    // Sayfa isteklerinde login'e yönlendir
-    return NextResponse.redirect(new URL('/login', request.url));
-  }
-
-  // Token'ı doğrula
-  try {
-    await jwtVerify(token, JWT_SECRET);
-    return NextResponse.next();
-  } catch {
-    // Geçersiz token — cookie'yi temizle ve login'e at
-    if (pathname.startsWith('/api/')) {
-      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
-    }
-    const response = NextResponse.redirect(new URL('/login', request.url));
-    response.cookies.delete(COOKIE_NAME);
-    return response;
-  }
+  if (isApi) return NextResponse.json({ error: 'Oturum açmanız gerekiyor' }, { status: 401 });
+  const login = new URL('/login', request.url);
+  if (pathname !== '/' && pathname !== '/dashboard') login.searchParams.set('next', pathname + search);
+  const response = NextResponse.redirect(login);
+  if (token) response.cookies.delete(AUTH_COOKIE);
+  return response;
 }
 
-// Hangi path'lere uygulanacağını belirle
 export const config = {
-  matcher: [
-    /*
-     * Tüm rotaları kapsa, sadece şunları hariç tut:
-     * - _next/static (statik dosyalar)
-     * - _next/image (resim optimizasyonu)
-     * - favicon.ico
-     */
-    '/((?!_next/static|_next/image|favicon.ico).*)',
-  ],
+  // Statik dosyalar, PWA dosyaları ve ikonlar proxy'den geçmez
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|icons/|brand/|robots.txt).*)'],
 };

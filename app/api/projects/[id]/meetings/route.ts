@@ -1,72 +1,43 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
-import { hasProjectPermission } from '@/app/lib/permissions';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, badRequest, readJson, requiredText, text, toDate, toId } from '@/app/lib/server/api';
+import { requireProjectAccess } from '@/app/lib/server/access';
+import { formatMeetingDate, meetingInclude, resolveParticipants, withMyNotes } from '@/app/lib/server/meetings';
+import { notify } from '@/app/lib/server/notify';
 
-export const dynamic = 'force-dynamic';
+type Params = { id: string };
 
-// GET: Projeye ait tüm toplantıları getir
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params;
-    const projectId = Number(id);
-    const meetings = await prisma.meeting.findMany({
-      where: { project_id: projectId },
-      include: {
-        creator: { select: { id: true, name: true, email: true } },
-        participants: {
-          include: {
-            user: { select: { id: true, name: true, email: true } }
-          }
-        },
-        _count: { select: { comments: true } }
-      },
-      orderBy: { date: 'asc' }
-    });
+// GET /api/projects/[id]/meetings — projenin toplantıları
+export const GET = authed<Params>(async (_request, { session, params }) => {
+  const projectId = toId(params.id, 'proje ID');
+  await requireProjectAccess(session.userId, projectId);
+  const meetings = await prisma.meeting.findMany({ where: { project_id: projectId }, include: meetingInclude, orderBy: { date: 'asc' } });
+  return withMyNotes(session.userId, meetings);
+});
 
-    return NextResponse.json(meetings);
-  } catch (error: any) {
-    console.error('API Error:', error);
-    return NextResponse.json({ error: 'Sunucu hatası oluştu' }, { status: 500 });
-  }
-}
+// POST /api/projects/[id]/meetings — proje toplantısı; projenin doğrudan üyeleri katılımcı olur
+export const POST = authed<Params>(async (request, { session, params }) => {
+  const projectId = toId(params.id, 'proje ID');
+  const body = await readJson(request);
+  const date = toDate(body.date, 'toplantı tarihi');
+  if (!date) throw badRequest('Toplantı tarihi zorunludur.');
+  const participants = await resolveParticipants(session.userId, [], [projectId]);
 
-// POST: Yeni toplantı oluştur
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params;
-    const projectId = Number(id);
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-
-    if (!(await hasProjectPermission(authUser.userId, projectId, 'meeting.create'))) {
-      return NextResponse.json({ error: 'Bu projede toplantı oluşturma yetkiniz yok' }, { status: 403 });
-    }
-
-    const data = await request.json();
-
-    const meeting = await prisma.meeting.create({
-      data: {
-        project_id: projectId,
-        title: data.title,
-        description: data.description,
-        date: new Date(data.date),
-        created_by: authUser.userId,
-      }
-    });
-
-    // Otomatik olarak oluşturan kişiyi katılımcı olarak ekle
-    await prisma.meetingParticipant.create({
-      data: {
-        meeting_id: meeting.id,
-        user_id: authUser.userId,
-        attended: true
-      }
-    });
-
-    return NextResponse.json(meeting, { status: 201 });
-  } catch (error: any) {
-    console.error('API Error:', error);
-    return NextResponse.json({ error: 'Sunucu hatası oluştu' }, { status: 500 });
-  }
-}
+  const meeting = await prisma.meeting.create({
+    data: {
+      project_id: projectId,
+      title: requiredText(body.title, 'Başlık', 200),
+      description: text(body.description, { max: 5000, field: 'Açıklama' }),
+      date,
+      created_by: session.userId,
+      participants: { create: Array.from(participants).map((user_id) => ({ user_id })) },
+    },
+    include: meetingInclude,
+  });
+  await notify(participants, {
+    content: `${session.name} sizi "${meeting.title}" toplantısına davet etti (${formatMeetingDate(meeting.date)}).`,
+    type: 'meeting_invite',
+    entityType: 'meeting',
+    entityId: meeting.id,
+  }, session.userId);
+  return Response.json(meeting, { status: 201 });
+});

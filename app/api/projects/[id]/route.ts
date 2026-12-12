@@ -1,110 +1,48 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
-import { hasProjectPermission } from '@/app/lib/permissions';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, oneOf, readJson, requiredText, text, toId } from '@/app/lib/server/api';
+import { requireProjectAccess, requireProjectPermission, serializeAccess } from '@/app/lib/server/access';
 
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params;
-    const projectId = Number(id);
-    
-    if (!projectId) {
-      return NextResponse.json({ error: 'Invalid project ID' }, { status: 400 });
-    }
+type Params = { id: string };
 
-    const project = await prisma.project.findUnique({
-      where: { id: projectId },
-      include: {
-        team: {
-          include: {
-            members: {
-              include: {
-                user: { select: { id: true, name: true, email: true } },
-                role: { 
-                  include: {
-                    role_permissions: {
-                      include: {
-                        permission: true
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        members: {
-          include: {
-            user: { select: { id: true, name: true, email: true } },
-            role: { 
-              include: {
-                role_permissions: {
-                  include: {
-                    permission: true
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    });
+// GET /api/projects/[id] — proje bilgisi ve oturumdaki kullanıcının projedeki yetkileri
+export const GET = authed<Params>(async (_request, { session, params }) => {
+  const projectId = toId(params.id, 'proje ID');
+  const access = await requireProjectAccess(session.userId, projectId);
+  const project = await prisma.project.findUniqueOrThrow({
+    where: { id: projectId },
+    include: {
+      team: { select: { id: true, name: true } },
+      creator: { select: { id: true, name: true } },
+    },
+  });
+  return { ...project, access: serializeAccess(access) };
+});
 
-    if (!project) {
-      return NextResponse.json({ error: 'Project not found' }, { status: 404 });
-    }
+// PUT /api/projects/[id] — ad, açıklama, görünürlük
+export const PUT = authed<Params>(async (request, { session, params }) => {
+  const projectId = toId(params.id, 'proje ID');
+  await requireProjectPermission(session.userId, projectId, 'project.update');
+  const body = await readJson(request);
+  return prisma.project.update({
+    where: { id: projectId },
+    data: {
+      name: requiredText(body.name, 'Proje adı', 100),
+      description: text(body.description, { max: 2000, field: 'Açıklama' }),
+      ...(body.visibility !== undefined && {
+        visibility: oneOf(body.visibility, ['public', 'private'] as const, 'görünürlük'),
+      }),
+    },
+  });
+});
 
-    return NextResponse.json(project);
-  } catch (error: any) {
-    console.error('Project GET error:', error);
-    return NextResponse.json({ error: 'Sunucu hatası oluştu' }, { status: 500 });
-  }
-}
-
-// DELETE /api/projects/[id] — Soft delete project
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params;
-    const projectId = Number(id);
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-
-    if (!projectId) {
-      return NextResponse.json({ error: 'Geçersiz istek' }, { status: 400 });
-    }
-
-    const project = await prisma.project.findUnique({
-      where: { id: projectId }
-    });
-
-    if (!project) {
-      return NextResponse.json({ error: 'Proje bulunamadı' }, { status: 404 });
-    }
-
-    const cId = authUser.userId;
-    const hasPerm = await hasProjectPermission(cId, projectId, 'project.delete');
-    
-    if (!hasPerm && project.created_by !== cId) {
-      return NextResponse.json({ error: 'Projeyi silme yetkiniz yok.' }, { status: 403 });
-    }
-
-    const now = new Date();
-
-    // Soft delete project
-    await prisma.project.update({
-      where: { id: projectId },
-      data: { deleted_at: now }
-    });
-
-    // Cascade: soft delete all tasks belonging to this project
-    await prisma.task.updateMany({
-      where: { project_id: projectId, deleted_at: null },
-      data: { deleted_at: now }
-    });
-
-    return NextResponse.json({ success: true, message: 'Proje başarıyla silindi' });
-  } catch (error: any) {
-    console.error('Project DELETE error:', error);
-    return NextResponse.json({ error: 'Proje silinirken hata oluştu' }, { status: 500 });
-  }
-}
+// DELETE /api/projects/[id] — projeyi ve görevlerini yumuşak siler
+export const DELETE = authed<Params>(async (_request, { session, params }) => {
+  const projectId = toId(params.id, 'proje ID');
+  await requireProjectPermission(session.userId, projectId, 'project.delete');
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.task.updateMany({ where: { project_id: projectId, deleted_at: null }, data: { deleted_at: now } }),
+    prisma.project.update({ where: { id: projectId }, data: { deleted_at: now } }),
+  ]);
+  return { success: true };
+});

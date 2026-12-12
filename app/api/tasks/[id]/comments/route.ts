@@ -1,45 +1,24 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
-import { hasProjectPermission } from '@/app/lib/permissions';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, forbidden, readJson, requiredText, toId } from '@/app/lib/server/api';
+import { requireTaskAccess } from '@/app/lib/server/access';
+import { notify } from '@/app/lib/server/notify';
 
-// POST /api/tasks/[id]/comments — Add a comment to a task
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params;
-    const taskId = Number(id);
-    if (!taskId) return NextResponse.json({ error: 'Geçersiz görev ID' }, { status: 400 });
+// POST /api/tasks/[id]/comments — göreve yorum ekle; atananlara bildirim gider
+export const POST = authed<{ id: string }>(async (request, { session, params }) => {
+  const { task, access } = await requireTaskAccess(session.userId, toId(params.id, 'görev ID'));
+  if (!access.permissions.has('comment.create')) throw forbidden('Bu göreve yorum yazma yetkiniz yok.');
+  const body = await readJson(request);
 
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
+  const comment = await prisma.taskComment.create({
+    data: { task_id: task.id, user_id: session.userId, content: requiredText(body.content, 'Yorum', 2000) },
+    include: { user: { select: { id: true, name: true } } },
+  });
 
-    const body = await request.json();
-    const { content } = body;
-
-    if (!content) {
-      return NextResponse.json({ error: 'Yorum içeriği zorunludur' }, { status: 400 });
-    }
-
-    const task = await prisma.task.findUnique({ where: { id: taskId } });
-    if (!task) return NextResponse.json({ error: 'Görev bulunamadı' }, { status: 404 });
-    if (!(await hasProjectPermission(authUser.userId, task.project_id, 'comment.create'))) {
-      return NextResponse.json({ error: 'Bu göreve yorum yazma yetkiniz yok' }, { status: 403 });
-    }
-
-    const comment = await prisma.taskComment.create({
-      data: {
-        task_id: taskId,
-        user_id: authUser.userId,
-        content,
-      },
-      include: {
-        user: { select: { id: true, name: true } },
-      }
-    });
-
-    return NextResponse.json(comment, { status: 201 });
-  } catch (error) {
-    console.error('Yorum eklenirken hata:', error);
-    return NextResponse.json({ error: 'Sunucu hatası' }, { status: 500 });
-  }
-}
+  const assignees = await prisma.taskAssignee.findMany({ where: { task_id: task.id }, select: { user_id: true } });
+  await notify(
+    [...assignees.map((a) => a.user_id), task.created_by],
+    { content: `${session.name}, "${task.title}" görevine yorum yazdı.`, type: 'task_comment', entityType: 'task', entityId: task.id },
+    session.userId,
+  );
+  return Response.json(comment, { status: 201 });
+});

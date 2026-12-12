@@ -1,158 +1,56 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
-import { hasTeamPermission } from '@/app/lib/permissions';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, readJson, requiredText, text, toId } from '@/app/lib/server/api';
+import { requireTeamMember, requireTeamPermission, serializeAccess } from '@/app/lib/server/access';
 
-// GET /api/teams/[id] — Team details
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const teamId = parseInt(id);
+type Params = { id: string };
 
-    if (isNaN(teamId)) {
-      return NextResponse.json({ error: 'Invalid team ID.' }, { status: 400 });
-    }
+// GET /api/teams/[id] — ekip detayı, üyeler ve oturumdaki kullanıcının yetkileri
+export const GET = authed<Params>(async (_request, { session, params }) => {
+  const teamId = toId(params.id, 'ekip ID');
+  const access = await requireTeamMember(session.userId, teamId);
 
-    const team = await prisma.team.findFirst({
-      where: { id: teamId, deleted_at: null },
-      include: {
-        creator: { select: { id: true, name: true, email: true } },
-        members: {
-          include: {
-            user: { select: { id: true, name: true, email: true } },
-            role: { 
-              include: {
-                role_permissions: {
-                  include: {
-                    permission: true
-                  }
-                }
-              }
-            },
-          },
+  const team = await prisma.team.findUniqueOrThrow({
+    where: { id: teamId },
+    include: {
+      creator: { select: { id: true, name: true } },
+      members: {
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+          role: { select: { id: true, name: true } },
         },
-        projects: {
-          where: { deleted_at: null },
-          include: {
-            creator: { select: { id: true, name: true } },
-            _count: { select: { members: true } },
-          },
-          orderBy: { created_at: 'desc' },
-        },
+        orderBy: { joined_at: 'asc' },
       },
-    });
+    },
+  });
 
-    if (!team) {
-      return NextResponse.json({ error: 'Team not found.' }, { status: 404 });
-    }
+  return { ...team, access: serializeAccess(access) };
+});
 
-    return NextResponse.json(team);
-  } catch (error) {
-    console.error('Team GET error:', error);
-    return NextResponse.json(
-      { error: 'Error loading team details.' },
-      { status: 500 }
-    );
-  }
-}
+// PUT /api/teams/[id] — ad / açıklama güncelle
+export const PUT = authed<Params>(async (request, { session, params }) => {
+  const teamId = toId(params.id, 'ekip ID');
+  await requireTeamPermission(session.userId, teamId, 'team.update');
+  const body = await readJson(request);
 
-// PUT /api/teams/[id] — Update team details
-export async function PUT(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const teamId = parseInt(id);
+  return prisma.team.update({
+    where: { id: teamId },
+    data: {
+      name: requiredText(body.name, 'Ekip adı', 80),
+      description: text(body.description, { max: 500, field: 'Açıklama' }),
+    },
+  });
+});
 
-    if (isNaN(teamId)) {
-      return NextResponse.json({ error: 'Invalid team ID.' }, { status: 400 });
-    }
+// DELETE /api/teams/[id] — ekibi, projelerini ve görevlerini yumuşak siler
+export const DELETE = authed<Params>(async (_request, { session, params }) => {
+  const teamId = toId(params.id, 'ekip ID');
+  await requireTeamPermission(session.userId, teamId, 'team.delete');
+  const now = new Date();
 
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-
-    const { name } = await request.json();
-
-    if (!name) {
-      return NextResponse.json({ error: 'Name is required' }, { status: 400 });
-    }
-
-    const hasPerm = await hasTeamPermission(authUser.userId, teamId, 'team.update');
-
-    if (!hasPerm) {
-      return NextResponse.json({ error: 'Only members with team.update permission can edit team settings' }, { status: 403 });
-    }
-
-    const updatedTeam = await prisma.team.update({
-      where: { id: teamId },
-      data: { name },
-    });
-
-    return NextResponse.json(updatedTeam);
-  } catch (error) {
-    console.error('Team PUT error:', error);
-    return NextResponse.json({ error: 'Error updating team' }, { status: 500 });
-  }
-}
-
-// DELETE /api/teams/[id] — Delete team
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const teamId = parseInt(id);
-    
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-
-    if (isNaN(teamId)) {
-      return NextResponse.json({ error: 'Invalid team ID' }, { status: 400 });
-    }
-
-    const hasPerm = await hasTeamPermission(authUser.userId, teamId, 'team.delete');
-
-    if (!hasPerm) {
-      return NextResponse.json({ error: 'Only members with team.delete permission can delete the team' }, { status: 403 });
-    }
-
-    const now = new Date();
-
-    // 1. Get all active projects belonging to this team
-    const teamProjects = await prisma.project.findMany({
-      where: { team_id: teamId, deleted_at: null },
-      select: { id: true }
-    });
-    const projectIds = teamProjects.map(p => p.id);
-
-    // 2. Cascade: soft delete all tasks in those projects
-    if (projectIds.length > 0) {
-      await prisma.task.updateMany({
-        where: { project_id: { in: projectIds }, deleted_at: null },
-        data: { deleted_at: now }
-      });
-    }
-
-    // 3. Cascade: soft delete all projects belonging to this team
-    await prisma.project.updateMany({
-      where: { team_id: teamId, deleted_at: null },
-      data: { deleted_at: now }
-    });
-
-    // 4. Soft delete the team itself
-    await prisma.team.update({
-      where: { id: teamId },
-      data: { deleted_at: now }
-    });
-
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error('Team DELETE error:', error);
-    return NextResponse.json({ error: 'Error deleting team' }, { status: 500 });
-  }
-}
+  await prisma.$transaction([
+    prisma.task.updateMany({ where: { project: { team_id: teamId }, deleted_at: null }, data: { deleted_at: now } }),
+    prisma.project.updateMany({ where: { team_id: teamId, deleted_at: null }, data: { deleted_at: now } }),
+    prisma.team.update({ where: { id: teamId }, data: { deleted_at: now, team_code: null } }),
+  ]);
+  return { success: true };
+});

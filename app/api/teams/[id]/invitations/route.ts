@@ -1,105 +1,54 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
-import { hasTeamPermission } from '@/app/lib/permissions';
-import { sendInvitationEmail } from '@/app/lib/email';
-import crypto from 'crypto';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, badRequest, conflict, notFound, readJson, toId } from '@/app/lib/server/api';
+import { requireTeamPermission } from '@/app/lib/server/access';
+import { assertInvitableRole, inviteExpiry, newInviteToken } from '@/app/lib/server/invitations';
+import { notify } from '@/app/lib/server/notify';
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params;
-    const teamId = Number(id);
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-    const invitedBy = authUser.userId;
+// POST /api/teams/[id]/invitations — kayıtlı bir kullanıcıyı uygulama içinden davet et
+export const POST = authed<{ id: string }>(async (request, { session, params }) => {
+  const teamId = toId(params.id, 'ekip ID');
+  const actor = await requireTeamPermission(session.userId, teamId, 'member.invite');
+  const body = await readJson(request);
+  const invitedUserId = toId(body.invitedUserId, 'kullanıcı');
+  const roleId = toId(body.roleId, 'rol');
+  if (invitedUserId === session.userId) throw badRequest('Kendinizi davet edemezsiniz.');
 
-    const body = await request.json();
-    const { invitedUserId, roleId } = body;
+  await assertInvitableRole(actor, roleId, teamId);
 
-    if (!teamId || !invitedUserId || !roleId) {
-      return NextResponse.json({ error: 'Eksik bilgi (teamId, invitedUserId, roleId)' }, { status: 400 });
-    }
+  const [team, invitee] = await Promise.all([
+    prisma.team.findUniqueOrThrow({ where: { id: teamId } }),
+    prisma.user.findFirst({ where: { id: invitedUserId, deleted_at: null } }),
+  ]);
+  if (!invitee) throw notFound('Kullanıcı bulunamadı');
 
-    if (!(await hasTeamPermission(invitedBy, teamId, 'member.invite'))) {
-      return NextResponse.json({ error: 'Bu ekibe davet gönderme yetkiniz yok' }, { status: 403 });
-    }
+  const [member, pending] = await Promise.all([
+    prisma.teamMember.findUnique({ where: { team_id_user_id: { team_id: teamId, user_id: invitedUserId } } }),
+    prisma.invitation.findFirst({
+      where: { team_id: teamId, invited_user_id: invitedUserId, status: 'pending', expires_at: { gt: new Date() } },
+    }),
+  ]);
+  if (member) throw conflict('Bu kullanıcı zaten ekipte.');
+  if (pending) throw conflict('Bu kullanıcının bekleyen bir daveti var.');
 
-    // 1. Ekip ve davet eden kişi bilgilerini al
-    const team = await prisma.team.findUnique({ where: { id: teamId }});
-    const inviter = await prisma.user.findUnique({ where: { id: invitedBy }});
-    const invitee = await prisma.user.findUnique({ where: { id: invitedUserId }});
+  const invitation = await prisma.invitation.create({
+    data: {
+      team_id: teamId,
+      invited_user_id: invitedUserId,
+      invited_email: invitee.email,
+      invited_by: session.userId,
+      role_id: roleId,
+      token: newInviteToken(),
+      expires_at: inviteExpiry(),
+    },
+    select: { id: true, team_id: true, role_id: true, status: true, expires_at: true },
+  });
 
-    if (!team || !inviter || !invitee) {
-      return NextResponse.json({ error: 'Ekip, Davet eden veya Edilen kullanıcı bulunamadı' }, { status: 404 });
-    }
+  await notify([invitedUserId], {
+    content: `${session.name}, sizi "${team.name}" ekibine davet etti.`,
+    type: 'team_invite',
+    entityType: 'invitation',
+    entityId: invitation.id,
+  });
 
-    // Kullanıcı zaten takımda mı kontrol et
-    const existingMember = await prisma.teamMember.findFirst({
-      where: { team_id: teamId, user_id: invitedUserId }
-    });
-    if (existingMember) {
-      return NextResponse.json({ error: 'Bu kullanıcı zaten ekipte' }, { status: 400 });
-    }
-
-    // Önceden bekleyen davet var mı?
-    const existingInvite = await prisma.invitation.findFirst({
-      where: { team_id: teamId, invited_user_id: invitedUserId, status: 'pending' }
-    });
-    if (existingInvite) {
-      return NextResponse.json({ error: 'Bu kullanıcıya zaten beklemede olan bir davet gönderilmiş' }, { status: 400 });
-    }
-
-    const token = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 7); // 7 gün geçerli
-
-    // 2. Invitation kaydı oluştur
-    const invitation = await prisma.invitation.create({
-      data: {
-        team_id: teamId,
-        invited_user_id: invitedUserId,
-        invited_email: invitee.email,
-        invited_by: invitedBy,
-        role_id: roleId,
-        token,
-        status: 'pending',
-        expires_at: expiresAt
-      }
-    });
-
-    // 3. Bildirim oluştur
-    await prisma.notification.create({
-      data: {
-        user_id: invitedUserId,
-        content: `${inviter.name}, sizi "${team.name}" ekibine davet etti.`,
-        type: 'team_invite',
-        related_entity_type: 'invitation',
-        related_entity_id: invitation.id,
-        email_sent: true
-      }
-    });
-
-    // 4. E-posta gönder (kabul linkini /teams/join olarak ayarlıyoruz)
-    const host = request.headers.get('host') || 'localhost:3000';
-    const protocol = request.headers.get('x-forwarded-proto') || 'http';
-    const baseUrl = `${protocol}://${host}`;
-    const joinUrl = `${baseUrl}/invite/${token}`;
-    
-    try {
-      await sendInvitationEmail(
-        invitee.email,
-        inviter.name,
-        team.name,
-        joinUrl
-      );
-    } catch (e) {
-      console.error("Mail gönderimi başarısız:", e);
-    }
-
-    return NextResponse.json({ success: true, invitation });
-
-  } catch (error) {
-    console.error('In-app invite error:', error);
-    return NextResponse.json({ error: 'Davet gönderilirken bir hata oluştu' }, { status: 500 });
-  }
-}
+  return Response.json({ success: true, invitation }, { status: 201 });
+});

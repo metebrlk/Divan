@@ -1,172 +1,68 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
-import { hasTeamPermission } from '@/app/lib/permissions';
+import type { Prisma } from '@prisma/client';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, oneOf, optionalId, readJson, requiredText, text, toId } from '@/app/lib/server/api';
+import { requireTeamMember, requireTeamPermission, visibleProjectsWhere } from '@/app/lib/server/access';
+import { ROLE } from '@/app/lib/roles';
 
-// GET /api/projects?team_id=X — List projects (or /api/projects for all of the session user's projects)
-export async function GET(request: Request) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-
-    const { searchParams } = new URL(request.url);
-    const teamId = searchParams.get('team_id');
-    const uId = authUser.userId;
-
-    let whereClause: any = { deleted_at: null };
-
-    if (teamId) {
-      const tId = parseInt(teamId);
-      // 1. Check if user is in the team
-      const teamMember = await prisma.teamMember.findUnique({
-        where: { team_id_user_id: { team_id: tId, user_id: uId } }
-      });
-
-      if (!teamMember) {
-        return NextResponse.json({ error: 'Bu ekibe erişim yetkiniz yok' }, { status: 403 });
-      }
-      
-      whereClause.AND = [
-        {
-          OR: [
-            { team_id: tId },
-            { guest_teams: { some: { team_id: tId } } }
-          ]
-        },
-        {
-          OR: [
-            { members: { some: { user_id: uId } } }
-          ]
-        }
-      ];
-
-      if (teamMember.role_id < 5) {
-        whereClause.AND[1].OR.push({ visibility: 'public' });
-      }
-    } else {
-      // Fetch ALL projects across all teams that the user is a member of, or public projects in teams they belong to
-      
-      // Get teams user is part of (excluding Kısıtlı role)
-      const userTeams = await prisma.teamMember.findMany({ 
-        where: { user_id: uId, role_id: { lt: 5 } }, 
-        select: { team_id: true } 
-      });
-      const teamIds = userTeams.map(t => t.team_id);
-
-      whereClause.OR = [
-        { members: { some: { user_id: uId } } },
-        { team_id: { in: teamIds }, visibility: 'public' },
-        { guest_teams: { some: { team_id: { in: teamIds } } }, visibility: 'public' }
-      ];
-    }
-
-    // 2. Fetch projects
-    const projects = await prisma.project.findMany({
-      where: whereClause,
-      include: {
-        team: { select: { id: true, name: true } },
-        creator: { select: { id: true, name: true } },
-        members: {
-          include: {
-            user: { select: { id: true, name: true, email: true } },
-            role: { select: { id: true, name: true } },
-          },
-        },
-        _count: { select: { members: true } },
-      },
-      orderBy: { created_at: 'desc' },
+// GET /api/projects[?team_id=X] — kullanıcının görebildiği projeler, görev sayılarıyla
+export const GET = authed(async (request, { session }) => {
+  const teamId = optionalId(new URL(request.url).searchParams.get('team_id'), 'ekip');
+  const where: Prisma.ProjectWhereInput = { AND: [visibleProjectsWhere(session.userId)] };
+  if (teamId) {
+    await requireTeamMember(session.userId, teamId);
+    (where.AND as Prisma.ProjectWhereInput[]).push({
+      OR: [{ team_id: teamId }, { guest_teams: { some: { team_id: teamId } } }],
     });
-
-    return NextResponse.json(projects);
-  } catch (error) {
-    console.error('Projects GET error:', error);
-    return NextResponse.json(
-      { error: 'Error loading projects.' },
-      { status: 500 }
-    );
   }
-}
 
-// POST /api/projects — Create new project
-export async function POST(request: Request) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
+  const projects = await prisma.project.findMany({
+    where,
+    include: {
+      team: { select: { id: true, name: true } },
+      creator: { select: { id: true, name: true } },
+      _count: { select: { members: true } },
+    },
+    orderBy: { created_at: 'desc' },
+  });
 
-    const { team_id, name, description, visibility } = await request.json();
+  const counts = await prisma.task.groupBy({
+    by: ['project_id', 'status'],
+    where: { project_id: { in: projects.map((p) => p.id) }, deleted_at: null, parent_task_id: null },
+    _count: { _all: true },
+  });
 
-    if (!team_id || !name) {
-      return NextResponse.json(
-        { error: 'Team ID and project name are required.' },
-        { status: 400 }
-      );
-    }
+  return projects.map((project) => {
+    const rows = counts.filter((c) => c.project_id === project.id);
+    return {
+      ...project,
+      task_count: rows.reduce((sum, r) => sum + r._count._all, 0),
+      done_count: rows.find((r) => r.status === 'done')?._count._all ?? 0,
+    };
+  });
+});
 
-    const tId = Number(team_id);
-    const cId = authUser.userId;
+// POST /api/projects — ekip içinde yeni proje. Oluşturan kişi ve ekip yöneticileri proje yöneticisi olur.
+export const POST = authed(async (request, { session }) => {
+  const body = await readJson(request);
+  const teamId = toId(body.team_id, 'ekip');
+  await requireTeamPermission(session.userId, teamId, 'project.create');
 
-    if (isNaN(tId)) {
-      return NextResponse.json(
-        { error: 'Invalid team ID.' },
-        { status: 400 }
-      );
-    }
+  const admins = await prisma.teamMember.findMany({
+    where: { team_id: teamId, role_id: ROLE.ADMIN },
+    select: { user_id: true },
+  });
+  const memberIds = new Set([session.userId, ...admins.map((a) => a.user_id)]);
 
-    const team = await prisma.team.findFirst({
-      where: { id: tId, deleted_at: null },
-    });
-    if (!team) {
-      return NextResponse.json({ error: 'Team not found.' }, { status: 404 });
-    }
-
-    // Permission Check
-    const hasPerm = await hasTeamPermission(cId, tId, 'project.create');
-    if (!hasPerm) {
-      return NextResponse.json({ error: 'Bu takımda proje oluşturma yetkiniz yok.' }, { status: 403 });
-    }
-
-    // Find all team admins (role_id = 1) to auto-add as project admins
-    const teamAdmins = await prisma.teamMember.findMany({
-      where: { team_id: tId, role_id: 1 },
-      select: { user_id: true }
-    });
-
-    // Build members list: creator + all team admins (deduplicated)
-    const adminUserIds = new Set<number>([cId, ...teamAdmins.map(a => a.user_id)]);
-    const membersCreate = Array.from(adminUserIds).map(userId => ({
-      user_id: userId,
-      role_id: 1, // Admin
-    }));
-
-    const project = await prisma.project.create({
-      data: {
-        team_id: tId,
-        name,
-        description: description || null,
-        visibility: visibility || 'public',
-        created_by: cId,
-        members: {
-          create: membersCreate,
-        },
-      },
-      include: {
-        team: { select: { id: true, name: true } },
-        creator: { select: { id: true, name: true } },
-        members: {
-          include: {
-            user: { select: { id: true, name: true } },
-            role: { select: { id: true, name: true } },
-          },
-        },
-      },
-    });
-
-    return NextResponse.json(project, { status: 201 });
-  } catch (error) {
-    console.error('Projects POST error:', error);
-    return NextResponse.json(
-      { error: 'Error creating project.' },
-      { status: 500 }
-    );
-  }
-}
+  const project = await prisma.project.create({
+    data: {
+      team_id: teamId,
+      name: requiredText(body.name, 'Proje adı', 100),
+      description: text(body.description, { max: 2000, field: 'Açıklama' }),
+      visibility: body.visibility === undefined ? 'public' : oneOf(body.visibility, ['public', 'private'] as const, 'görünürlük'),
+      created_by: session.userId,
+      members: { create: Array.from(memberIds).map((user_id) => ({ user_id, role_id: ROLE.ADMIN })) },
+    },
+    include: { team: { select: { id: true, name: true } } },
+  });
+  return Response.json(project, { status: 201 });
+});

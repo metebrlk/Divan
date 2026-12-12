@@ -1,125 +1,63 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, badRequest, notFound, readJson, toId } from '@/app/lib/server/api';
+import { shareATeam } from '@/app/lib/server/access';
+import { findOrCreateDirectConversation } from '@/app/lib/server/conversations';
 
-export async function GET(request: NextRequest) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-    const userId = authUser.userId;
-
-    const conversations = await prisma.conversation.findMany({
-      where: {
-        participants: {
-          some: {
-            user_id: userId,
-          },
+// GET /api/conversations — konuşmalarım, son mesaja göre sıralı, okunmamış sayısıyla
+export const GET = authed(async (_request, { session }) => {
+  const uid = session.userId;
+  const mine = await prisma.conversationParticipant.findMany({
+    where: { user_id: uid },
+    select: {
+      cleared_at: true,
+      conversation: {
+        select: {
+          id: true,
+          is_group: true,
+          created_at: true,
+          participants: { select: { user: { select: { id: true, name: true, email: true } } } },
+          messages: { orderBy: { sent_at: 'desc' }, take: 1 },
         },
       },
-      include: {
-        participants: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
-          },
+    },
+  });
+
+  const rows = await Promise.all(
+    mine.map(async ({ cleared_at, conversation }) => {
+      const last = conversation.messages[0];
+      if (cleared_at && (!last || last.sent_at <= cleared_at)) return null; // kullanıcı bu sohbeti silmiş
+      const unread = await prisma.message.count({
+        where: {
+          conversation_id: conversation.id,
+          sender_id: { not: uid },
+          is_read: false,
+          ...(cleared_at && { sent_at: { gt: cleared_at } }),
         },
-        messages: {
-          orderBy: {
-            sent_at: 'desc',
-          },
-          take: 1, // Sadece son mesajı getir
-        },
-      },
-      orderBy: {
-        created_at: 'desc',
-      },
-    });
+      });
+      return { ...conversation, unread_count: unread, last_activity: last?.sent_at ?? conversation.created_at };
+    }),
+  );
 
-    return NextResponse.json(conversations);
-  } catch (error) {
-    console.error('Error fetching conversations:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
-}
+  return rows
+    .filter((r): r is NonNullable<typeof r> => r !== null)
+    .sort((a, b) => b.last_activity.getTime() - a.last_activity.getTime());
+});
 
-export async function POST(request: NextRequest) {
-  try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-    const currentUserId = authUser.userId;
+// POST /api/conversations — bir kullanıcıyla konuşma başlat (ortak ekip gerekir)
+export const POST = authed(async (request, { session }) => {
+  const targetUserId = toId((await readJson(request)).targetUserId, 'kullanıcı');
+  if (targetUserId === session.userId) throw badRequest('Kendinizle konuşma başlatamazsınız.');
+  const target = await prisma.user.findFirst({ where: { id: targetUserId, deleted_at: null } });
+  if (!target || !(await shareATeam(session.userId, targetUserId))) throw notFound('Kullanıcı bulunamadı');
 
-    const body = await request.json();
-    const targetUserId = Number(body.targetUserId);
-
-    if (!targetUserId) {
-      return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
-    }
-    if (targetUserId === currentUserId) {
-      return NextResponse.json({ error: 'Kendinizle konuşma başlatamazsınız' }, { status: 400 });
-    }
-
-    // Check if conversation already exists between these two users
-    const existingConversations = await prisma.conversation.findMany({
-      where: {
-        is_group: false,
-        AND: [
-          {
-            participants: {
-              some: { user_id: currentUserId },
-            },
-          },
-          {
-            participants: {
-              some: { user_id: targetUserId },
-            },
-          },
-        ],
-      },
-      include: {
-        participants: {
-          include: {
-            user: {
-              select: { id: true, name: true, email: true },
-            },
-          },
-        },
-      },
-    });
-
-    if (existingConversations.length > 0) {
-      return NextResponse.json(existingConversations[0], { status: 200 });
-    }
-
-    // Create new conversation
-    const newConversation = await prisma.conversation.create({
-      data: {
-        is_group: false,
-        participants: {
-          create: [
-            { user_id: currentUserId },
-            { user_id: targetUserId },
-          ],
-        },
-      },
-      include: {
-        participants: {
-          include: {
-            user: {
-              select: { id: true, name: true, email: true },
-            },
-          },
-        },
-      },
-    });
-
-    return NextResponse.json(newConversation, { status: 201 });
-  } catch (error) {
-    console.error('Error creating conversation:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
-}
+  const id = await findOrCreateDirectConversation(session.userId, targetUserId);
+  // Daha önce silinmiş olsa bile yeniden görünür olsun
+  await prisma.conversationParticipant.update({
+    where: { conversation_id_user_id: { conversation_id: id, user_id: session.userId } },
+    data: { cleared_at: null },
+  }).catch(() => undefined);
+  return prisma.conversation.findUniqueOrThrow({
+    where: { id },
+    include: { participants: { select: { user: { select: { id: true, name: true, email: true } } } } },
+  });
+});

@@ -1,15 +1,6 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
+import { PERMISSIONS } from '@/app/lib/roles';
 
-export async function GET(request: Request) {
-  try {
-    const permissions = await prisma.permission.findMany({
-      orderBy: { permission_key: 'asc' }
-    });
-
-    return NextResponse.json(permissions);
-  } catch (error) {
-    console.error('Permissions fetch error:', error);
-    return NextResponse.json({ error: 'İzinler getirilemedi' }, { status: 500 });
-  }
+// GET /api/permissions — tanımlı yetki anahtarları ve Türkçe etiketleri
+export function GET() {
+  return Response.json(Object.entries(PERMISSIONS).map(([permission_key, label]) => ({ permission_key, label })));
 }

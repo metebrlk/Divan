@@ -1,143 +1,66 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
-import { hasTeamPermission } from '@/app/lib/permissions';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, badRequest, conflict, forbidden, notFound, readJson, requiredText, toId } from '@/app/lib/server/api';
+import { requireTeamPermission } from '@/app/lib/server/access';
+import { parsePermissionKeys, permissionIds, roleWithPermissionKeys, serializeRole } from '@/app/lib/server/team-roles';
+import { ROLE } from '@/app/lib/roles';
 
-// PUT /api/teams/[id]/roles/[roleId] — Rolün adını veya yetkilerini günceller
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string, roleId: string }> }) {
-  try {
-    const { id, roleId } = await params;
-    const teamId = Number(id);
-    const rId = Number(roleId);
+type Params = { id: string; roleId: string };
 
-    if (!teamId || !rId) return NextResponse.json({ error: 'Geçersiz parametreler' }, { status: 400 });
+async function loadCustomRole(teamId: number, roleId: number) {
+  const role = await prisma.role.findFirst({ where: { id: roleId, team_id: teamId } });
+  if (!role) throw notFound('Rol bulunamadı (sistem rolleri düzenlenemez)');
+  return role;
+}
 
-    const body = await request.json();
-    const { name, permissions } = body;
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-    const userId = authUser.userId;
+// PUT /api/teams/[id]/roles/[roleId] — özel rolün adını / yetkilerini güncelle
+export const PUT = authed<Params>(async (request, { session, params }) => {
+  const teamId = toId(params.id, 'ekip ID');
+  const roleId = toId(params.roleId, 'rol ID');
+  const actor = await requireTeamPermission(session.userId, teamId, 'member.role_change');
+  await loadCustomRole(teamId, roleId);
 
-    const hasPermission = await hasTeamPermission(userId, teamId, 'member.role_change');
-    if (!hasPermission) {
-      return NextResponse.json({ error: 'Rol düzenleme yetkiniz yok' }, { status: 403 });
-    }
+  const body = await readJson(request);
+  const name = requiredText(body.name, 'Rol adı', 40);
+  const keys = parsePermissionKeys(body.permissions);
+  if (actor.roleId !== ROLE.ADMIN && keys.some((k) => !actor.permissions.has(k))) {
+    throw forbidden('Sahip olmadığınız yetkileri bir role veremezsiniz.');
+  }
+  const duplicate = await prisma.role.findFirst({
+    where: { id: { not: roleId }, name: { equals: name, mode: 'insensitive' }, OR: [{ team_id: null }, { team_id: teamId }] },
+  });
+  if (duplicate) throw conflict('Bu isimde bir rol zaten var.');
 
-    // Sadece takıma özel (team_id'si olan) roller güncellenebilir (Artık hepsi takıma özel)
-    const existingRole = await prisma.role.findUnique({ where: { id: rId } });
-    if (!existingRole || existingRole.team_id !== teamId) {
-      return NextResponse.json({ error: 'Bu rol güncellenemez' }, { status: 403 });
-    }
-
-    const updateData: any = {};
-    if (name) updateData.name = name.trim();
-
-    // İzinler değiştiyse, eski izinleri silip yenilerini ekle
-    if (permissions && Array.isArray(permissions)) {
-      
-      // GÜVENLİK 2: Eğer yetkiler değiştiriliyorsa ve "member.role_change" yetkisi KALDIRILIYORSA
-      if (!permissions.includes('member.role_change')) {
-        const rolePerms = await prisma.rolePermission.findMany({ where: { role_id: rId }, include: { permission: true } });
-        const hadRoleChangePerm = rolePerms.some(rp => rp.permission.permission_key === 'member.role_change');
-        
-        if (hadRoleChangePerm) {
-          // Find other roles in the team that have member.role_change
-          const otherRolesWithPerm = await prisma.rolePermission.count({
-            where: {
-              permission: { permission_key: 'member.role_change' },
-              role: { team_id: teamId, id: { not: rId } }
-            }
-          });
-
-          if (otherRolesWithPerm === 0) {
-             return NextResponse.json({ error: 'Bu işlem ekibi yöneticisiz bırakacağı için engellendi. Lütfen önce başka bir role üye yönetimi yetkisi verin.' }, { status: 400 });
-          }
-        }
-      }
-
-      const dbPerms = await prisma.permission.findMany({
-        where: { permission_key: { in: permissions } }
-      });
-      const permissionIds = dbPerms.map(p => p.id);
-
-      updateData.role_permissions = {
+  const role = await prisma.role.update({
+    where: { id: roleId },
+    data: {
+      name,
+      role_permissions: {
         deleteMany: {},
-        create: permissionIds.map(pid => ({ permission_id: pid }))
-      };
-    }
+        create: (await permissionIds(keys)).map((permission_id) => ({ permission_id })),
+      },
+    },
+    ...roleWithPermissionKeys,
+  });
+  return serializeRole(role);
+});
 
-    const updatedRole = await prisma.role.update({
-      where: { id: rId },
-      data: updateData,
-      include: {
-        role_permissions: {
-          include: { permission: true }
-        }
-      }
-    });
+// DELETE /api/teams/[id]/roles/[roleId] — kullanılmayan özel rolü sil
+export const DELETE = authed<Params>(async (_request, { session, params }) => {
+  const teamId = toId(params.id, 'ekip ID');
+  const roleId = toId(params.roleId, 'rol ID');
+  await requireTeamPermission(session.userId, teamId, 'member.role_change');
+  await loadCustomRole(teamId, roleId);
 
-    return NextResponse.json(updatedRole);
-  } catch (error) {
-    console.error('Role update error:', error);
-    return NextResponse.json({ error: 'Rol güncellenemedi' }, { status: 500 });
+  const [teamUsers, projectUsers] = await Promise.all([
+    prisma.teamMember.count({ where: { role_id: roleId } }),
+    prisma.projectMember.count({ where: { role_id: roleId } }),
+  ]);
+  if (teamUsers + projectUsers > 0) {
+    throw badRequest('Bu role atanmış kullanıcılar var. Önce onların rolünü değiştirin.');
   }
-}
-
-// DELETE /api/teams/[id]/roles/[roleId] — Rolü siler (ve ilgili kullanıcılardan kaldırır)
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string, roleId: string }> }) {
-  try {
-    const { id, roleId } = await params;
-    const teamId = Number(id);
-    const rId = Number(roleId);
-
-    if (!teamId || !rId) return NextResponse.json({ error: 'Geçersiz parametreler' }, { status: 400 });
-
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-    const userId = authUser.userId;
-
-    const hasPermission = await hasTeamPermission(userId, teamId, 'member.role_change');
-    if (!hasPermission) {
-      return NextResponse.json({ error: 'Rol silme yetkiniz yok' }, { status: 403 });
-    }
-
-    const existingRole = await prisma.role.findUnique({ where: { id: rId } });
-    if (!existingRole || existingRole.team_id !== teamId) {
-      return NextResponse.json({ error: 'Bu rol silinemez' }, { status: 403 });
-    }
-
-    // GÜVENLİK 1: Eğer rolde kayıtlı kullanıcı varsa silmeye izin verme
-    const membersCount = await prisma.teamMember.count({ where: { role_id: rId } });
-    const projectMembersCount = await prisma.projectMember.count({ where: { role_id: rId } });
-    if (membersCount > 0 || projectMembersCount > 0) {
-      return NextResponse.json({ error: 'Bu role atanmış kullanıcılar var. Rolü silmeden önce kullanıcıların rolünü değiştirin.' }, { status: 400 });
-    }
-
-    // GÜVENLİK 2: Eğer silinmek istenen rol "member.role_change" yetkisine sahipse, ekipte bu yetkiye sahip BİR BAŞKA rol olup olmadığını kontrol et
-    const rolePerms = await prisma.rolePermission.findMany({ where: { role_id: rId }, include: { permission: true } });
-    const hasRoleChangePerm = rolePerms.some(rp => rp.permission.permission_key === 'member.role_change');
-    
-    if (hasRoleChangePerm) {
-      // Find other roles in the team that have member.role_change
-      const otherRolesWithPerm = await prisma.rolePermission.count({
-        where: {
-          permission: { permission_key: 'member.role_change' },
-          role: { team_id: teamId, id: { not: rId } }
-        }
-      });
-
-      if (otherRolesWithPerm === 0) {
-         return NextResponse.json({ error: 'Bu işlem ekibi yöneticisiz bırakacağı için engellendi. Lütfen önce başka bir role üye yönetimi yetkisi verin.' }, { status: 400 });
-      }
-    }
-
-    await prisma.role.delete({
-      where: { id: rId }
-    });
-
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error('Role delete error:', error);
-    return NextResponse.json({ error: 'Rol silinemedi' }, { status: 500 });
-  }
-}
+  await prisma.$transaction([
+    prisma.invitation.deleteMany({ where: { role_id: roleId } }),
+    prisma.role.delete({ where: { id: roleId } }),
+  ]);
+  return { success: true };
+});

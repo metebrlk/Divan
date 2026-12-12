@@ -1,151 +1,93 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/app/lib/prisma';
-import { GoogleGenAI, Type, Schema } from '@google/genai';
-import { getUserFromRequest, unauthorizedResponse } from '@/app/lib/auth';
+import { Type, type Schema } from '@google/genai';
+import { prisma } from '@/app/lib/server/prisma';
+import { authed, badRequest, forbidden, readJson, toId } from '@/app/lib/server/api';
+import { getProjectAccess, requireMeetingAccess } from '@/app/lib/server/access';
+import { GEMINI_MODEL, geminiError, geminiFor } from '@/app/lib/server/gemini';
+import { eligibleUserIds, logActivity } from '@/app/lib/server/projects';
+import { notify } from '@/app/lib/server/notify';
 
-export async function POST(request: Request) {
+const schema: Schema = {
+  type: Type.ARRAY,
+  items: {
+    type: Type.OBJECT,
+    properties: {
+      title: { type: Type.STRING, description: 'Kısa görev başlığı' },
+      description: { type: Type.STRING, description: 'Görev detayı' },
+      assignee_id: { type: Type.INTEGER, nullable: true, description: 'Listede adı geçen kişinin ID değeri; belirsizse null' },
+    },
+    required: ['title', 'description'],
+  },
+};
+
+// POST /api/ai/meeting-tasks — { meetingId } toplantı açıklaması, ortak notlar ve isteyen kişinin
+// kendi notlarından aksiyon maddelerini çıkarıp toplantının projesine görev olarak ekler.
+export const POST = authed(async (request, { session }) => {
+  const meeting = await requireMeetingAccess(session.userId, toId((await readJson(request)).meetingId, 'toplantı'));
+  if (!meeting.project_id) throw badRequest('Bu toplantı bir projeye bağlı değil; görevler bir projeye eklenmeli.');
+  const projectId = meeting.project_id;
+  const access = await getProjectAccess(session.userId, projectId);
+  if (!access?.permissions.has('task.create')) throw forbidden('Bu projede görev oluşturma yetkiniz yok.');
+  const ai = await geminiFor(session.userId);
+
+  const [comments, myParticipation, myNotes, eligible] = await Promise.all([
+    prisma.meetingComment.findMany({ where: { meeting_id: meeting.id }, include: { user: { select: { name: true } } }, orderBy: { created_at: 'asc' } }),
+    prisma.meetingParticipant.findUnique({ where: { meeting_id_user_id: { meeting_id: meeting.id, user_id: session.userId } } }),
+    prisma.personalNote.findMany({ where: { meeting_id: meeting.id, user_id: session.userId } }),
+    eligibleUserIds(projectId),
+  ]);
+  const people = await prisma.user.findMany({ where: { id: { in: Array.from(eligible) } }, select: { id: true, name: true } });
+
+  const sources = [
+    meeting.description && `Toplantı açıklaması:\n${meeting.description}`,
+    comments.length > 0 && `Toplantı notları:\n${comments.map((c) => `- ${c.user.name}: ${c.content}`).join('\n')}`,
+    myParticipation?.personal_notes && `Kişisel notum:\n${myParticipation.personal_notes}`,
+    ...myNotes.map((n) => `Not "${n.title}":\n${n.content}`),
+  ].filter(Boolean);
+  if (sources.length === 0) throw badRequest('Bu toplantı için analiz edilecek not bulunamadı. Önce not ekleyin.');
+
+  const prompt = `"${meeting.title}" toplantısının notlarından kararlaştırılan aksiyon maddelerini (yapılacak işleri) çıkar.
+Projede görev atanabilecek kişiler:
+${people.map((p) => `- ${p.name} (ID: ${p.id})`).join('\n')}
+
+${sources.join('\n\n').slice(0, 30000)}`;
+
+  let tasks: { title?: string; description?: string; assignee_id?: number | null }[] = [];
   try {
-    const authUser = await getUserFromRequest(request);
-    if (!authUser) return unauthorizedResponse();
-    const userId = authUser.userId;
-
-    const body = await request.json();
-    const { meetingId } = body;
-
-    if (!meetingId) {
-      return NextResponse.json({ error: 'Eksik parametre' }, { status: 400 });
-    }
-
-    // 1. Kullanıcının API Anahtarını al
-    const user = await prisma.user.findUnique({
-      where: { id: Number(userId) }
-    });
-
-    const userObj = user as any;
-    if (!userObj || !userObj.gemini_api_key) {
-      return NextResponse.json({ error: 'Ayarlar sayfasından Gemini API anahtarınızı girmelisiniz.' }, { status: 403 });
-    }
-
-    // 2. Toplantıyı, Notları ve Proje Üyelerini getir
-    const meeting = await prisma.meeting.findUnique({
-      where: { id: Number(meetingId) },
-      include: {
-        project: {
-          include: {
-            members: {
-              include: { user: true }
-            }
-          }
-        },
-        personal_notes: true
-      }
-    });
-
-    if (!meeting) {
-      return NextResponse.json({ error: 'Toplantı bulunamadı' }, { status: 404 });
-    }
-    if (!meeting.project || !meeting.project_id) {
-      return NextResponse.json({ error: 'Bu toplantı herhangi bir projeye bağlı olmadığı için görev oluşturulamaz.' }, { status: 400 });
-    }
-
-    const notesText = meeting.personal_notes.map(n => `Başlık: ${n.title}\nİçerik: ${n.content}`).join('\n\n');
-    
-    if (!notesText.trim()) {
-      return NextResponse.json({ error: 'Bu toplantı için hiç not bulunamadı. Yapay zeka analiz edemez.' }, { status: 400 });
-    }
-
-    const membersList = meeting.project.members.map(m => `- ${m.user.name} (ID: ${m.user.id})`).join('\n');
-
-    // 3. Prompt Hazırla
-    const prompt = `Aşağıdaki notlar "${meeting.title}" isimli toplantıdan alınmıştır.
-Bu projedeki ekip üyeleri şunlardır:
-${membersList}
-
-Görevin, bu notları okuyarak kararlaştırılan "Aksiyon Maddelerini" (yapılacak işleri) bulmak ve bir JSON array olarak dönmektir.
-
-Notlar:
----
-${notesText}
----`;
-
-    const responseSchema: Schema = {
-      type: Type.ARRAY,
-      description: "List of tasks extracted from the meeting notes.",
-      items: {
-        type: Type.OBJECT,
-        properties: {
-          title: { type: Type.STRING, description: "Kısa görev başlığı" },
-          description: { type: Type.STRING, description: "Görev detayı" },
-          assignee_id: { type: Type.INTEGER, nullable: true, description: "Görevin atandığı kişinin User ID'si. Eğer bir kişi adı belirtilmemişse veya ekip üyeleri arasında yoksa null yapın." },
-        },
-        required: ["title", "description", "assignee_id"],
-      },
-    };
-
-    // 4. Gemini API Çağrısı (Structured Output kullanıyoruz ki JSON dönsün)
-    const ai = new GoogleGenAI({ apiKey: (user as any).gemini_api_key });
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: GEMINI_MODEL,
       contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: responseSchema,
-      }
+      config: { responseMimeType: 'application/json', responseSchema: schema },
     });
-
-    const textOutput = response.text;
-    if (!textOutput) {
-       return NextResponse.json({ error: 'Yapay zeka yanıt üretemedi.' }, { status: 500 });
-    }
-
-    let tasks: any[] = [];
-    try {
-      tasks = JSON.parse(textOutput);
-    } catch(e) {
-      return NextResponse.json({ error: 'Yapay zeka geçerli bir format dönemedi.' }, { status: 500 });
-    }
-
-    if (!tasks || tasks.length === 0) {
-      return NextResponse.json({ error: 'Bu notlarda herhangi bir aksiyon maddesi (görev) bulunamadı.' }, { status: 400 });
-    }
-
-    // 5. Bulunan Görevleri Veritabanına Kaydet
-    const createdTasks = [];
-    for (const t of tasks) {
-      const task = await prisma.task.create({
-        data: {
-          project_id: meeting.project_id,
-          created_by: Number(userId),
-          title: t.title,
-          description: t.description,
-          status: 'todo',
-        }
-      });
-      createdTasks.push(task);
-
-      // Atama yap
-      if (t.assignee_id) {
-        // assign the user if they exist in the project
-        const isMember = meeting.project.members.find(m => m.user_id === t.assignee_id);
-        if (isMember) {
-          await prisma.taskAssignee.create({
-            data: {
-              task_id: task.id,
-              user_id: t.assignee_id
-            }
-          });
-        }
-      }
-    }
-
-    return NextResponse.json({ success: true, count: tasks.length });
-
-  } catch (error: any) {
-    console.error('AI Meeting Tasks error:', error);
-    // Hata apiKey geçersizliğinden kaynaklanıyorsa
-    if (error.message?.includes('API key not valid')) {
-      return NextResponse.json({ error: 'Girdiğiniz API Anahtarı geçersiz. Lütfen ayarlardan kontrol edin.' }, { status: 403 });
-    }
-    return NextResponse.json({ error: 'Yapay zeka işlemi sırasında bir hata oluştu.' }, { status: 500 });
+    tasks = JSON.parse(response.text || '[]');
+  } catch (error) {
+    geminiError(error);
   }
-}
+  tasks = (Array.isArray(tasks) ? tasks : []).filter((t) => typeof t.title === 'string' && t.title.trim()).slice(0, 20);
+  if (tasks.length === 0) throw badRequest('Notlarda bir aksiyon maddesi bulunamadı.');
+
+  const canAssign = access.permissions.has('task.assign');
+  for (const t of tasks) {
+    const assignee = canAssign && t.assignee_id && eligible.has(t.assignee_id) ? t.assignee_id : null;
+    const task = await prisma.task.create({
+      data: {
+        project_id: projectId,
+        created_by: session.userId,
+        title: t.title!.trim().slice(0, 200),
+        description: (t.description ?? '').slice(0, 5000) || null,
+        status: 'todo',
+        priority: 'medium',
+        ...(assignee && { assignees: { create: { user_id: assignee } } }),
+      },
+    });
+    if (assignee) {
+      await notify([assignee], {
+        content: `"${meeting.title}" toplantısından size "${task.title}" görevi atandı.`,
+        type: 'task_assigned',
+        entityType: 'task',
+        entityId: task.id,
+      }, session.userId);
+    }
+  }
+  await logActivity(projectId, session.userId, 'AI_TASKS', `${session.name}, "${meeting.title}" toplantısından yapay zekâ ile ${tasks.length} görev oluşturdu.`);
+  return { success: true, count: tasks.length, projectId };
+});

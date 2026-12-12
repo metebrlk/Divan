@@ -57,3 +57,8 @@ vercel_logs.txt
 # One-off fix scripts
 scripts/fix*.js
 scripts/fix*.ts
+!.env.example
+
+# test çıktıları
+/test-results/
+/playwright-report/

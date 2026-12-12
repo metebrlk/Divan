@@ -64,9 +64,9 @@ npm run build && npx playwright install chromium && npm run test:e2e
 
 ## Yayına alma (Vercel + Neon)
 
-1. Vercel'de depoyu içe aktarın, Storage sekmesinden bir Neon Postgres veritabanı bağlayın (`DATABASE_URL`, `DATABASE_URL_UNPOOLED` gelir; `DIRECT_URL` olarak ikincisini ekleyin).
-2. Ortam değişkenleri: `JWT_SECRET`, `CRON_SECRET`, isteğe bağlı `NEXT_PUBLIC_APP_URL`, `ENCRYPTION_KEY`.
-3. Build Command: `npm run vercel-build` (migration + seed + build).
+1. Vercel'de depoyu içe aktarın ve Storage sekmesinden bir Neon Postgres veritabanı bağlayın. `DATABASE_URL` ve `DATABASE_URL_UNPOOLED` otomatik gelir.
+2. Vercel, `package.json` içindeki `vercel-build` betiğini kendiliğinden çalıştırır: migration + demo seed + build (`scripts/vercel-build.sh`).
+3. Önerilen ortam değişkenleri: `JWT_SECRET` (yoksa veritabanı adresinden türetilir), `CRON_SECRET` (yoksa gece demo sıfırlaması çalışmaz), isteğe bağlı `NEXT_PUBLIC_APP_URL`.
 
 ## Kapsam dışı bırakılanlar
 

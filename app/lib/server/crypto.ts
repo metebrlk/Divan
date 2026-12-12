@@ -1,14 +1,14 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
+import { serverSecret } from './auth';
 
 // Kullanıcıların Gemini API anahtarları veritabanında AES-256-GCM ile şifreli tutulur.
-// Anahtar ENCRYPTION_KEY'den (yoksa JWT_SECRET'tan) türetilir; bu değer değişirse
+// Anahtar ENCRYPTION_KEY'den (yoksa oturum imza anahtarından) türetilir; bu değer değişirse
 // kayıtlı anahtarlar çözülemez ve kullanıcıların anahtarlarını yeniden girmesi gerekir.
 
 const PREFIX = 'v1';
 
 function key(): Buffer {
-  const source = process.env.ENCRYPTION_KEY || process.env.JWT_SECRET;
-  if (!source) throw new Error('ENCRYPTION_KEY veya JWT_SECRET tanımlı değil');
+  const source = process.env.ENCRYPTION_KEY || serverSecret();
   return createHash('sha256').update(`divan-secret-box:${source}`).digest();
 }
 

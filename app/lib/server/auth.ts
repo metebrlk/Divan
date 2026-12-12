@@ -9,12 +9,24 @@ export interface Session {
   name: string;
 }
 
-function secretKey(): Uint8Array {
-  const secret = process.env.JWT_SECRET;
-  if (!secret || secret.length < 32) {
-    throw new Error('JWT_SECRET tanımlı değil ya da 32 karakterden kısa.');
+/**
+ * İmza anahtarı JWT_SECRET'tır. Tanımlı değilse yalnızca sunucunun bildiği veritabanı
+ * bağlantı adresinden türetilir; böylece Vercel + Neon kurulumunda elle gizli değer
+ * girmeden de güvenli çalışır. Ayrı bir JWT_SECRET tanımlamak yine de önerilir.
+ */
+export function serverSecret(): string {
+  const explicit = process.env.JWT_SECRET;
+  if (explicit) {
+    if (explicit.length < 32) throw new Error('JWT_SECRET en az 32 karakter olmalı.');
+    return explicit;
   }
-  return new TextEncoder().encode(secret);
+  const db = process.env.DATABASE_URL;
+  if (!db) throw new Error('JWT_SECRET ya da DATABASE_URL tanımlı değil.');
+  return `divan-session:${db}`;
+}
+
+function secretKey(): Uint8Array {
+  return new TextEncoder().encode(serverSecret());
 }
 
 export async function createToken(session: Session): Promise<string> {

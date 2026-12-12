@@ -1,3 +1,5 @@
+import { AlarmClock, AlertTriangle, Bell, CalendarDays, ClipboardList, DoorOpen, Mail, MessageSquare, ShieldCheck, UserPlus, type LucideIcon } from 'lucide-react';
+
 export interface AppNotification {
   id: number;
   content: string;
@@ -8,19 +10,25 @@ export interface AppNotification {
   created_at: string;
 }
 
-export const NOTIFICATION_ICONS: Record<string, string> = {
-  task_assigned: '📋',
-  task_due_soon: '⏰',
-  task_overdue: '⚠️',
-  task_comment: '💬',
-  meeting_invite: '📅',
-  team_invite: '✉️',
-  team_assigned: '🛡️',
-  project_assigned: '🛡️',
-  team_member_joined: '👋',
-  team_member_left: '🚪',
-  new_message: '💬',
+
+const NOTIFICATION_ICONS: Record<string, LucideIcon> = {
+  task_assigned: ClipboardList,
+  task_due_soon: AlarmClock,
+  task_overdue: AlertTriangle,
+  task_comment: MessageSquare,
+  meeting_invite: CalendarDays,
+  team_invite: Mail,
+  team_assigned: ShieldCheck,
+  project_assigned: ShieldCheck,
+  team_member_joined: UserPlus,
+  team_member_left: DoorOpen,
+  new_message: MessageSquare,
 };
+
+/** Bildirim türünün simgesi (emoji yerine çizgi ikon). */
+export function notificationIcon(type: string): LucideIcon {
+  return NOTIFICATION_ICONS[type] ?? Bell;
+}
 
 /** Bildirime tıklanınca gidilecek sayfa. */
 export function notificationHref(n: AppNotification): string | null {

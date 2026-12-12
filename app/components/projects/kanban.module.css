@@ -3,7 +3,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16px 28px;
+  gap: 24px;
+  padding: 24px var(--gutter);
   border-bottom: 1px solid var(--border-default);
 }
 
@@ -25,7 +26,7 @@
   font-weight: 500;
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
-  transition: all var(--transition-base);
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
 .viewBtn:hover {
@@ -33,8 +34,9 @@
 }
 
 .viewBtnActive {
-  background: var(--accent-primary);
-  color: white !important;
+  background: var(--bg-tertiary);
+  color: var(--text-primary) !important;
+  font-weight: 600;
 }
 
 .boardActions {
@@ -44,28 +46,26 @@
 
 /* ── Board Container ── */
 .boardContainer {
-  height: calc(100vh - var(--topbar-height) - 57px);
+  height: calc(100dvh - var(--topbar-height) - 113px);
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 20px 24px;
+  padding: 24px var(--gutter);
 }
 
+/* Dört eşit kolon: ekran ne olursa olsun simetrik */
 .board {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(272px, 1fr));
   gap: 16px;
   height: 100%;
-  min-width: max-content;
 }
 
 /* ── Column ── */
 .column {
-  flex: 1 1 0;
-  min-width: 270px;
-  max-width: 420px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-default);
+  background: var(--bg-tertiary);
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
@@ -74,8 +74,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border-default);
+  height: 52px;
+  padding: 0 12px 0 16px;
 }
 
 .columnTitleRow {
@@ -85,9 +85,9 @@
 }
 
 .columnDot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
 }
 
 .columnTitle {
@@ -99,36 +99,34 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 22px;
-  height: 22px;
+  min-width: 20px;
+  height: 20px;
   padding: 0 6px;
-  background: var(--bg-surface-hover);
-  color: var(--text-secondary);
-  font-size: 0.6875rem;
+  color: var(--text-tertiary);
+  font-size: 0.75rem;
   font-weight: 600;
-  border-radius: var(--radius-full);
 }
 
 .columnAddBtn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--radius-md);
   color: var(--text-tertiary);
-  transition: all var(--transition-base);
+  transition: background var(--transition-fast), color var(--transition-fast);
 }
 
 .columnAddBtn:hover {
-  background: var(--bg-surface-hover);
-  color: var(--accent-primary-hover);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .columnTasks {
   flex: 1;
   overflow-y: auto;
-  padding: 8px;
+  padding: 0 8px 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -140,7 +138,7 @@
   align-items: center;
   justify-content: center;
   height: 80px;
-  border: 1px dashed var(--border-default);
+  border: 1px dashed var(--border-hover);
   border-radius: var(--radius-md);
   color: var(--text-tertiary);
   font-size: 0.75rem;
@@ -151,16 +149,15 @@
   background: var(--bg-secondary);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  padding: 14px;
+  padding: 12px 14px;
   cursor: grab;
-  transition: all var(--transition-base);
+  transition: border-color var(--transition-fast);
   user-select: none;
+  box-shadow: var(--shadow-sm);
 }
 
 .taskCard:hover {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 12px var(--accent-primary-glow);
-  transform: translateY(-1px);
+  border-color: var(--border-hover);
 }
 
 .taskCard:active {
@@ -169,8 +166,7 @@
 
 .taskCardDragging {
   box-shadow: var(--shadow-lg);
-  border-color: var(--accent-primary);
-  transform: rotate(2deg);
+  border-color: var(--honey);
 }
 
 .taskLabels {
@@ -181,12 +177,10 @@
 }
 
 .taskLabel {
-  padding: 2px 8px;
-  font-size: 0.625rem;
+  padding: 1px 6px;
+  font-size: 0.6875rem;
   font-weight: 600;
-  border-radius: var(--radius-full);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
+  border-radius: var(--radius-sm);
 }
 
 .taskId {
@@ -197,7 +191,7 @@
 }
 
 .taskTitle {
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.4;
   margin-bottom: 12px;
@@ -250,8 +244,7 @@
 .detailOverlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(2px);
+  background: rgba(16, 22, 19, 0.45);
   z-index: 200;
   display: flex;
   justify-content: flex-end;
@@ -290,7 +283,8 @@
 
 .detailTitle {
   font-size: 1.25rem;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 
 .detailClose {
@@ -301,7 +295,7 @@
   height: 36px;
   border-radius: var(--radius-md);
   color: var(--text-tertiary);
-  transition: all var(--transition-base);
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
   flex-shrink: 0;
 }
 
@@ -335,10 +329,8 @@
   align-items: center;
   gap: 6px;
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .metaUser {
@@ -494,13 +486,61 @@
   min-width: 0;
 }
 
+.projectHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.projectName {
+  font-size: 1.563rem;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .projectMeta {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 0.8125rem;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   flex-wrap: wrap;
+}
+
+.metaChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  font-weight: 500;
+}
+
+.metaProgress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 4px;
+}
+
+.metaTrack {
+  width: 96px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-default);
+  overflow: hidden;
+}
+
+.metaTrack span {
+  display: block;
+  height: 100%;
+  background: var(--accent-secondary);
 }
 
 .filterBar {
@@ -558,7 +598,7 @@
 }
 
 .columnDrop {
-  outline: 2px dashed var(--accent-primary);
+  outline: 2px dashed var(--honey);
   outline-offset: -4px;
 }
 
@@ -691,8 +731,11 @@
     scroll-snap-type: x mandatory;
   }
 
+  .board {
+    grid-template-columns: repeat(4, 84vw);
+  }
+
   .column {
-    flex: 0 0 85vw;
     min-width: 0;
     max-height: calc(100vh - var(--topbar-height) - 200px);
     scroll-snap-align: start;

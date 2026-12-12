@@ -25,3 +25,10 @@ Bu belge, projede çalışacak kişi ve yapay zekâ ajanları için kısa bir yo
 4. `alert`/`confirm` kullanılmaz: `toast` ve `useConfirm()`.
 5. Görev ve projeler yumuşak silinir (`deleted_at`).
 6. Yeni özellik için test: yetki kuralları `tests/e2e/api.spec.ts`, saf fonksiyonlar `tests/unit`.
+
+## Tasarım dili
+- Kenar çubuğu iki temada da koyu "kurul yeşili" (`--rail-bg`), çalışma alanı taş grisi (`--bg-primary`), kartlar beyaz (`--bg-secondary`).
+- Logodaki bal altını (`--honey`) yalnızca marka, seçili durum ve odak halkası için. Ana düğme mürekkep rengi (`--ink-button`); gradyan, parıltı ve hover'da zıplama yok.
+- Yazı tipi tek aile: Schibsted Grotesk. Başlık ölçeği 1.25 oranlı; BÜYÜK HARF etiket ve emoji ikon kullanılmaz (lucide).
+- Köşeler: kontrol 6px, kart 10px, modal 14px. Gölge yalnızca menü/modal gibi üstte duran katmanlarda.
+- Her liste sayfası `page-header` içinde `h1` + kısa açıklama ile başlar; ızgaralar eşit kolonlu (simetri).

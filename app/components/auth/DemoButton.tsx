@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { PlayCircle } from 'lucide-react';
 import { api, errorMessage } from '@/app/lib/client/api';
 import { authStyles as styles } from './AuthLayout';
 
@@ -24,7 +24,7 @@ export default function DemoButton({ next }: { next: string }) {
   return (
     <>
       <button type="button" className={`btn btn-secondary ${styles.demoBtn}`} onClick={enter} disabled={loading}>
-        {loading ? <span className={styles.spinner} /> : <Sparkles size={18} />}
+        {loading ? <span className={styles.spinner} /> : <PlayCircle size={18} />}
         Demo hesabıyla dene
       </button>
       <p className={styles.demoNote}>Hazır verili bir çalışma alanı açılır. Demo verileri her gece sıfırlanır.</p>

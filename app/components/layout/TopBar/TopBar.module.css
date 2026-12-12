@@ -1,10 +1,10 @@
 .topbar {
   height: var(--topbar-height);
-  background: var(--bg-secondary);
+  background: var(--bg-primary);
   border-bottom: 1px solid var(--border-default);
   display: flex;
   align-items: center;
-  padding: 0 24px;
+  padding: 0 var(--gutter);
   gap: 24px;
   position: sticky;
   top: 0;
@@ -24,8 +24,9 @@
 }
 
 .title {
-  font-size: 1.125rem;
+  font-size: 0.9375rem;
   font-weight: 600;
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 
@@ -38,7 +39,7 @@
 
 .searchWrapper {
   position: relative;
-  width: 360px;
+  width: 320px;
 }
 
 .searchIcon {
@@ -52,14 +53,15 @@
 
 .searchInput {
   width: 100%;
-  padding: 8px 36px 8px 36px;
-  background: var(--bg-primary);
+  height: 36px;
+  padding: 0 36px;
+  background: var(--bg-secondary);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   color: var(--text-primary);
   font-size: 0.8125rem;
   outline: none;
-  transition: all var(--transition-base);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .searchInput::placeholder {
@@ -67,8 +69,8 @@
 }
 
 .searchInput:focus {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px var(--accent-primary-glow);
+  border-color: var(--honey);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .searchClear {
@@ -83,7 +85,7 @@
   height: 20px;
   border-radius: 50%;
   color: var(--text-tertiary);
-  transition: all var(--transition-fast);
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
 .searchClear:hover {
@@ -94,7 +96,7 @@
 .right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
   margin-left: auto;
 }
 
@@ -112,7 +114,7 @@
   height: 40px;
   border-radius: var(--radius-md);
   color: var(--text-secondary);
-  transition: all var(--transition-base);
+  transition: background var(--transition-fast), color var(--transition-fast);
 }
 
 .notifBtn:hover {
@@ -135,7 +137,7 @@
   font-size: 0.625rem;
   font-weight: 700;
   border-radius: var(--radius-full);
-  border: 2px solid var(--bg-secondary);
+  border: 2px solid var(--bg-primary);
 }
 
 .notifDropdown {
@@ -167,7 +169,8 @@
 
 .markAllRead {
   font-size: 0.75rem;
-  color: var(--accent-primary-hover);
+  font-weight: 600;
+  color: var(--accent-primary);
   transition: color var(--transition-fast);
 }
 
@@ -193,14 +196,20 @@
 }
 
 .notifUnread {
-  background: rgba(212, 167, 44, 0.04);
-  border-left: 3px solid var(--accent-primary);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--honey);
 }
 
 .notifIcon {
   flex-shrink: 0;
-  font-size: 1.25rem;
-  margin-top: 2px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
 }
 
 .notifContent {
@@ -237,7 +246,7 @@
 }
 
 .userAvatar:hover {
-  box-shadow: 0 0 0 3px var(--accent-primary-glow);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 /* ── Search Dropdown ── */
@@ -277,7 +286,11 @@
 }
 
 .searchResultIcon {
-  font-size: 1.25rem;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -307,26 +320,25 @@
 }
 
 .searchResultBadge {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 12px;
-  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
 }
 
 .badgeProject {
-  background: rgba(59, 130, 246, 0.1);
-  color: #3b82f6;
+  background: color-mix(in srgb, var(--accent-info) 12%, transparent);
+  color: var(--accent-info);
 }
 
 .badgeTask {
-  background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
+  background: color-mix(in srgb, var(--accent-secondary) 12%, transparent);
+  color: var(--accent-secondary);
 }
 
 .badgeUser {
-  background: rgba(139, 92, 246, 0.1);
-  color: var(--accent-primary-hover);
+  background: var(--accent-soft);
+  color: var(--accent-primary);
 }
 
 
@@ -359,6 +371,9 @@
 
 @media (max-width: 768px) {
   .topbar {
+    background: var(--rail-bg);
+    border-bottom-color: var(--rail-border);
+    color: var(--rail-text-strong);
     padding: 0 12px;
     gap: 10px;
     padding-top: env(safe-area-inset-top);
@@ -390,6 +405,7 @@
   }
 
   .title {
+    color: var(--rail-text-strong);
     font-size: 1rem;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -428,4 +444,11 @@
     width: auto !important;
     top: calc(var(--topbar-height) + env(safe-area-inset-top)) !important;
   }
+}
+
+@media (max-width: 768px) {
+  .breadcrumb { color: var(--rail-text); }
+  .notifBtn { color: var(--rail-text); }
+  .notifBtn:hover { background: var(--rail-hover); color: var(--rail-text-strong); }
+  .notifBadge { border-color: var(--rail-bg); }
 }

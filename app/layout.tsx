@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { Schibsted_Grotesk } from 'next/font/google';
 import Script from 'next/script';
 import ToastProvider from './providers/ToastProvider';
 import ServiceWorker from './providers/ServiceWorker';
 import './globals.css';
 import './components.css';
 
-const inter = Inter({ subsets: ['latin', 'latin-ext'], variable: '--font-inter', display: 'swap' });
+const sans = Schibsted_Grotesk({ subsets: ['latin', 'latin-ext'], variable: '--font-sans', display: 'swap' });
 
 export const metadata: Metadata = {
   title: { default: 'Divan', template: '%s · Divan' },
@@ -17,7 +17,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0f172a',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#17221d' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b0f0d' },
+  ],
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -25,7 +28,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="tr" className={inter.variable} suppressHydrationWarning>
+    <html lang="tr" className={sans.variable} suppressHydrationWarning>
       <head>
         <Script id="theme-script" strategy="beforeInteractive">
           {`try{var t=localStorage.getItem('app_theme');if(t)document.documentElement.setAttribute('data-theme',t);var f=localStorage.getItem('app_fontsize');if(f)document.documentElement.style.fontSize=f;}catch(e){}`}

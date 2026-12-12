@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, Search, Settings, X } from 'lucide-react';
+import { Bell, CheckSquare, FolderKanban, Search, Settings, User, X } from 'lucide-react';
 import { api } from '@/app/lib/client/api';
 import { relativeTime } from '@/app/lib/client/format';
-import { NOTIFICATION_ICONS, notificationHref, type AppNotification } from '@/app/lib/client/notifications';
+import NotificationIcon from '@/app/components/ui/NotificationIcon';
+import { notificationHref, type AppNotification } from '@/app/lib/client/notifications';
 import styles from './TopBar.module.css';
 
 interface TopBarProps {
@@ -24,9 +25,9 @@ interface SearchResult {
 }
 
 const RESULT_META = {
-  project: { icon: '📁', label: 'Proje', className: styles.badgeProject },
-  task: { icon: '✅', label: 'Görev', className: styles.badgeTask },
-  user: { icon: '👤', label: 'Kişi', className: styles.badgeUser },
+  project: { icon: <FolderKanban size={16} />, label: 'Proje', className: styles.badgeProject },
+  task: { icon: <CheckSquare size={16} />, label: 'Görev', className: styles.badgeTask },
+  user: { icon: <User size={16} />, label: 'Kişi', className: styles.badgeUser },
 };
 
 const POLL_MS = 30_000;
@@ -196,7 +197,7 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
                     className={`${styles.notifItem} ${!n.is_read ? styles.notifUnread : ''}`}
                     onClick={() => openNotification(n)}
                   >
-                    <span className={styles.notifIcon}>{NOTIFICATION_ICONS[n.type] ?? '🔔'}</span>
+                    <span className={styles.notifIcon}><NotificationIcon type={n.type} /></span>
                     <div className={styles.notifContent}>
                       <p className={styles.notifMessage}>{n.content}</p>
                       <span className={styles.notifTime}>{relativeTime(n.created_at)}</span>

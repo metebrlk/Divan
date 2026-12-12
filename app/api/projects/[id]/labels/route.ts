@@ -16,7 +16,7 @@ export const POST = authed<Params>(async (request, { session, params }) => {
   const projectId = toId(params.id, 'proje ID');
   await requireProjectPermission(session.userId, projectId, 'task.update');
   const body = await readJson(request);
-  const color = typeof body.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(body.color) ? body.color : '#d4a72c';
+  const color = typeof body.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(body.color) ? body.color : '#b8901f';
   if (body.color !== undefined && color !== body.color) throw badRequest('Renk #RRGGBB biçiminde olmalı.');
   const label = await prisma.label.create({
     data: { project_id: projectId, name: requiredText(body.name, 'Etiket adı', 40), color },

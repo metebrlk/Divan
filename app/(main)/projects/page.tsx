@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { Folder, FolderKanban, Globe, Lock, Plus, Users } from 'lucide-react';
+import { FolderKanban, Globe, Lock, Plus, Users } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
 import CreateProjectModal from '@/app/components/projects/CreateProjectModal';
 import { api, errorMessage } from '@/app/lib/client/api';
@@ -33,16 +33,23 @@ export default function ProjectsPage() {
       <TopBar title="Projeler" />
       <div className="page-container">
         <div className="page-header">
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button className={`btn btn-sm ${filter === 'all' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setFilter('all')}>Tümü</button>
-            {teams.map((t) => (
-              <button key={t.id} className={`btn btn-sm ${filter === t.id ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setFilter(t.id)}>{t.name}</button>
-            ))}
+          <div>
+            <h1>Projeler</h1>
+            <p>Ekiplerinin yürüttüğü işler. Gizli projeleri yalnızca üyeleri görür.</p>
           </div>
           {creatableTeams.length > 0 && (
             <button className="btn btn-primary" onClick={() => setShowCreate(true)}><Plus size={18} /> Yeni proje</button>
           )}
         </div>
+
+        {teams.length > 1 && (
+          <div className={styles.filters} role="tablist" aria-label="Ekibe göre süz">
+            <button role="tab" aria-selected={filter === 'all'} className={filter === 'all' ? styles.filterActive : ''} onClick={() => setFilter('all')}>Tümü</button>
+            {teams.map((t) => (
+              <button role="tab" aria-selected={filter === t.id} key={t.id} className={filter === t.id ? styles.filterActive : ''} onClick={() => setFilter(t.id)}>{t.name}</button>
+            ))}
+          </div>
+        )}
 
         {projects && shown.length === 0 && (
           <div className="empty-state">
@@ -64,25 +71,22 @@ export default function ProjectsPage() {
             const progress = p.task_count ? Math.round((p.done_count / p.task_count) * 100) : 0;
             return (
               <Link href={`/projects/${p.id}`} key={p.id} className={styles.projectCard}>
-                <div className={styles.cardHeader}>
-                  <div className={styles.iconWrapper}><Folder size={22} /></div>
+                <div className={styles.cardTop}>
+                  <span className={styles.teamName}>{p.team.name}</span>
                   {p.visibility === 'public' ? (
-                    <span title="Ekibe açık" className="text-tertiary"><Globe size={16} /></span>
+                    <span title="Ekibe açık" className={styles.visibility}><Globe size={14} /></span>
                   ) : (
-                    <span title="Özel" style={{ color: 'var(--accent-warning)' }}><Lock size={16} /></span>
+                    <span title="Gizli" className={styles.visibility}><Lock size={14} /></span>
                   )}
                 </div>
-                <h4 className={styles.projectTitle}>{p.name}</h4>
+                <h2 className={styles.projectTitle}>{p.name}</h2>
                 <p className={styles.projectDesc}>{p.description || 'Açıklama eklenmemiş.'}</p>
-                <div style={{ margin: '12px 0 4px' }}>
-                  <div className="progress-bar"><div className="progress-bar-fill" style={{ width: `${progress}%` }} /></div>
-                  <span className="text-tertiary text-xs">{p.done_count}/{p.task_count} görev tamamlandı</span>
-                </div>
                 <div className={styles.cardFooter}>
-                  <span className={styles.teamBadge}>{p.team.name}</span>
-                  <div className={styles.metaInfo}>
-                    <div className={styles.metaItem} title="Proje üyeleri"><Users size={14} /><span>{p._count.members}</span></div>
+                  <div className={styles.progress}>
+                    <div className={styles.progressTrack}><span style={{ width: `${progress}%` }} /></div>
+                    <span>{p.done_count}/{p.task_count} görev</span>
                   </div>
+                  <div className={styles.metaItem} title="Proje üyeleri"><Users size={14} /><span>{p._count.members}</span></div>
                 </div>
               </Link>
             );

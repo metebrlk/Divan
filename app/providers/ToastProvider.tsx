@@ -14,8 +14,8 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
             border: '1px solid var(--border-default)',
             fontSize: '14px',
           },
-          success: { iconTheme: { primary: '#22c55e', secondary: 'var(--bg-secondary)' } },
-          error: { iconTheme: { primary: '#ef4444', secondary: 'var(--bg-secondary)' } },
+          success: { iconTheme: { primary: '#4f8f3a', secondary: 'var(--bg-secondary)' } },
+          error: { iconTheme: { primary: '#b5483a', secondary: 'var(--bg-secondary)' } },
         }}
       />
       {children}

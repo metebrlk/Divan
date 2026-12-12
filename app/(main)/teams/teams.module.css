@@ -40,7 +40,7 @@
   font-weight: 500;
   color: var(--text-secondary);
   border-radius: var(--radius-md);
-  transition: all var(--transition-base);
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
 .filterBtn:hover {
@@ -48,8 +48,9 @@
 }
 
 .filterActive {
-  background: var(--accent-primary);
-  color: white !important;
+  background: var(--bg-tertiary);
+  color: var(--text-primary) !important;
+  font-weight: 600;
 }
 
 /* ── Teams Grid ── */
@@ -63,8 +64,9 @@
   background: var(--bg-secondary);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
-  padding: 24px;
-  transition: all var(--transition-base);
+  padding: 20px 24px;
+  min-height: 208px;
+  transition: border-color var(--transition-fast);
   cursor: pointer;
   text-decoration: none;
   color: inherit;
@@ -73,9 +75,7 @@
 }
 
 .teamCard:hover {
-  border-color: var(--accent-primary);
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-lg);
+  border-color: var(--border-hover);
 }
 
 .cardHeader {
@@ -87,8 +87,8 @@
 
 .teamIcon {
   width: 44px;
-  height: 44px;
-  border-radius: var(--radius-lg);
+  height: 40px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -98,15 +98,16 @@
 }
 
 .teamName {
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-size: 1.25rem;
+  letter-spacing: -0.015em;
+  font-weight: 700;
   margin-bottom: 8px;
 }
 
 .teamDesc {
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
-  line-height: 1.5;
+  line-height: 1.55;
   margin-bottom: 20px;
   flex: 1;
   display: -webkit-box;
@@ -172,11 +173,11 @@
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  background: var(--bg-primary);
+  background: var(--bg-secondary);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   text-align: left;
-  transition: all var(--transition-base);
+  transition: border-color var(--transition-fast);
   color: var(--text-secondary);
 }
 
@@ -200,8 +201,8 @@
 }
 
 .visibilityActive {
-  border-color: var(--accent-primary);
-  background: rgba(212, 167, 44, 0.05);
+  border-color: var(--honey);
+  background: var(--accent-soft);
 }
 
 /* ── Responsive ── */

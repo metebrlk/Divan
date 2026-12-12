@@ -59,7 +59,10 @@ export default function TeamsPage() {
       <TopBar title="Ekiplerim" />
       <div className="page-container">
         <div className="page-header">
-          <p>Üyesi olduğunuz ekipler. Projeler ekiplerin içinde oluşturulur.</p>
+          <div>
+            <h1>Ekiplerim</h1>
+            <p>Üyesi olduğun ekipler. Projeler ekiplerin içinde oluşturulur.</p>
+          </div>
           <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
             <Plus size={18} /> Yeni ekip
           </button>

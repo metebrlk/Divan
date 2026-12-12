@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRight, Lock, Mail, Phone, User } from 'lucide-react';
+import { Lock, Mail, Phone, User } from 'lucide-react';
 import AuthLayout, { authStyles as styles } from '@/app/components/auth/AuthLayout';
 import { api, errorMessage } from '@/app/lib/client/api';
 import { passwordProblem } from '@/app/lib/validation';
@@ -76,7 +76,7 @@ function RegisterForm() {
         </div>
         {error && <div className={styles.error}>{error}</div>}
         <button type="submit" className={`btn btn-primary ${styles.submit}`} disabled={loading}>
-          {loading ? <span className={styles.spinner} /> : <>Kayıt ol <ArrowRight size={18} /></>}
+          {loading ? <span className={styles.spinner} /> : 'Kayıt ol'}
         </button>
       </form>
 

@@ -25,7 +25,13 @@ export default function SettingsPage() {
   return (
     <>
       <TopBar title="Ayarlar" />
-      <div className="page-container">
+      <div className="page-container" style={{ maxWidth: 1040 }}>
+        <div className="page-header">
+          <div>
+            <h1>Ayarlar</h1>
+            <p>Profilin, hesabının güvenliği ve bu cihazdaki görünüm.</p>
+          </div>
+        </div>
         <div className={styles.layout}>
           <nav className={styles.nav}>
             {SECTIONS.map((s) => (
@@ -167,11 +173,11 @@ function SecuritySection() {
 }
 
 function AppearanceSection() {
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useState('light');
   const [fontSize, setFontSize] = useState('16px');
 
   useEffect(() => {
-    setTheme(localStorage.getItem('app_theme') || 'dark');
+    setTheme(localStorage.getItem('app_theme') || 'light');
     setFontSize(localStorage.getItem('app_fontsize') || '16px');
   }, []);
 
@@ -193,8 +199,8 @@ function AppearanceSection() {
       <p>Bu ayarlar yalnızca bu cihazda saklanır.</p>
       <div className={styles.options}>
         {[
-          { key: 'dark', label: '🌙 Koyu', desc: 'Varsayılan' },
-          { key: 'light', label: '☀️ Açık', desc: 'Aydınlık ortamlar için' },
+          { key: 'light', label: 'Açık', desc: 'Varsayılan' },
+          { key: 'dark', label: 'Koyu', desc: 'Loş ortamlar için' },
         ].map((t) => (
           <button key={t.key} className={`${styles.option} ${theme === t.key ? styles.optionActive : ''}`} onClick={() => applyTheme(t.key)}>
             <strong>{t.label}</strong>

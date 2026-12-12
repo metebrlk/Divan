@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRight, Lock, Mail } from 'lucide-react';
+import { Lock, Mail } from 'lucide-react';
 import AuthLayout, { authStyles as styles } from '@/app/components/auth/AuthLayout';
 import DemoButton from '@/app/components/auth/DemoButton';
 import { api, errorMessage } from '@/app/lib/client/api';
@@ -56,7 +56,7 @@ function LoginForm() {
         </div>
         {error && <div className={styles.error}>{error}</div>}
         <button type="submit" className={`btn btn-primary ${styles.submit}`} disabled={loading}>
-          {loading ? <span className={styles.spinner} /> : <>Giriş yap <ArrowRight size={18} /></>}
+          {loading ? <span className={styles.spinner} /> : 'Giriş yap'}
         </button>
       </form>
 

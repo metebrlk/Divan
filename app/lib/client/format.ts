@@ -12,7 +12,7 @@ export function initials(name?: string | null): string {
     .join('');
 }
 
-const AVATAR_COLORS = ['#d4a72c', '#14b8a6', '#3b82f6', '#ec4899', '#f97316', '#22c55e', '#a855f7', '#ef4444'];
+const AVATAR_COLORS = ['#b8901f', '#2f8580', '#3d63a8', '#b15a7a', '#c06a2b', '#4f8f3a', '#7a5a93', '#b5483a'];
 
 /** Aynı kullanıcıya her zaman aynı avatar rengi. */
 export function avatarColor(seed: number | string | undefined): string {
@@ -75,7 +75,7 @@ export const STATUS_LABELS: Record<string, string> = {
 };
 
 export const PRIORITY_LABELS: Record<string, string> = { low: 'Düşük', medium: 'Orta', high: 'Yüksek', urgent: 'Acil' };
-export const PRIORITY_COLORS: Record<string, string> = { low: '#64748b', medium: '#3b82f6', high: '#f59e0b', urgent: '#ef4444' };
+export const PRIORITY_COLORS: Record<string, string> = { low: '#6b7a80', medium: '#3d63a8', high: '#b7791f', urgent: '#b5483a' };
 
 export function isOverdue(task: { due_date?: string | null; status: string }) {
   return !!task.due_date && task.status !== 'done' && new Date(task.due_date) < new Date();

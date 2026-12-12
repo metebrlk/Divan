@@ -218,18 +218,28 @@ function ProjectBoard() {
     </button>
   );
 
+  const doneCount = topLevel.filter((t) => t.status === 'done').length;
+
   return (
     <>
-      <TopBar breadcrumb="Projeler" title={project.name} />
+      <TopBar title="Projeler" />
 
       <div className={styles.boardHeader}>
-        <div className={styles.projectMeta}>
-          {project.visibility === 'private' ? <Lock size={14} /> : <Globe size={14} />}
-          <span>{project.team.name}</span>
-          <span>·</span>
-          <span>{access.role_name}</span>
-          <span>·</span>
-          <span>{topLevel.filter((t) => t.status === 'done').length}/{topLevel.length} tamamlandı</span>
+        <div className={styles.projectHeading}>
+          <h1 className={styles.projectName}>{project.name}</h1>
+          <div className={styles.projectMeta}>
+            <span className={styles.metaChip} title={project.visibility === 'private' ? 'Gizli proje' : 'Ekibe açık proje'}>
+              {project.visibility === 'private' ? <Lock size={12} /> : <Globe size={12} />}
+              {project.team.name}
+            </span>
+            <span className={styles.metaChip}>{access.role_name}</span>
+            <span className={styles.metaProgress}>
+              <span className={styles.metaTrack}>
+                <span style={{ width: `${topLevel.length ? (doneCount / topLevel.length) * 100 : 0}%` }} />
+              </span>
+              {doneCount}/{topLevel.length} tamamlandı
+            </span>
+          </div>
         </div>
         <div className={styles.boardActions}>
           <button className="btn btn-secondary btn-sm" onClick={() => setModal('ai')}>

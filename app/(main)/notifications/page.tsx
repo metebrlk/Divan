@@ -8,7 +8,8 @@ import TopBar from '@/app/components/layout/TopBar/TopBar';
 import { api, errorMessage } from '@/app/lib/client/api';
 import { useCurrentUser } from '@/app/lib/client/user';
 import { relativeTime } from '@/app/lib/client/format';
-import { NOTIFICATION_ICONS, notificationHref, type AppNotification } from '@/app/lib/client/notifications';
+import NotificationIcon from '@/app/components/ui/NotificationIcon';
+import { notificationHref, type AppNotification } from '@/app/lib/client/notifications';
 import styles from './notifications.module.css';
 
 interface PendingInvitation {
@@ -99,6 +100,12 @@ export default function NotificationsPage() {
     <>
       <TopBar title="Bildirimler" />
       <div className="page-container" style={{ maxWidth: 820 }}>
+        <div className="page-header">
+          <div>
+            <h1>Bildirimler</h1>
+            <p>Görev, toplantı ve ekip hareketleri.</p>
+          </div>
+        </div>
         {invites.length > 0 && (
           <section className={styles.invites}>
             <h3><Mail size={16} /> Bekleyen davetler</h3>
@@ -118,10 +125,10 @@ export default function NotificationsPage() {
           </section>
         )}
 
-        <div className="page-header">
-          <div className={styles.tabs}>
-            <button className={filter === 'all' ? styles.active : ''} onClick={() => setFilter('all')}>Tümü</button>
-            <button className={filter === 'unread' ? styles.active : ''} onClick={() => setFilter('unread')}>Okunmamış ({unread})</button>
+        <div className={styles.toolbar}>
+          <div className={styles.tabs} role="tablist">
+            <button role="tab" aria-selected={filter === 'all'} className={filter === 'all' ? styles.active : ''} onClick={() => setFilter('all')}>Tümü</button>
+            <button role="tab" aria-selected={filter === 'unread'} className={filter === 'unread' ? styles.active : ''} onClick={() => setFilter('unread')}>Okunmamış ({unread})</button>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn btn-secondary btn-sm" onClick={markAll} disabled={unread === 0}>
@@ -145,7 +152,7 @@ export default function NotificationsPage() {
             {shown.map((n) => (
               <div key={n.id} className={`${styles.item} ${n.is_read ? '' : styles.unread}`}>
                 <button className={styles.itemMain} onClick={() => open(n)}>
-                  <span className={styles.icon}>{NOTIFICATION_ICONS[n.type] ?? '🔔'}</span>
+                  <span className={styles.icon}><NotificationIcon type={n.type} /></span>
                   <span className={styles.grow}>
                     <span className={styles.content}>{n.content}</span>
                     <span className={styles.time}>{relativeTime(n.created_at)}</span>

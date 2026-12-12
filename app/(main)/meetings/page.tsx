@@ -64,15 +64,20 @@ function MeetingsView() {
       <TopBar title="Toplantılar" />
       <div className="page-container">
         <div className="page-header">
-          <div className={styles.tabs}>
-            <button className={tab === 'upcoming' ? styles.active : ''} onClick={() => setTab('upcoming')}>Yaklaşan</button>
-            <button className={tab === 'past' ? styles.active : ''} onClick={() => setTab('past')}>Geçmiş</button>
+          <div>
+            <h1>Toplantılar</h1>
+            <p>Davet edildiğin ve düzenlediğin toplantılar.</p>
           </div>
           {(creatableTeams.length > 0 || creatableProjects.length > 0) && (
             <button className="btn btn-primary" onClick={() => setCreating(true)}>
               <Plus size={18} /> Toplantı planla
             </button>
           )}
+        </div>
+
+        <div className={`${styles.tabs} ${styles.tabsRow}`} role="tablist">
+          <button role="tab" aria-selected={tab === 'upcoming'} className={tab === 'upcoming' ? styles.active : ''} onClick={() => setTab('upcoming')}>Yaklaşan</button>
+          <button role="tab" aria-selected={tab === 'past'} className={tab === 'past' ? styles.active : ''} onClick={() => setTab('past')}>Geçmiş</button>
         </div>
 
         {meetings === null ? (

@@ -1,11 +1,11 @@
-import { CheckCircle2 } from 'lucide-react';
+import { CalendarDays, KanbanSquare, MessagesSquare, ShieldCheck } from 'lucide-react';
 import styles from './auth.module.css';
 
 const FEATURES = [
-  'Kanban panosu, alt görevler, etiketler ve bağlantılar',
-  'Ekip ve proje bazında özelleştirilebilir roller',
-  'Toplantılar, kişisel notlar ve birebir mesajlaşma',
-  'Gemini ile proje sağlık raporu ve notlardan görev çıkarma',
+  { icon: KanbanSquare, title: 'Kanban panosu', text: 'Alt görevler, etiketler, son tarihler ve bağlantılar.' },
+  { icon: ShieldCheck, title: 'Rol tabanlı yetki', text: 'Ekip ve proje düzeyinde kim neyi görür, neyi değiştirir.' },
+  { icon: CalendarDays, title: 'Toplantılar', text: 'Gündem, katılımcılar ve kişisel notlar tek yerde.' },
+  { icon: MessagesSquare, title: 'Mesajlar', text: 'Ekip arkadaşlarınla birebir yazışma.' },
 ];
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -14,19 +14,21 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <section className={styles.brand}>
         <img src="/brand/divan-logo.png" alt="Divan" className={styles.brandLogo} />
         <div className={styles.brandBody}>
-          <h1>
-            Ekibinizin işleri <span>tek bir divanda.</span>
-          </h1>
-          <p>Projeleri, görevleri ve toplantıları planlayın; kimin neyi ne zaman yaptığını tek ekrandan takip edin.</p>
+          <h1>Ekibinin işleri tek bir divanda.</h1>
+          <p>Projeleri, görevleri ve toplantıları planla. Kimin neyi ne zaman yaptığını tek ekrandan takip et.</p>
           <ul className={styles.features}>
-            {FEATURES.map((f) => (
-              <li key={f}>
-                <CheckCircle2 size={18} /> {f}
+            {FEATURES.map(({ icon: Icon, title, text }) => (
+              <li key={title}>
+                <Icon size={20} aria-hidden />
+                <div>
+                  <strong>{title}</strong>
+                  <span>{text}</span>
+                </div>
               </li>
             ))}
           </ul>
         </div>
-        <div className={styles.brandFoot}>Portföy projesi · Next.js, Prisma, PostgreSQL</div>
+        <div className={styles.brandFoot}>Next.js, Prisma ve PostgreSQL ile yapılmış bir portföy projesi.</div>
       </section>
       <section className={styles.formSide}>
         <div className={styles.card}>

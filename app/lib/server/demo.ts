@@ -180,9 +180,9 @@ export async function resetDemo(db: PrismaClient) {
   });
 
   const labels = {
-    bug: await db.label.create({ data: { project_id: mobil.id, name: 'Hata', color: '#ef4444' } }),
-    feature: await db.label.create({ data: { project_id: mobil.id, name: 'Özellik', color: '#22c55e' } }),
-    design: await db.label.create({ data: { project_id: mobil.id, name: 'Tasarım', color: '#a855f7' } }),
+    bug: await db.label.create({ data: { project_id: mobil.id, name: 'Hata', color: '#b5483a' } }),
+    feature: await db.label.create({ data: { project_id: mobil.id, name: 'Özellik', color: '#4f8f3a' } }),
+    design: await db.label.create({ data: { project_id: mobil.id, name: 'Tasarım', color: '#7a5a93' } }),
   };
 
   type Seed = {
@@ -317,9 +317,9 @@ export async function resetDemo(db: PrismaClient) {
   // ─── Notlar ───
   await db.personalNote.createMany({
     data: [
-      { user_id: deniz.id, title: 'Bu haftanın öncelikleri', content: '1. Klavye hatası\n2. Push izin metni\n3. Sprint planlamaya hazırlık', color: '#fde68a', pinned: true },
-      { user_id: deniz.id, title: 'Retro notlarım', content: 'İnceleme süresini kısaltmak için PR şablonu ekleyelim.', color: '#bfdbfe', meeting_id: retro.id },
-      { user_id: deniz.id, title: 'Fikir', content: 'Onboarding’e kısa bir video ekleyebiliriz.', color: '#bbf7d0' },
+      { user_id: deniz.id, title: 'Bu haftanın öncelikleri', content: '1. Klavye hatası\n2. Push izin metni\n3. Sprint planlamaya hazırlık', color: '#b8901f', pinned: true },
+      { user_id: deniz.id, title: 'Retro notlarım', content: 'İnceleme süresini kısaltmak için PR şablonu ekleyelim.', color: '#3d63a8', meeting_id: retro.id },
+      { user_id: deniz.id, title: 'Fikir', content: 'Onboarding’e kısa bir video ekleyebiliriz.', color: '#3f8a64' },
     ],
   });
 

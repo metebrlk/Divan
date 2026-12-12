@@ -21,10 +21,10 @@ import type { Task } from '@/app/lib/client/types';
 import styles from './kanban.module.css';
 
 export const COLUMNS = [
-  { status: 'todo', name: 'Yapılacak', color: '#64748b' },
-  { status: 'in_progress', name: 'Devam Ediyor', color: '#3b82f6' },
-  { status: 'review', name: 'İncelemede', color: '#f59e0b' },
-  { status: 'done', name: 'Tamamlandı', color: '#10b981' },
+  { status: 'todo', name: 'Yapılacak', color: '#6b7a80' },
+  { status: 'in_progress', name: 'Devam Ediyor', color: '#3d63a8' },
+  { status: 'review', name: 'İncelemede', color: '#b7791f' },
+  { status: 'done', name: 'Tamamlandı', color: '#3f8a64' },
 ] as const;
 
 interface BoardProps {
@@ -167,7 +167,7 @@ export function TaskCard({
       {task.labels.length > 0 && (
         <div className={styles.taskLabels}>
           {task.labels.map(({ label }) => (
-            <span key={label.id} className={styles.taskLabel} style={{ background: `${label.color ?? '#d4a72c'}22`, color: label.color ?? '#d4a72c' }}>
+            <span key={label.id} className={styles.taskLabel} style={{ background: `${label.color ?? '#b8901f'}22`, color: label.color ?? '#b8901f' }}>
               {label.name}
             </span>
           ))}

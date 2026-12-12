@@ -1,56 +1,54 @@
 /* Divan — Ana sayfa */
 
 .greeting {
-  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 32px;
+  margin-bottom: 32px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border-default);
 }
 
-.greeting h2 {
-  font-size: 1.375rem;
-  font-weight: 700;
+.greeting h1 {
+  margin-bottom: 4px;
 }
 
 .greeting p {
   color: var(--text-secondary);
-  font-size: 0.875rem;
-  margin-top: 4px;
+  font-size: 0.9375rem;
 }
 
+/* Sayılar: kart yerine tek satırlık bir defter, dikey çizgilerle ayrılmış */
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(4, 112px);
 }
 
 .stat {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
+  flex-direction: column-reverse;
+  gap: 4px;
+  padding: 0 0 0 16px;
+  border-left: 1px solid var(--border-default);
 }
 
-.statIcon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.statValue {
-  font-size: 1.5rem;
+.stat dd {
+  font-variant-numeric: tabular-nums;
+  font-size: 2.441rem;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1;
+  letter-spacing: -0.03em;
 }
 
-.statLabel {
+.stat dt {
   font-size: 0.75rem;
   color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.statAlert dd {
+  color: var(--accent-danger);
 }
 
 .grid {
@@ -79,7 +77,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 14px 16px;
+  min-height: 56px;
+  padding: 0 20px;
   border-bottom: 1px solid var(--border-default);
 }
 
@@ -92,11 +91,11 @@
 }
 
 .count {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  padding: 1px 8px;
-  border-radius: var(--radius-full);
-  background: var(--bg-surface-hover);
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
   color: var(--text-secondary);
 }
 
@@ -109,7 +108,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
+  min-height: 64px;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--border-default);
   transition: background var(--transition-fast);
   color: inherit;
@@ -154,16 +154,17 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 48px;
-  padding: 4px 6px;
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  font-size: 0.6875rem;
+  min-width: 44px;
+  padding: 4px 0;
+  border-right: 1px solid var(--border-default);
+  padding-right: 12px;
+  font-size: 0.75rem;
   color: var(--text-secondary);
+  line-height: 1.2;
 }
 
 .dateBox strong {
-  font-size: 1rem;
+  font-size: 1.25rem;
   color: var(--text-primary);
 }
 
@@ -179,19 +180,22 @@
   gap: 2px;
   padding: 2px;
   border-radius: var(--radius-md);
-  background: var(--bg-surface);
+  background: var(--bg-tertiary);
 }
 
 .segmented button {
-  padding: 4px 10px;
+  height: 28px;
+  padding: 0 10px;
   font-size: 0.75rem;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
 }
 
 .segmented .active {
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--border-default);
 }
 
 /* ── Notlar ── */
@@ -199,8 +203,8 @@
 .notes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  padding: 12px;
+  gap: 12px;
+  padding: 16px;
   max-height: 520px;
   overflow-y: auto;
 }
@@ -210,19 +214,18 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px;
-  min-height: 110px;
+  padding: 12px 12px 12px 16px;
+  min-height: 112px;
   border-radius: var(--radius-md);
-  background: var(--bg-surface);
+  background: var(--bg-secondary);
   border: 1px solid var(--border-default);
-  border-top: 3px solid var(--note-color, var(--border-default));
+  box-shadow: inset 4px 0 0 var(--note-color, var(--border-default));
   cursor: pointer;
   text-align: left;
 }
 
 .note:hover {
   border-color: var(--border-hover);
-  border-top-color: var(--note-color, var(--border-hover));
 }
 
 .noteTitle {
@@ -272,9 +275,25 @@
   }
 }
 
+@media (max-width: 1100px) {
+  .greeting {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 768px) {
   .stats {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 20px;
+  }
+
+  .stat dd {
+    font-size: 1.953rem;
   }
 
   .notes {

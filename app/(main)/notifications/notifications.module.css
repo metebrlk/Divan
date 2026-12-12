@@ -1,24 +1,32 @@
 /* Divan — Bildirimler */
 
 .tabs {
-  display: flex;
+  display: inline-flex;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border-radius: var(--radius-md);
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-default);
+  background: var(--bg-tertiary);
 }
 
 .tabs button {
-  padding: 6px 12px;
+  height: 32px;
+  padding: 0 14px;
   font-size: 0.8125rem;
+  font-weight: 500;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.tabs button:hover {
+  color: var(--text-primary);
 }
 
 .tabs .active {
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--border-default);
 }
 
 .list {
@@ -41,8 +49,8 @@
 }
 
 .unread {
-  background: rgba(212, 167, 44, 0.06);
-  box-shadow: inset 3px 0 0 var(--accent-primary);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--honey);
 }
 
 .itemMain {
@@ -56,8 +64,15 @@
 }
 
 .icon {
-  font-size: 1.125rem;
-  line-height: 1.3;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
 }
 
 .grow {
@@ -83,7 +98,7 @@
   padding: 16px;
   border: 1px solid var(--accent-primary);
   border-radius: var(--radius-lg);
-  background: rgba(212, 167, 44, 0.06);
+  background: var(--accent-soft);
 }
 
 .invites h3 {
@@ -114,4 +129,13 @@
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
 }

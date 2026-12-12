@@ -1,8 +1,9 @@
+/* Kenar çubuğu: kurul masası. İki temada da koyu yeşil, logo altın. */
 .sidebar {
   width: var(--sidebar-width);
-  height: 100vh;
-  background: var(--bg-secondary);
-  border-right: 1px solid var(--border-default);
+  height: 100dvh;
+  background: var(--rail-bg);
+  color: var(--rail-text);
   display: flex;
   flex-direction: column;
   transition: width var(--transition-slow);
@@ -11,6 +12,23 @@
   top: 0;
   z-index: 100;
   overflow: hidden;
+  isolation: isolate;
+}
+
+/* Selçuklu yıldızı deseni, yalnızca alt kısımda ve çok soluk */
+.sidebar::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 320px;
+  background-image: url('/brand/pattern.svg');
+  background-size: 48px 48px;
+  background-position: center bottom;
+  opacity: 0.09;
+  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent);
+  mask-image: linear-gradient(to top, #000 10%, transparent);
+  pointer-events: none;
+  z-index: -1;
 }
 
 .sidebar.collapsed {
@@ -19,55 +37,39 @@
 
 /* ── Logo ── */
 .logoArea {
-  height: 96px;
+  height: 88px;
   display: flex;
   align-items: center;
+  padding: 0 24px;
+  flex-shrink: 0;
+}
+
+.collapsed .logoArea {
   justify-content: center;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--border-default);
-  box-sizing: border-box;
+  padding: 0;
 }
 
 .logo {
   display: flex;
   align-items: center;
-  gap: 12px;
-  text-decoration: none;
-}
-
-.logoIcon {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border-radius: var(--radius-md);
 }
 
 .logoFull {
-  width: 180px;
+  width: 148px;
   height: auto;
 }
 
 .logoMark {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
-}
-
-.logoText {
-  font-size: 1.25rem;
-  font-weight: 800;
-  background: linear-gradient(135deg, #d4af37 0%, #f3e5ab 50%, #aa771c 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  white-space: nowrap;
-  letter-spacing: -0.02em;
 }
 
 /* ── Navigation ── */
 .nav {
   flex: 1;
-  padding: 12px 10px;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -78,35 +80,44 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
+  height: 40px;
+  padding: 0 12px;
   border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  transition: all var(--transition-base);
+  color: var(--rail-text);
+  transition: background var(--transition-fast), color var(--transition-fast);
   position: relative;
-  text-decoration: none;
   white-space: nowrap;
 }
 
-.navItem:hover {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
+.collapsed .navItem {
+  justify-content: center;
+  padding: 0;
 }
 
-.navItemActive {
-  background: rgba(212, 167, 44, 0.1);
-  color: var(--accent-primary-hover);
+.navItem:hover {
+  background: var(--rail-hover);
+  color: var(--rail-text-strong);
+}
+
+.navItemActive,
+.navItemActive:hover {
+  background: rgba(212, 167, 44, 0.12);
+  color: var(--rail-text-strong);
+}
+
+.navItemActive .navIcon {
+  color: var(--honey);
 }
 
 .navItemActive::before {
   content: '';
   position: absolute;
-  left: -10px;
-  top: 50%;
-  transform: translateY(-50%);
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
   width: 3px;
-  height: 24px;
-  background: var(--accent-primary);
-  border-radius: 0 4px 4px 0;
+  background: var(--honey);
+  border-radius: 0 2px 2px 0;
 }
 
 .navIcon {
@@ -114,8 +125,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 
 .navLabel {
@@ -123,74 +134,44 @@
   font-weight: 500;
 }
 
-.navBadge {
-  margin-left: auto;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--accent-danger);
-  color: white;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  border-radius: var(--radius-full);
-}
-
-.navBadgeDot {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 8px;
-  height: 8px;
-  background: var(--accent-danger);
-  border-radius: 50%;
-}
-
-/* ── Toggle ── */
+/* ── Daraltma düğmesi ── */
 .toggleBtn {
-  position: absolute;
-  right: -12px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 24px;
-  height: 24px;
+  margin: 0 12px 8px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-default);
-  border-radius: 50%;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all var(--transition-base);
-  z-index: 10;
-  opacity: 0;
-}
-
-.sidebar:hover .toggleBtn {
-  opacity: 1;
+  gap: 8px;
+  border-radius: var(--radius-md);
+  color: var(--rail-text);
+  font-size: 0.75rem;
+  opacity: 0.7;
+  transition: opacity var(--transition-fast), background var(--transition-fast);
 }
 
 .toggleBtn:hover {
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  border-color: var(--accent-primary);
+  opacity: 1;
+  background: var(--rail-hover);
 }
 
-/* ── User Area ── */
+/* ── Kullanıcı ── */
 .userArea {
-  padding: 16px;
-  border-top: 1px solid var(--border-default);
+  margin: 0 12px 12px;
+  padding: 12px;
+  border-top: 1px solid var(--rail-border);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+}
+
+.collapsed .userArea {
+  justify-content: center;
+  padding: 12px 0;
 }
 
 .userAvatar {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -206,19 +187,22 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  line-height: 1.3;
 }
 
 .userName {
   font-size: 0.8125rem;
   font-weight: 600;
+  color: var(--rail-text-strong);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .userEmail {
-  font-size: 0.6875rem;
-  color: var(--text-tertiary);
+  font-size: 0.75rem;
+  color: var(--rail-text);
+  opacity: 0.75;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -231,14 +215,14 @@
   width: 32px;
   height: 32px;
   border-radius: var(--radius-md);
-  color: var(--text-tertiary);
-  transition: all var(--transition-base);
+  color: var(--rail-text);
+  transition: background var(--transition-fast), color var(--transition-fast);
   flex-shrink: 0;
 }
 
 .logoutBtn:hover {
-  background: rgba(239, 68, 68, 0.1);
-  color: var(--accent-danger);
+  background: var(--rail-hover);
+  color: var(--rail-text-strong);
 }
 
 @media (max-width: 768px) {

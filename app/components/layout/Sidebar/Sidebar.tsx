@@ -49,7 +49,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       </nav>
 
       <button onClick={onToggle} className={styles.toggleBtn} aria-label={collapsed ? 'Menüyü genişlet' : 'Menüyü daralt'}>
-        {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+        {collapsed ? <ChevronRight size={16} /> : <><ChevronLeft size={16} /> Daralt</>}
       </button>
 
       <div className={styles.userArea}>

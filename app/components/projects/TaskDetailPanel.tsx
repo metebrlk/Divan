@@ -26,7 +26,7 @@ interface Props {
   onClose: () => void;
 }
 
-const LABEL_COLORS = ['#d4a72c', '#3b82f6', '#10b981', '#ef4444', '#8b5cf6', '#ec4899', '#64748b'];
+const LABEL_COLORS = ['#b8901f', '#3d63a8', '#3f8a64', '#b5483a', '#7a5a93', '#b15a7a', '#6b7a80'];
 
 /** Görev ayrıntı paneli: alanlar yalnızca yetki varsa düzenlenebilir. */
 export default function TaskDetailPanel(props: Props) {

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { AlertTriangle, Calendar, CheckCircle2, Clock, ListTodo, Pin, Plus, StickyNote, Trash2 } from 'lucide-react';
+import { Calendar, CheckCircle2, ListTodo, Pin, Plus, StickyNote, Trash2 } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
 import Modal from '@/app/components/ui/Modal';
 import { useConfirm } from '@/app/components/ui/ConfirmDialog';
@@ -23,7 +23,7 @@ interface Note {
   meeting: { id: number; title: string } | null;
 }
 
-const NOTE_COLORS = ['#d4a72c', '#3b82f6', '#10b981', '#ef4444', '#8b5cf6', '#ec4899'];
+const NOTE_COLORS = ['#b8901f', '#3d63a8', '#3f8a64', '#b5483a', '#7a5a93', '#b15a7a'];
 const PRIORITY_ORDER: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
 
 function greeting() {
@@ -70,32 +70,30 @@ export default function DashboardPage() {
   }, [tasks, sort, showDone]);
 
   const stats = [
-    { label: 'Açık görev', value: open.length, icon: <ListTodo size={20} />, color: '#3b82f6' },
-    { label: 'Geciken', value: overdue.length, icon: <AlertTriangle size={20} />, color: '#ef4444' },
-    { label: 'Bu hafta teslim', value: weekAhead.length, icon: <Clock size={20} />, color: '#f59e0b' },
-    { label: 'Yaklaşan toplantı', value: upcoming.length, icon: <Calendar size={20} />, color: '#10b981' },
+    { label: 'Açık görev', value: open.length, alert: false },
+    { label: 'Geciken', value: overdue.length, alert: overdue.length > 0 },
+    { label: 'Bu hafta teslim', value: weekAhead.length, alert: false },
+    { label: 'Yaklaşan toplantı', value: upcoming.length, alert: false },
   ];
 
   return (
     <>
       <TopBar title="Ana sayfa" />
       <div className="page-container">
-        <div className={styles.greeting}>
-          <h2>{greeting()}{user ? `, ${user.name.split(' ')[0]}` : ''}</h2>
-          <p>{overdue.length > 0 ? `${overdue.length} görevin süresi geçti, önce onlara bakmak isteyebilirsin.` : 'Bugün için geciken bir işin yok.'}</p>
-        </div>
-
-        <div className={styles.stats}>
-          {stats.map((s) => (
-            <div key={s.label} className={styles.stat}>
-              <div className={styles.statIcon} style={{ background: `${s.color}1f`, color: s.color }}>{s.icon}</div>
-              <div>
-                <div className={styles.statValue}>{tasks ? s.value : '–'}</div>
-                <div className={styles.statLabel}>{s.label}</div>
+        <header className={styles.greeting}>
+          <div>
+            <h1>{greeting()}{user ? `, ${user.name.split(' ')[0]}` : ''}</h1>
+            <p>{overdue.length > 0 ? `${overdue.length} görevin süresi geçti, önce onlara bakmak isteyebilirsin.` : 'Bugün için geciken bir işin yok.'}</p>
+          </div>
+          <dl className={styles.stats}>
+            {stats.map((s) => (
+              <div key={s.label} className={`${styles.stat} ${s.alert ? styles.statAlert : ''}`}>
+                <dt>{s.label}</dt>
+                <dd>{tasks ? s.value : '–'}</dd>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </dl>
+        </header>
 
         <div className={styles.grid}>
           <div className={styles.column}>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Calendar, CheckSquare, Clock, ExternalLink, Link2, MessageSquare, Plus, Tag, Trash2, User, X } from 'lucide-react';
+import { AlignLeft, Calendar, CheckSquare, Clock, ExternalLink, Link2, MessageSquare, Plus, Tag, Trash2, User, Users, X } from 'lucide-react';
 import Avatar from '@/app/components/ui/Avatar';
 import { api, errorMessage } from '@/app/lib/client/api';
 import { formatDate, fromLocalInput, relativeTime, STATUS_LABELS, PRIORITY_LABELS, toLocalInput } from '@/app/lib/client/format';
@@ -25,6 +25,13 @@ interface Props {
   onOpenTask: (task: Task) => void;
   onClose: () => void;
 }
+
+const LANE: Record<string, string> = {
+  todo: 'var(--deep-slate)',
+  in_progress: 'var(--deep-cobalt)',
+  review: 'var(--deep-saffron)',
+  done: 'var(--deep-turquoise)',
+};
 
 const LABEL_COLORS = ['#b8901f', '#3d63a8', '#3f8a64', '#b5483a', '#7a5a93', '#b15a7a', '#6b7a80'];
 
@@ -182,10 +189,10 @@ export default function TaskDetailPanel(props: Props) {
   return (
     <div className={styles.detailOverlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <aside className={styles.detailPanel} role="dialog" aria-label="Görev ayrıntısı">
-        <div className={styles.detailHeader}>
+        <div className={styles.detailHeader} style={{ ['--lane' as string]: LANE[task.status] ?? 'var(--deep-cobalt)' }}>
           <div className={styles.grow}>
             <span className={styles.detailTaskKey}>
-              #{task.id} · {task.creator.name} oluşturdu, {relativeTime(task.created_at)}
+              {STATUS_LABELS[task.status as keyof typeof STATUS_LABELS] ?? task.status}, {task.creator.name} oluşturdu, {relativeTime(task.created_at)}
             </span>
             {canEdit ? (
               <input
@@ -202,7 +209,7 @@ export default function TaskDetailPanel(props: Props) {
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             {can(access, 'task.delete') && (
-              <button className="btn btn-ghost btn-sm text-danger" onClick={() => props.onDelete(task)} aria-label="Görevi sil">
+              <button className={styles.detailClose} onClick={() => props.onDelete(task)} aria-label="Görevi sil">
                 <Trash2 size={16} />
               </button>
             )}
@@ -213,254 +220,261 @@ export default function TaskDetailPanel(props: Props) {
         </div>
 
         <div className={styles.detailBody}>
-          <div className={styles.detailMeta}>
-            <div className={styles.metaItem}>
-              <span className={styles.metaLabel}>
-                <Clock size={14} /> Durum
-              </span>
-              <select className="select select-sm" value={task.status} disabled={!canStatus} onChange={(e) => patch({ status: e.target.value })}>
-                {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
-            </div>
-            <div className={styles.metaItem}>
-              <span className={styles.metaLabel}>
-                <Tag size={14} /> Öncelik
-              </span>
-              <select className="select select-sm" value={task.priority ?? 'medium'} disabled={!canEdit} onChange={(e) => patch({ priority: e.target.value })}>
-                {Object.entries(PRIORITY_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
-            </div>
-            <div className={styles.metaItem}>
-              <span className={styles.metaLabel}>
-                <Calendar size={14} /> Son tarih
-              </span>
-              {canEdit ? (
-                <input
-                  type="datetime-local"
-                  className="input"
-                  style={{ padding: '4px 8px', fontSize: 13 }}
-                  value={toLocalInput(task.due_date)}
-                  onChange={(e) => patch({ due_date: fromLocalInput(e.target.value) })}
-                />
-              ) : (
-                <span>{task.due_date ? formatDate(task.due_date, true) : '—'}</span>
+          <div className={styles.detailMain}>
+              <section className={styles.detailSection}>
+                <h4>
+                  <AlignLeft size={15} /> Açıklama
+                </h4>
+                {canEdit && editingDesc ? (
+                  <textarea
+                    autoFocus
+                    className="input textarea"
+                    value={description}
+                    maxLength={5000}
+                    onChange={(e) => setDescription(e.target.value)}
+                    onBlur={() => {
+                      setEditingDesc(false);
+                      if (description !== (task.description ?? '')) patch({ description });
+                    }}
+                  />
+                ) : (
+                  <div
+                    className={styles.detailDesc}
+                    onClick={() => canEdit && setEditingDesc(true)}
+                    style={{ cursor: canEdit ? 'text' : 'default', whiteSpace: 'pre-wrap' }}
+                  >
+                    {task.description || <span className={styles.muted}>{canEdit ? 'Açıklama eklemek için tıklayın…' : 'Açıklama yok'}</span>}
+                  </div>
+                )}
+              </section>
+
+              {task.parent_task_id === null && (
+                <section className={styles.detailSection}>
+                  <h4>
+                    <CheckSquare size={15} /> Alt görevler
+                  </h4>
+                  <div className={styles.subtaskList}>
+                    {subtasks.map((sub) => (
+                      <div key={sub.id} className={styles.subtaskItem}>
+                        <input
+                          type="checkbox"
+                          checked={sub.status === 'done'}
+                          disabled={!(canEdit || sub.assignees.some((a) => a.user_id === currentUserId))}
+                          onChange={() => toggleSubtask(sub)}
+                          aria-label={`${sub.title} tamamlandı`}
+                        />
+                        <button className={`${styles.grow} ${sub.status === 'done' ? styles.subtaskDone : ''}`} style={{ textAlign: 'left' }} onClick={() => props.onOpenTask(sub)}>
+                          {sub.title}
+                        </button>
+                      </div>
+                    ))}
+                    {subtasks.length === 0 && <span className={styles.muted}>Alt görev yok</span>}
+                  </div>
+                  {can(access, 'task.create') && (
+                    <form onSubmit={addSubtask} style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                      <input className="input" style={{ padding: '6px 10px', fontSize: 13 }} placeholder="Alt görev ekle" maxLength={200} value={subtaskTitle} onChange={(e) => setSubtaskTitle(e.target.value)} />
+                      <button className="btn btn-secondary btn-sm" disabled={!subtaskTitle.trim()} aria-label="Alt görev ekle">
+                        <Plus size={14} />
+                      </button>
+                    </form>
+                  )}
+                </section>
               )}
-            </div>
-            {task.completed_at && (
-              <div className={styles.metaItem}>
-                <span className={styles.metaLabel}>
-                  <CheckSquare size={14} /> Tamamlandı
-                </span>
-                <span>{formatDate(task.completed_at, true)}</span>
-              </div>
-            )}
+
+              <section className={styles.detailSection}>
+                <h4>
+                  <Link2 size={15} /> Bağlantılar
+                </h4>
+                {attachments.map((a) => (
+                  <div key={a.id} className={styles.listRow}>
+                    <ExternalLink size={14} />
+                    <div className={styles.grow}>
+                      <a href={a.file_url} target="_blank" rel="noopener noreferrer nofollow" className="text-accent" style={{ fontSize: 13, wordBreak: 'break-all' }}>
+                        {linkName(a.file_url)}
+                      </a>
+                      <div className={styles.muted}>{a.uploader.name} · {relativeTime(a.uploaded_at)}</div>
+                    </div>
+                    {(a.uploaded_by === currentUserId || canEdit) && (
+                      <button className="btn btn-ghost btn-sm" onClick={() => removeLink(a.id)} aria-label="Bağlantıyı kaldır">
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {attachments.length === 0 && <span className={styles.muted}>Bağlantı yok (Drive, Figma, GitHub…)</span>}
+                {can(access, 'attachment.upload') && (
+                  <form onSubmit={addLink} style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                    <input className="input" style={{ padding: '6px 10px', fontSize: 13 }} placeholder="https://…" value={link} onChange={(e) => setLink(e.target.value)} />
+                    <button className="btn btn-secondary btn-sm" disabled={!link.trim()}>Ekle</button>
+                  </form>
+                )}
+              </section>
+
+              <section className={styles.detailSection}>
+                <h4>
+                  <MessageSquare size={15} /> Yorumlar ({task.comments.length})
+                </h4>
+                {can(access, 'comment.create') && (
+                  <form onSubmit={addComment} className={styles.commentInput}>
+                    <input className="input" placeholder="Yorum yaz…" maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} />
+                    <button className="btn btn-primary" disabled={busy || !comment.trim()}>Gönder</button>
+                  </form>
+                )}
+                <div className={styles.commentList}>
+                  {task.comments.map((c) => (
+                    <div key={c.id} className={styles.commentItem}>
+                      <Avatar user={c.user} size={28} />
+                      <div className={styles.commentContent}>
+                        <div className={styles.commentHeader}>
+                          <span className={styles.commentUser}>{c.user.name}</span>
+                          <span className={styles.commentTime}>{relativeTime(c.created_at)}</span>
+                        </div>
+                        <p className={styles.commentText}>{c.content}</p>
+                      </div>
+                    </div>
+                  ))}
+                  {task.comments.length === 0 && <span className={styles.muted}>Henüz yorum yok</span>}
+                </div>
+              </section>
           </div>
 
-          <section className={styles.detailSection}>
-            <h4>
-              <User size={15} /> Atananlar
-            </h4>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-              {task.assignees.map((a) => (
-                <span key={a.user_id} className={styles.chip}>
-                  <Avatar user={a.user} size={18} /> {a.user.name}
-                  {canAssign && (
-                    <button aria-label={`${a.user.name} atamasını kaldır`} onClick={() => patch({ assignees: task.assignees.filter((x) => x.user_id !== a.user_id).map((x) => x.user_id) })}>
-                      <X size={12} />
-                    </button>
-                  )}
+          <div className={styles.detailSide}>
+            <div className={styles.detailMeta}>
+              <div className={styles.metaItem}>
+                <span className={styles.metaLabel}>
+                  <Clock size={14} /> Durum
                 </span>
-              ))}
-              {task.assigned_teams.map((t) => (
-                <span key={`t${t.team_id}`} className={styles.chip}>
-                  👥 {t.team.name}
-                  {canAssign && (
-                    <button aria-label={`${t.team.name} atamasını kaldır`} onClick={() => patch({ assigned_teams: task.assigned_teams.filter((x) => x.team_id !== t.team_id).map((x) => x.team_id) })}>
-                      <X size={12} />
-                    </button>
-                  )}
-                </span>
-              ))}
-              {task.assignees.length === 0 && task.assigned_teams.length === 0 && <span className={styles.muted}>Kimseye atanmadı</span>}
-            </div>
-            {canAssign && (
-              <div className="form-row">
-                <select
-                  className="select select-sm"
-                  value=""
-                  onChange={(e) => e.target.value && patch({ assignees: [...task.assignees.map((a) => a.user_id), Number(e.target.value)] })}
-                >
-                  <option value="">+ Kişi ata…</option>
-                  {assignable.map((m) => (
-                    <option key={m.user.id} value={m.user.id}>{m.user.name} ({m.project_role_name})</option>
-                  ))}
-                </select>
-                <select
-                  className="select select-sm"
-                  value=""
-                  onChange={(e) => e.target.value && patch({ assigned_teams: [...task.assigned_teams.map((t) => t.team_id), Number(e.target.value)] })}
-                >
-                  <option value="">+ Ekip ata…</option>
-                  {assignableTeams.map((t) => (
-                    <option key={t.id} value={t.id}>{t.name}</option>
+                <select className="select select-sm" value={task.status} disabled={!canStatus} onChange={(e) => patch({ status: e.target.value })}>
+                  {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
                   ))}
                 </select>
               </div>
-            )}
-          </section>
-
-          <section className={styles.detailSection}>
-            <h4>
-              <Tag size={15} /> Etiketler
-            </h4>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: canEdit ? 8 : 0 }}>
-              {task.labels.map(({ label }) => (
-                <span key={label.id} className={styles.chip} style={{ color: label.color ?? undefined }}>
-                  {label.name}
-                  {canEdit && (
-                    <button aria-label={`${label.name} etiketini kaldır`} onClick={() => removeLabel(label.id)}>
-                      <X size={12} />
-                    </button>
-                  )}
+              <div className={styles.metaItem}>
+                <span className={styles.metaLabel}>
+                  <Tag size={14} /> Öncelik
                 </span>
-              ))}
-              {task.labels.length === 0 && !canEdit && <span className={styles.muted}>Etiket yok</span>}
-            </div>
-            {canEdit && (
-              <div className="form-row">
-                {unusedLabels.length > 0 && (
-                  <select className="select select-sm" value="" onChange={(e) => e.target.value && addLabel(Number(e.target.value))}>
-                    <option value="">+ Etiket ekle…</option>
-                    {unusedLabels.map((l) => (
-                      <option key={l.id} value={l.id}>{l.name}</option>
-                    ))}
-                  </select>
+                <select className="select select-sm" value={task.priority ?? 'medium'} disabled={!canEdit} onChange={(e) => patch({ priority: e.target.value })}>
+                  {Object.entries(PRIORITY_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className={styles.metaItem}>
+                <span className={styles.metaLabel}>
+                  <Calendar size={14} /> Son tarih
+                </span>
+                {canEdit ? (
+                  <input
+                    type="datetime-local"
+                    className="input"
+                    style={{ padding: '4px 8px', fontSize: 13 }}
+                    value={toLocalInput(task.due_date)}
+                    onChange={(e) => patch({ due_date: fromLocalInput(e.target.value) })}
+                  />
+                ) : (
+                  <span>{task.due_date ? formatDate(task.due_date, true) : '—'}</span>
                 )}
-                <form onSubmit={createLabel} style={{ display: 'flex', gap: 6, flex: 1 }}>
-                  <input className="input" style={{ padding: '6px 10px', fontSize: 13 }} placeholder="Yeni etiket" maxLength={40} value={newLabel} onChange={(e) => setNewLabel(e.target.value)} />
-                  <button className="btn btn-secondary btn-sm" disabled={!newLabel.trim()}>Ekle</button>
-                </form>
               </div>
-            )}
-          </section>
-
-          <section className={styles.detailSection}>
-            <h4>Açıklama</h4>
-            {canEdit && editingDesc ? (
-              <textarea
-                autoFocus
-                className="input textarea"
-                value={description}
-                maxLength={5000}
-                onChange={(e) => setDescription(e.target.value)}
-                onBlur={() => {
-                  setEditingDesc(false);
-                  if (description !== (task.description ?? '')) patch({ description });
-                }}
-              />
-            ) : (
-              <div
-                className={styles.detailDesc}
-                onClick={() => canEdit && setEditingDesc(true)}
-                style={{ cursor: canEdit ? 'text' : 'default', whiteSpace: 'pre-wrap' }}
-              >
-                {task.description || <span className={styles.muted}>{canEdit ? 'Açıklama eklemek için tıklayın…' : 'Açıklama yok'}</span>}
-              </div>
-            )}
-          </section>
-
-          {task.parent_task_id === null && (
-            <section className={styles.detailSection}>
-              <h4>
-                <CheckSquare size={15} /> Alt görevler
-              </h4>
-              <div className={styles.subtaskList}>
-                {subtasks.map((sub) => (
-                  <div key={sub.id} className={styles.subtaskItem}>
-                    <input
-                      type="checkbox"
-                      checked={sub.status === 'done'}
-                      disabled={!(canEdit || sub.assignees.some((a) => a.user_id === currentUserId))}
-                      onChange={() => toggleSubtask(sub)}
-                      aria-label={`${sub.title} tamamlandı`}
-                    />
-                    <button className={`${styles.grow} ${sub.status === 'done' ? styles.subtaskDone : ''}`} style={{ textAlign: 'left' }} onClick={() => props.onOpenTask(sub)}>
-                      {sub.title}
-                    </button>
-                  </div>
-                ))}
-                {subtasks.length === 0 && <span className={styles.muted}>Alt görev yok</span>}
-              </div>
-              {can(access, 'task.create') && (
-                <form onSubmit={addSubtask} style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                  <input className="input" style={{ padding: '6px 10px', fontSize: 13 }} placeholder="Alt görev ekle" maxLength={200} value={subtaskTitle} onChange={(e) => setSubtaskTitle(e.target.value)} />
-                  <button className="btn btn-secondary btn-sm" disabled={!subtaskTitle.trim()} aria-label="Alt görev ekle">
-                    <Plus size={14} />
-                  </button>
-                </form>
+              {task.completed_at && (
+                <div className={styles.metaItem}>
+                  <span className={styles.metaLabel}>
+                    <CheckSquare size={14} /> Tamamlandı
+                  </span>
+                  <span>{formatDate(task.completed_at, true)}</span>
+                </div>
               )}
-            </section>
-          )}
-
-          <section className={styles.detailSection}>
-            <h4>
-              <Link2 size={15} /> Bağlantılar
-            </h4>
-            {attachments.map((a) => (
-              <div key={a.id} className={styles.listRow}>
-                <ExternalLink size={14} />
-                <div className={styles.grow}>
-                  <a href={a.file_url} target="_blank" rel="noopener noreferrer nofollow" className="text-accent" style={{ fontSize: 13, wordBreak: 'break-all' }}>
-                    {linkName(a.file_url)}
-                  </a>
-                  <div className={styles.muted}>{a.uploader.name} · {relativeTime(a.uploaded_at)}</div>
-                </div>
-                {(a.uploaded_by === currentUserId || canEdit) && (
-                  <button className="btn btn-ghost btn-sm" onClick={() => removeLink(a.id)} aria-label="Bağlantıyı kaldır">
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-            ))}
-            {attachments.length === 0 && <span className={styles.muted}>Bağlantı yok (Drive, Figma, GitHub…)</span>}
-            {can(access, 'attachment.upload') && (
-              <form onSubmit={addLink} style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                <input className="input" style={{ padding: '6px 10px', fontSize: 13 }} placeholder="https://…" value={link} onChange={(e) => setLink(e.target.value)} />
-                <button className="btn btn-secondary btn-sm" disabled={!link.trim()}>Ekle</button>
-              </form>
-            )}
-          </section>
-
-          <section className={styles.detailSection}>
-            <h4>
-              <MessageSquare size={15} /> Yorumlar ({task.comments.length})
-            </h4>
-            {can(access, 'comment.create') && (
-              <form onSubmit={addComment} className={styles.commentInput}>
-                <input className="input" placeholder="Yorum yaz…" maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} />
-                <button className="btn btn-primary btn-sm" disabled={busy || !comment.trim()}>Gönder</button>
-              </form>
-            )}
-            <div className={styles.commentList}>
-              {task.comments.map((c) => (
-                <div key={c.id} className={styles.commentItem}>
-                  <Avatar user={c.user} size={28} />
-                  <div className={styles.commentContent}>
-                    <div className={styles.commentHeader}>
-                      <span className={styles.commentUser}>{c.user.name}</span>
-                      <span className={styles.commentTime}>{relativeTime(c.created_at)}</span>
-                    </div>
-                    <p className={styles.commentText}>{c.content}</p>
-                  </div>
-                </div>
-              ))}
-              {task.comments.length === 0 && <span className={styles.muted}>Henüz yorum yok</span>}
             </div>
-          </section>
+
+              <section className={styles.detailSection}>
+                <h4>
+                  <User size={15} /> Atananlar
+                </h4>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                  {task.assignees.map((a) => (
+                    <span key={a.user_id} className={styles.chip}>
+                      <Avatar user={a.user} size={18} /> {a.user.name}
+                      {canAssign && (
+                        <button aria-label={`${a.user.name} atamasını kaldır`} onClick={() => patch({ assignees: task.assignees.filter((x) => x.user_id !== a.user_id).map((x) => x.user_id) })}>
+                          <X size={12} />
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                  {task.assigned_teams.map((t) => (
+                    <span key={`t${t.team_id}`} className={styles.chip}>
+                      <Users size={14} aria-hidden /> {t.team.name}
+                      {canAssign && (
+                        <button aria-label={`${t.team.name} atamasını kaldır`} onClick={() => patch({ assigned_teams: task.assigned_teams.filter((x) => x.team_id !== t.team_id).map((x) => x.team_id) })}>
+                          <X size={12} />
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                  {task.assignees.length === 0 && task.assigned_teams.length === 0 && <span className={styles.muted}>Kimseye atanmadı</span>}
+                </div>
+                {canAssign && (
+                  <div className="form-row">
+                    <select
+                      className="select select-sm"
+                      value=""
+                      onChange={(e) => e.target.value && patch({ assignees: [...task.assignees.map((a) => a.user_id), Number(e.target.value)] })}
+                    >
+                      <option value="">+ Kişi ata…</option>
+                      {assignable.map((m) => (
+                        <option key={m.user.id} value={m.user.id}>{m.user.name} ({m.project_role_name})</option>
+                      ))}
+                    </select>
+                    <select
+                      className="select select-sm"
+                      value=""
+                      onChange={(e) => e.target.value && patch({ assigned_teams: [...task.assigned_teams.map((t) => t.team_id), Number(e.target.value)] })}
+                    >
+                      <option value="">+ Ekip ata…</option>
+                      {assignableTeams.map((t) => (
+                        <option key={t.id} value={t.id}>{t.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </section>
+
+              <section className={styles.detailSection}>
+                <h4>
+                  <Tag size={15} /> Etiketler
+                </h4>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: canEdit ? 8 : 0 }}>
+                  {task.labels.map(({ label }) => (
+                    <span key={label.id} className={styles.chip} style={{ color: label.color ?? undefined }}>
+                      {label.name}
+                      {canEdit && (
+                        <button aria-label={`${label.name} etiketini kaldır`} onClick={() => removeLabel(label.id)}>
+                          <X size={12} />
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                  {task.labels.length === 0 && !canEdit && <span className={styles.muted}>Etiket yok</span>}
+                </div>
+                {canEdit && (
+                  <div className="form-row">
+                    {unusedLabels.length > 0 && (
+                      <select className="select select-sm" value="" onChange={(e) => e.target.value && addLabel(Number(e.target.value))}>
+                        <option value="">+ Etiket ekle…</option>
+                        {unusedLabels.map((l) => (
+                          <option key={l.id} value={l.id}>{l.name}</option>
+                        ))}
+                      </select>
+                    )}
+                    <form onSubmit={createLabel} style={{ display: 'flex', gap: 6, flex: 1 }}>
+                      <input className="input" style={{ padding: '6px 10px', fontSize: 13 }} placeholder="Yeni etiket" maxLength={40} value={newLabel} onChange={(e) => setNewLabel(e.target.value)} />
+                      <button className="btn btn-secondary btn-sm" disabled={!newLabel.trim()}>Ekle</button>
+                    </form>
+                  </div>
+                )}
+              </section>
+
+          </div>
         </div>
       </aside>
     </div>

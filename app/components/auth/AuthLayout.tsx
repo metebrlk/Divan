@@ -13,29 +13,20 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     <div className={styles.page}>
       <section className={styles.brand}>
         <img src="/brand/divan-logo.png" alt="Divan" className={styles.brandLogo} />
-        <div className={styles.brandBody}>
-          <h1>Ekibinin işleri tek bir divanda.</h1>
-          <p>Projeleri, görevleri ve toplantıları planla. Kimin neyi ne zaman yaptığını tek ekrandan takip et.</p>
-          <ul className={styles.features}>
-            {FEATURES.map(({ icon: Icon, title, text }) => (
-              <li key={title}>
-                <Icon size={20} aria-hidden />
-                <div>
-                  <strong>{title}</strong>
-                  <span>{text}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className={styles.brandFoot}>Next.js, Prisma ve PostgreSQL ile yapılmış bir portföy projesi.</div>
+        <h1>Ekibinin işleri tek bir divanda.</h1>
+        <p>Projeleri, görevleri ve toplantıları planla. Kimin neyi ne zaman yaptığını tek ekrandan takip et.</p>
       </section>
-      <section className={styles.formSide}>
-        <div className={styles.card}>
-          <img src="/brand/divan-mark.png" alt="Divan" className={styles.mobileLogo} />
-          {children}
-        </div>
-      </section>
+      <main className={styles.card}>{children}</main>
+      <ul className={styles.features}>
+        {FEATURES.map(({ icon: Icon, title, text }) => (
+          <li key={title}>
+            <span className={styles.featureIcon}><Icon size={20} aria-hidden /></span>
+            <strong>{title}</strong>
+            <span>{text}</span>
+          </li>
+        ))}
+      </ul>
+      <footer className={styles.brandFoot}>Next.js, Prisma ve PostgreSQL ile yapılmış bir portföy projesi.</footer>
     </div>
   );
 }

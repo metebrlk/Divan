@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { KeyRound, LogOut, Palette, Shield, Sparkles, User } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
+import PageHero from '@/app/components/ui/PageHero';
 import Avatar from '@/app/components/ui/Avatar';
 import { api, errorMessage } from '@/app/lib/client/api';
 import { logout, useCurrentUser } from '@/app/lib/client/user';
@@ -20,33 +21,44 @@ const SECTIONS: { key: Section; label: string; icon: React.ReactNode }[] = [
 ];
 
 export default function SettingsPage() {
+  const { user } = useCurrentUser();
   const [section, setSection] = useState<Section>('profile');
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('s');
+    if (q && SECTIONS.some((x) => x.key === q)) setSection(q as Section);
+  }, []);
+
+  const choose = (key: Section) => {
+    setSection(key);
+    window.history.replaceState(null, '', key === 'profile' ? '/settings' : `/settings?s=${key}`);
+  };
 
   return (
     <>
       <TopBar title="Ayarlar" />
-      <div className="page-container" style={{ maxWidth: 1040 }}>
-        <div className="page-header">
-          <div>
-            <h1>Ayarlar</h1>
-            <p>Profilin, hesabının güvenliği ve bu cihazdaki görünüm.</p>
-          </div>
-        </div>
-        <div className={styles.layout}>
-          <nav className={styles.nav}>
-            {SECTIONS.map((s) => (
-              <button key={s.key} className={section === s.key ? styles.active : ''} onClick={() => setSection(s.key)}>
-                {s.icon} {s.label}
-              </button>
-            ))}
-            <button onClick={logout}>
-              <LogOut size={16} /> Çıkış yap
+      <PageHero
+        overlap
+        above={<span className={styles.heroAvatar}><Avatar user={user} size={88} /></span>}
+        title={user?.name ?? 'Hesabın'}
+        subtitle={user ? `${user.is_demo ? 'Demo hesabı' : user.email}, ${user.teams.length} ekibin üyesi` : ' '}
+      />
+      <div className="page-container" style={{ maxWidth: 760 }}>
+        <nav className={styles.tabs} aria-label="Ayar bölümleri">
+          {SECTIONS.map((x) => (
+            <button key={x.key} className={section === x.key ? styles.active : ''} aria-current={section === x.key ? 'page' : undefined} onClick={() => choose(x.key)}>
+              {x.icon} <span>{x.label}</span>
             </button>
-          </nav>
-          {section === 'profile' && <ProfileSection />}
-          {section === 'security' && <SecuritySection />}
-          {section === 'appearance' && <AppearanceSection />}
-          {section === 'ai' && <AiSection />}
+          ))}
+        </nav>
+        {section === 'profile' && <ProfileSection />}
+        {section === 'security' && <SecuritySection />}
+        {section === 'appearance' && <AppearanceSection />}
+        {section === 'ai' && <AiSection />}
+        <div className={styles.signOut}>
+          <button className="btn btn-ghost" onClick={logout}>
+            <LogOut size={16} /> Bu cihazda çıkış yap
+          </button>
         </div>
       </div>
     </>
@@ -81,14 +93,7 @@ function ProfileSection() {
   return (
     <form className={styles.card} onSubmit={save}>
       <h2>Profil</h2>
-      <p>Ekip arkadaşlarınız adınızı ve kısa tanıtımınızı görür.</p>
-      <div className={styles.profileHead}>
-        <Avatar user={user} size={56} />
-        <div>
-          <strong>{user.name}</strong>
-          <div className="text-sm text-secondary">{user.teams.length} ekip</div>
-        </div>
-      </div>
+      <p>Ekip arkadaşların adını ve kısa tanıtımını görür.</p>
       {user.is_demo && <div className="demo-banner" style={{ marginBottom: 16 }}>Demo hesabında e-posta ve şifre değiştirilemez; veriler her gece sıfırlanır.</div>}
       <div className="form-row">
         <div className="input-group">

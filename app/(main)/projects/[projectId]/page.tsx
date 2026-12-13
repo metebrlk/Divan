@@ -6,6 +6,7 @@ import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { Activity, Filter, Globe, Lock, MoreVertical, Plus, Settings, Sparkles, UserPlus, Users } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
+import PageHero from '@/app/components/ui/PageHero';
 import KanbanBoard from '@/app/components/projects/KanbanBoard';
 import TaskDetailPanel from '@/app/components/projects/TaskDetailPanel';
 import InviteModal from '@/app/components/teams/InviteModal';
@@ -224,33 +225,29 @@ function ProjectBoard() {
     <>
       <TopBar title="Projeler" />
 
-      <div className={styles.boardHeader}>
-        <div className={styles.projectHeading}>
-          <h1 className={styles.projectName}>{project.name}</h1>
-          <div className={styles.projectMeta}>
-            <span className={styles.metaChip} title={project.visibility === 'private' ? 'Gizli proje' : 'Ekibe açık proje'}>
+      <PageHero
+        above={
+          <>
+            <span className={styles.heroChip}>
               {project.visibility === 'private' ? <Lock size={12} /> : <Globe size={12} />}
               {project.team.name}
             </span>
-            <span className={styles.metaChip}>{access.role_name}</span>
-            <span className={styles.metaProgress}>
-              <span className={styles.metaTrack}>
-                <span style={{ width: `${topLevel.length ? (doneCount / topLevel.length) * 100 : 0}%` }} />
-              </span>
-              {doneCount}/{topLevel.length} tamamlandı
-            </span>
-          </div>
-        </div>
-        <div className={styles.boardActions}>
-          <button className="btn btn-secondary btn-sm" onClick={() => setModal('ai')}>
+            <span className={styles.heroChip}>{access.role_name}</span>
+          </>
+        }
+        title={project.name}
+        subtitle={project.description || undefined}
+        actions={
+          <>
+          <button className="btn btn-secondary" onClick={() => setModal('ai')}>
             <Sparkles size={14} /> <span className={styles.btnLabel}>Yapay zekâ raporu</span>
           </button>
-          <button className={`btn btn-sm ${showFilters || filtersActive ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setShowFilters(!showFilters)}>
+          <button className={`btn  ${showFilters || filtersActive ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setShowFilters(!showFilters)}>
             <Filter size={14} /> <span className={styles.btnLabel}>Filtre</span>
           </button>
           {can(access, 'task.create') && (
             <button
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary"
               onClick={() => {
                 setNewTaskStatus('todo');
                 setModal('new');
@@ -260,7 +257,7 @@ function ProjectBoard() {
             </button>
           )}
           <div style={{ position: 'relative' }} ref={menuRef}>
-            <button className="btn btn-secondary btn-sm" onClick={() => setMenuOpen(!menuOpen)} aria-label="Proje menüsü">
+            <button className="btn btn-secondary btn-icon" style={{ width: 40, height: 40 }} onClick={() => setMenuOpen(!menuOpen)} aria-label="Proje menüsü">
               <MoreVertical size={16} />
             </button>
             {menuOpen && (
@@ -273,8 +270,18 @@ function ProjectBoard() {
               </div>
             )}
           </div>
+          </>
+        }
+      >
+        <div className={styles.heroProgress}>
+          <div className={styles.heroTrack}>
+            <span style={{ width: `${topLevel.length ? (doneCount / topLevel.length) * 100 : 0}%` }} />
+          </div>
+          <span>
+            {doneCount}/{topLevel.length} görev tamamlandı
+          </span>
         </div>
-      </div>
+      </PageHero>
 
       {showFilters && (
         <div className={styles.filterBar}>

@@ -1,53 +1,73 @@
 /* Divan — Ayarlar */
 
-.layout {
+.heroAvatar {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--honey);
+  margin-bottom: 4px;
+}
+
+.heroAvatar > span {
+  border: 3px solid var(--band-deep) !important;
+  font-family: var(--font-display);
+}
+
+/* Bandın kenarına oturan, ortalanmış bölüm seçici */
+.tabs {
+  position: relative;
+  z-index: 2;
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: 32px;
-  align-items: start;
-}
-
-.nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  position: sticky;
-  top: 16px;
-}
-
-.nav button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 40px;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  text-align: left;
-}
-
-.nav button:hover {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
-}
-
-.nav .active {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: -72px auto 32px;
+  padding: 6px;
   background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-lg);
+}
+
+.tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.tabs button:hover {
   color: var(--text-primary);
+  background: var(--bg-tertiary);
+}
+
+.tabs .active,
+.tabs .active:hover {
+  background: var(--deep-cobalt);
+  color: #fff;
   font-weight: 600;
-  box-shadow: 0 0 0 1px var(--border-default), inset 3px 0 0 var(--honey);
+}
+
+.signOut {
+  display: flex;
+  justify-content: center;
+  margin-top: 32px;
 }
 
 .card {
-  padding: 32px;
+  padding: 40px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
 }
 
 .card h2 {
-  font-size: 1.25rem;
+  font-size: 1.953rem;
 }
 
 .card > p {
@@ -120,22 +140,21 @@
 }
 
 @media (max-width: 768px) {
-  .layout {
-    grid-template-columns: 1fr;
+  .tabs {
+    margin-top: -48px;
+    border-radius: var(--radius-lg);
   }
 
-  .nav {
-    position: static;
-    flex-direction: row;
-    overflow-x: auto;
-  }
-
-  .nav button {
-    white-space: nowrap;
+  .tabs button {
+    flex-direction: column;
+    gap: 2px;
+    height: 52px;
+    font-size: 0.75rem;
+    border-radius: var(--radius-md);
   }
 
   .card {
-    padding: 16px;
+    padding: 20px;
   }
 }
 

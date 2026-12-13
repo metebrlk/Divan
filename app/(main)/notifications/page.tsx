@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Bell, Check, CheckCheck, Mail, Trash2 } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
+import PageHero from '@/app/components/ui/PageHero';
 import { api, errorMessage } from '@/app/lib/client/api';
 import { useCurrentUser } from '@/app/lib/client/user';
 import { relativeTime } from '@/app/lib/client/format';
@@ -99,13 +100,27 @@ export default function NotificationsPage() {
   return (
     <>
       <TopBar title="Bildirimler" />
-      <div className="page-container" style={{ maxWidth: 820 }}>
-        <div className="page-header">
-          <div>
-            <h1>Bildirimler</h1>
-            <p>Görev, toplantı ve ekip hareketleri.</p>
-          </div>
+      <PageHero
+        title="Bildirimler"
+        subtitle="Görev, toplantı ve ekip hareketleri."
+        actions={
+          <>
+            <button className="btn btn-secondary" onClick={markAll} disabled={unread === 0}>
+              <CheckCheck size={16} /> Tümünü okundu say
+            </button>
+            <button className="btn btn-secondary" onClick={clearRead}>
+              <Trash2 size={16} /> Okunanları sil
+            </button>
+          </>
+        }
+        overlap
+      >
+        <div className="hero-tabs" role="tablist" aria-label="Bildirim süzgeci">
+          <button role="tab" aria-selected={filter === 'all'} onClick={() => setFilter('all')}>Tümü</button>
+          <button role="tab" aria-selected={filter === 'unread'} onClick={() => setFilter('unread')}>Okunmamış ({unread})</button>
         </div>
+      </PageHero>
+      <div className={`page-container ${styles.page}`}>
         {invites.length > 0 && (
           <section className={styles.invites}>
             <h3><Mail size={16} /> Bekleyen davetler</h3>
@@ -124,21 +139,6 @@ export default function NotificationsPage() {
             ))}
           </section>
         )}
-
-        <div className={styles.toolbar}>
-          <div className={styles.tabs} role="tablist">
-            <button role="tab" aria-selected={filter === 'all'} className={filter === 'all' ? styles.active : ''} onClick={() => setFilter('all')}>Tümü</button>
-            <button role="tab" aria-selected={filter === 'unread'} className={filter === 'unread' ? styles.active : ''} onClick={() => setFilter('unread')}>Okunmamış ({unread})</button>
-          </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn btn-secondary btn-sm" onClick={markAll} disabled={unread === 0}>
-              <CheckCheck size={14} /> Tümünü okundu say
-            </button>
-            <button className="btn btn-ghost btn-sm" onClick={clearRead}>
-              <Trash2 size={14} /> Okunanları sil
-            </button>
-          </div>
-        </div>
 
         {items === null ? (
           <p className="text-secondary">Yükleniyor…</p>

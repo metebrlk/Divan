@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Copy, Globe, Lock, LogOut, MessageSquare, Pencil, Plus, Settings, Shield, Trash2, UserMinus, Users } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
+import PageHero from '@/app/components/ui/PageHero';
 import Modal from '@/app/components/ui/Modal';
 import Avatar from '@/app/components/ui/Avatar';
 import { useConfirm } from '@/app/components/ui/ConfirmDialog';
@@ -13,13 +14,15 @@ import CreateProjectModal from '@/app/components/projects/CreateProjectModal';
 import InviteModal from '@/app/components/teams/InviteModal';
 import RoleEditorModal from '@/app/components/teams/RoleEditorModal';
 import { api, errorMessage } from '@/app/lib/client/api';
-import { avatarColor, formatDate } from '@/app/lib/client/format';
+import { formatDate } from '@/app/lib/client/format';
 import { useCurrentUser } from '@/app/lib/client/user';
 import { can, type ProjectListItem, type RoleInfo, type TeamDetail } from '@/app/lib/client/types';
 import { canAssignRole, canManageRole, ROLE } from '@/app/lib/roles';
 import styles from './team-detail.module.css';
 
 type Tab = 'projects' | 'members' | 'roles';
+
+const TILES = ['var(--deep-cobalt)', 'var(--deep-turquoise)', 'var(--deep-bole)', 'var(--deep-saffron)'];
 
 export default function TeamDetailPage() {
   const { teamId } = useParams<{ teamId: string }>();
@@ -159,56 +162,49 @@ export default function TeamDetailPage() {
   return (
     <>
       <TopBar breadcrumb="Ekiplerim" title={team.name} />
-      <div className="page-container">
-        <div className={styles.banner}>
-          <div className={styles.bannerLeft}>
-            <div className={styles.teamIcon} style={{ background: avatarColor(team.id) }}>
-              {team.name.charAt(0).toLocaleUpperCase('tr-TR')}
-            </div>
-            <div className={styles.bannerInfo}>
-              <div className={styles.bannerTitleRow}>
-                <h2>{team.name}</h2>
-                <span className="badge badge-neutral">{team.access.role_name}</span>
-              </div>
-              {team.description && <p className={styles.bannerDesc}>{team.description}</p>}
-              <div className={styles.bannerStats}>
-                <span><Users size={14} /> {team.members.length} üye</span>
-                <span>•</span>
-                <span>{projects.length} proje</span>
-                {team.team_code && can(team.access, 'project.update') && (
-                  <>
-                    <span>•</span>
-                    <button
-                      className={styles.codeChip}
-                      title="Bu kodu başka bir ekibin projesine misafir ekip olarak katılmak için kullanabilirsiniz"
-                      onClick={() => { navigator.clipboard.writeText(team.team_code!); toast.success('Ekip kodu kopyalandı'); }}
-                    >
-                      Ekip kodu: <strong>{team.team_code}</strong> <Copy size={12} />
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className={styles.bannerActions}>
+      <PageHero
+        above={
+          <span className={styles.teamIcon} style={{ background: TILES[team.id % TILES.length] }}>
+            {team.name.charAt(0).toLocaleUpperCase('tr-TR')}
+          </span>
+        }
+        title={team.name}
+        subtitle={team.description || undefined}
+        actions={
+          <>
             {can(team.access, 'member.invite') && (
-              <button className="btn btn-primary btn-sm" onClick={() => setModal('invite')}><Plus size={16} /> Davet et</button>
+              <button className="btn btn-primary" onClick={() => setModal('invite')}><Plus size={16} /> Davet et</button>
             )}
             {can(team.access, 'team.update') && (
-              <button className="btn btn-ghost btn-icon" title="Ekip ayarları"
+              <button className="btn btn-secondary" title="Ekip ayarları"
                 onClick={() => { setSettings({ name: team.name, description: team.description ?? '' }); setModal('settings'); }}>
-                <Settings size={18} />
+                <Settings size={16} /> Ekip ayarları
               </button>
             )}
-          </div>
+          </>
+        }
+      >
+        <div className={styles.heroFacts}>
+          <span>{team.access.role_name}</span>
+          <span><Users size={14} /> {team.members.length} üye</span>
+          <span>{projects.length} proje</span>
+          {team.team_code && can(team.access, 'project.update') && (
+            <button
+              className={styles.codeChip}
+              title="Bu kodu başka bir ekibin projesine misafir ekip olarak katılmak için kullanabilirsiniz"
+              onClick={() => { navigator.clipboard.writeText(team.team_code!); toast.success('Ekip kodu kopyalandı'); }}
+            >
+              Ekip kodu: <strong>{team.team_code}</strong> <Copy size={12} />
+            </button>
+          )}
         </div>
-
-        <div className="tabs">
+        <div className="hero-tabs" role="tablist" aria-label="Ekip bölümleri">
           {tabs.map((t) => (
-            <button key={t.key} className={`tab ${tab === t.key ? 'tab-active' : ''}`} onClick={() => setTab(t.key)}>{t.label}</button>
+            <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}>{t.label}</button>
           ))}
         </div>
-
+      </PageHero>
+      <div className="page-container">
         {tab === 'projects' && (
           <div className={styles.projectsTab}>
             <div className={styles.tabHeader}>

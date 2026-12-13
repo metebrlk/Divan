@@ -21,10 +21,10 @@ import type { Task } from '@/app/lib/client/types';
 import styles from './kanban.module.css';
 
 export const COLUMNS = [
-  { status: 'todo', name: 'Yapılacak', color: '#6b7a80' },
-  { status: 'in_progress', name: 'Devam Ediyor', color: '#3d63a8' },
-  { status: 'review', name: 'İncelemede', color: '#b7791f' },
-  { status: 'done', name: 'Tamamlandı', color: '#3f8a64' },
+  { status: 'todo', name: 'Yapılacak', color: 'var(--deep-slate)' },
+  { status: 'in_progress', name: 'Devam Ediyor', color: 'var(--deep-cobalt)' },
+  { status: 'review', name: 'İncelemede', color: 'var(--deep-saffron)' },
+  { status: 'done', name: 'Tamamlandı', color: 'var(--deep-turquoise)' },
 ] as const;
 
 interface BoardProps {
@@ -100,17 +100,16 @@ function Column({
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
-    <div ref={setNodeRef} className={`${styles.column} ${isOver ? styles.columnDrop : ''}`}>
+    <div ref={setNodeRef} className={`${styles.column} ${isOver ? styles.columnDrop : ''}`} style={{ '--lane': color } as React.CSSProperties}>
       <div className={styles.columnHeader}>
-        <div className={styles.columnTitleRow}>
-          <div className={styles.columnDot} style={{ background: color }} />
-          <h3 className={styles.columnTitle}>{name}</h3>
-          <span className={styles.columnCount}>{count}</span>
-        </div>
-        {canAdd && (
+        <span className={styles.columnCount}>{count}</span>
+        <h3 className={styles.columnTitle}>{name}</h3>
+        {canAdd ? (
           <button className={styles.columnAddBtn} onClick={() => onAdd(id)} aria-label={`${name} sütununa görev ekle`}>
-            <Plus size={16} />
+            <Plus size={18} />
           </button>
+        ) : (
+          <span className={styles.columnAddBtn} aria-hidden />
         )}
       </div>
       <div className={styles.columnTasks}>
@@ -163,21 +162,20 @@ export function TaskCard({
 }) {
   const overdue = isOverdue(task);
   return (
-    <div className={`${styles.taskCard} ${dragging ? styles.taskCardDragging : ''} ${isStatic ? styles.taskCardStatic : ''}`}>
+    <div className={`${styles.taskCard} ${styles['pr_' + (task.priority ?? 'medium')]} ${dragging ? styles.taskCardDragging : ''} ${isStatic ? styles.taskCardStatic : ''}`}>
       {task.labels.length > 0 && (
         <div className={styles.taskLabels}>
           {task.labels.map(({ label }) => (
-            <span key={label.id} className={styles.taskLabel} style={{ background: `${label.color ?? '#b8901f'}22`, color: label.color ?? '#b8901f' }}>
+            <span key={label.id} className={styles.taskLabel} style={{ background: label.color ?? '#b8901f' }}>
               {label.name}
             </span>
           ))}
         </div>
       )}
-      <div className={styles.taskId}>#{task.id}</div>
       <h4 className={styles.taskTitle}>{task.title}</h4>
       <div className={styles.taskFooter}>
         <div className={styles.taskFooterLeft}>
-          <span className={`priority-dot priority-${task.priority ?? 'medium'}`} title={PRIORITY_LABELS[task.priority ?? 'medium']} />
+          <span className={styles.taskPriority}>{PRIORITY_LABELS[task.priority ?? 'medium']}</span>
           {task.due_date && (
             <span className={`${styles.taskDue} ${overdue ? styles.taskDueOverdue : ''}`}>{formatDate(task.due_date)}</span>
           )}

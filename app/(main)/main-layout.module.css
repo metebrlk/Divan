@@ -1,25 +1,14 @@
 .layout {
-  display: flex;
   min-height: 100dvh;
 }
 
 .main {
-  flex: 1;
   min-width: 0;
-  height: 100dvh;
-  overflow-y: auto;
-  margin-left: var(--sidebar-width);
-  transition: margin-left var(--transition-slow);
+  min-height: 100dvh;
 }
 
-.collapsed .main {
-  margin-left: var(--sidebar-collapsed);
-}
-
-@media (max-width: 768px) {
-  .main,
-  .collapsed .main {
-    margin-left: 0;
+@media (max-width: 960px) {
+  .main {
     padding-bottom: calc(64px + env(safe-area-inset-bottom));
   }
 }

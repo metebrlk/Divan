@@ -6,10 +6,10 @@ import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { FolderKanban, Plus, Users } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
+import PageHero from '@/app/components/ui/PageHero';
 import Modal from '@/app/components/ui/Modal';
 import Avatar from '@/app/components/ui/Avatar';
 import { api, errorMessage } from '@/app/lib/client/api';
-import { avatarColor } from '@/app/lib/client/format';
 import styles from './teams.module.css';
 
 interface TeamListItem {
@@ -20,6 +20,8 @@ interface TeamListItem {
   members: { user: { id: number; name: string }; role: { id: number; name: string } }[];
   _count: { projects: number };
 }
+
+const TILES = ['var(--deep-cobalt)', 'var(--deep-turquoise)', 'var(--deep-bole)', 'var(--deep-saffron)'];
 
 export default function TeamsPage() {
   const router = useRouter();
@@ -57,17 +59,13 @@ export default function TeamsPage() {
   return (
     <>
       <TopBar title="Ekiplerim" />
+      <PageHero
+        title="Ekiplerim"
+        subtitle="Üyesi olduğun ekipler. Projeler ekiplerin içinde oluşturulur."
+        actions={<button className="btn btn-primary" onClick={() => setShowCreate(true)}><Plus size={18} /> Yeni ekip</button>}
+        overlap={!!teams && teams.length > 0}
+      />
       <div className="page-container">
-        <div className="page-header">
-          <div>
-            <h1>Ekiplerim</h1>
-            <p>Üyesi olduğun ekipler. Projeler ekiplerin içinde oluşturulur.</p>
-          </div>
-          <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
-            <Plus size={18} /> Yeni ekip
-          </button>
-        </div>
-
         {teams && teams.length === 0 && (
           <div className="empty-state">
             <div className="empty-state-icon"><Users size={32} /></div>
@@ -79,33 +77,32 @@ export default function TeamsPage() {
 
         <div className={styles.teamsGrid}>
           {(teams ?? []).map((team) => (
-            <Link key={team.id} href={`/teams/${team.id}`} className={`${styles.teamCard} animate-slide-up`}>
-              <div className={styles.cardHeader}>
-                <div className={styles.teamIcon} style={{ background: avatarColor(team.id) }}>
-                  {team.name.charAt(0).toLocaleUpperCase('tr-TR')}
-                </div>
-                <span className="badge badge-neutral">
-                  {team.members.find((m) => m.role.id === team.my_role_id)?.role.name ?? ''}
-                </span>
+            <Link key={team.id} href={`/teams/${team.id}`} className={styles.teamCard} style={{ ['--tile' as string]: TILES[team.id % TILES.length] }}>
+              <div className={styles.cardBand} />
+              <div className={styles.teamIcon}>
+                {team.name.charAt(0).toLocaleUpperCase('tr-TR')}
               </div>
               <h3 className={styles.teamName}>{team.name}</h3>
+              <span className={styles.teamRole}>
+                {team.members.find((m) => m.role.id === team.my_role_id)?.role.name ?? ''}
+              </span>
               <p className={styles.teamDesc}>{team.description || 'Açıklama eklenmemiş.'}</p>
-              <div className={styles.cardFooter}>
-                <div className={styles.memberAvatars}>
-                  {team.members.slice(0, 4).map((m) => (
-                    <span key={m.user.id} style={{ marginRight: -8 }}>
-                      <Avatar user={m.user} size={28} />
-                    </span>
-                  ))}
-                  {team.members.length > 4 && (
-                    <div className={`${styles.memberAvatar} ${styles.memberMore}`}>+{team.members.length - 4}</div>
-                  )}
-                </div>
-                <div className={styles.cardStats}>
-                  <span className={styles.cardStat} title="Üye"><Users size={14} /> {team.members.length}</span>
-                  <span className={styles.cardStat} title="Proje"><FolderKanban size={14} /> {team._count.projects}</span>
-                </div>
+              <div className={styles.memberAvatars}>
+                {team.members.slice(0, 5).map((m) => (
+                  <Avatar key={m.user.id} user={m.user} size={32} />
+                ))}
+                {team.members.length > 5 && <span className={styles.memberMore}>+{team.members.length - 5}</span>}
               </div>
+              <dl className={styles.cardStats}>
+                <div>
+                  <dt><Users size={14} /> Üye</dt>
+                  <dd>{team.members.length}</dd>
+                </div>
+                <div>
+                  <dt><FolderKanban size={14} /> Proje</dt>
+                  <dd>{team._count.projects}</dd>
+                </div>
+              </dl>
             </Link>
           ))}
         </div>

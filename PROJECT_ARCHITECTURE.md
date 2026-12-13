@@ -11,7 +11,7 @@ Bu belge, projede çalışacak kişi ve yapay zekâ ajanları için kısa bir yo
 - Barındırma: Vercel + Neon. Uzun süre açık kalan bağlantı (WebSocket) ve arka plan işi yok.
 
 ## Klasörler
-- `app/(main)/` oturum gerektiren sayfalar; ortak `layout.tsx` (Sidebar, MobileNav, UserProvider).
+- `app/(main)/` oturum gerektiren sayfalar; ortak `layout.tsx` (MobileNav, UserProvider; üst menü her sayfadaki `TopBar`).
 - `app/api/` REST uç noktaları. Her route `authed()` ya da `publicRoute()` ile sarılır (`app/lib/server/api.ts`).
 - `app/lib/server/` yalnızca sunucu: `access.ts` (yetki), `auth.ts` (JWT çerez), `notify.ts`, `demo.ts`, `crypto.ts`…
 - `app/lib/client/` yalnızca istemci: `api.ts` (fetch + Türkçe hata), `user.tsx` (oturum bağlamı), `format.ts`, `types.ts`.
@@ -27,8 +27,9 @@ Bu belge, projede çalışacak kişi ve yapay zekâ ajanları için kısa bir yo
 6. Yeni özellik için test: yetki kuralları `tests/e2e/api.spec.ts`, saf fonksiyonlar `tests/unit`.
 
 ## Tasarım dili
-- Kenar çubuğu iki temada da koyu "kurul yeşili" (`--rail-bg`), çalışma alanı taş grisi (`--bg-primary`), kartlar beyaz (`--bg-secondary`).
-- Logodaki bal altını (`--honey`) yalnızca marka, seçili durum ve odak halkası için. Ana düğme mürekkep rengi (`--ink-button`); gradyan, parıltı ve hover'da zıplama yok.
-- Yazı tipi tek aile: Schibsted Grotesk. Başlık ölçeği 1.25 oranlı; BÜYÜK HARF etiket ve emoji ikon kullanılmaz (lucide).
-- Köşeler: kontrol 6px, kart 10px, modal 14px. Gölge yalnızca menü/modal gibi üstte duran katmanlarda.
-- Her liste sayfası `page-header` içinde `h1` + kısa açıklama ile başlar; ızgaralar eşit kolonlu (simetri).
+- Fikir: İznik çinisi ve divan. Üstte kobalt bant (`--band-bg`, `--band-deep`) ve altında 3px altın çizgi (`--honey`); çalışma alanı taş grisi (`--bg-primary`), kartlar beyaz.
+- Renkler İznik paletinden: `--cobalt`, `--turquoise`, `--saffron`, `--bole`, `--slate`. Üstünde beyaz yazı olan dolu yüzeylerde iki temada da koyu kalan `--deep-*` sürümleri kullanılır (kanban şeritleri, proje/ekip karoları, görev başlığı).
+- Yazı: başlıklar Newsreader serif (`--font-display`), gövde Schibsted Grotesk. BÜYÜK HARF etiket ve emoji ikon yok (lucide).
+- Yerleşim simetrik: üst menüde 3 bağlantı, ortada logo, 3 bağlantı; sayfalar `PageHero` bandıyla ortalanmış serif başlıkla açılır, içerik `overlap` ile bandın üstüne biner. Izgaralar sabit genişlikli kolonlarla ortalanır.
+- Bant üstündeki sekmeler global `.hero-tabs` (aria-selected ile). Çini deseni `public/brand/pattern.svg`, düşük opaklıkla.
+- Düğmeler hap biçiminde; birincil kobalt, bant üstünde altın.

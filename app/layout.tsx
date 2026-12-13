@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Schibsted_Grotesk } from 'next/font/google';
+import { Newsreader, Schibsted_Grotesk } from 'next/font/google';
 import Script from 'next/script';
 import ToastProvider from './providers/ToastProvider';
 import ServiceWorker from './providers/ServiceWorker';
@@ -7,6 +7,7 @@ import './globals.css';
 import './components.css';
 
 const sans = Schibsted_Grotesk({ subsets: ['latin', 'latin-ext'], variable: '--font-sans', display: 'swap' });
+const serif = Newsreader({ subsets: ['latin', 'latin-ext'], variable: '--font-serif', display: 'swap', axes: ['opsz'] });
 
 export const metadata: Metadata = {
   title: { default: 'Divan', template: '%s · Divan' },
@@ -18,8 +19,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#17221d' },
-    { media: '(prefers-color-scheme: dark)', color: '#0b0f0d' },
+    { media: '(prefers-color-scheme: light)', color: '#1c3a8a' },
+    { media: '(prefers-color-scheme: dark)', color: '#10204f' },
   ],
   width: 'device-width',
   initialScale: 1,
@@ -28,7 +29,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="tr" className={sans.variable} suppressHydrationWarning>
+    <html lang="tr" className={`${sans.variable} ${serif.variable}`} suppressHydrationWarning>
       <head>
         <Script id="theme-script" strategy="beforeInteractive">
           {`try{var t=localStorage.getItem('app_theme');if(t)document.documentElement.setAttribute('data-theme',t);var f=localStorage.getItem('app_fontsize');if(f)document.documentElement.style.fontSize=f;}catch(e){}`}

@@ -1,54 +1,51 @@
 /* Divan — Ana sayfa */
 
-.greeting {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 32px;
-  margin-bottom: 32px;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--border-default);
-}
-
-.greeting h1 {
-  margin-bottom: 4px;
-}
-
-.greeting p {
-  color: var(--text-secondary);
-  font-size: 0.9375rem;
-}
-
-/* Sayılar: kart yerine tek satırlık bir defter, dikey çizgilerle ayrılmış */
+/* Bandın altına taşan, dört eşit hücreli sayaç şeridi */
 .stats {
+  position: relative;
+  z-index: 2;
   display: grid;
-  grid-template-columns: repeat(4, 112px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 880px;
+  margin: -96px auto 48px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-top: 4px solid var(--honey);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
 }
 
 .stat {
   display: flex;
-  flex-direction: column-reverse;
-  gap: 4px;
-  padding: 0 0 0 16px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 12px 20px;
+  text-align: center;
+}
+
+.stat + .stat {
   border-left: 1px solid var(--border-default);
 }
 
 .stat dd {
-  font-variant-numeric: tabular-nums;
-  font-size: 2.441rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 3.052rem;
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: -0.03em;
+  color: var(--cobalt);
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .stat dt {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--text-secondary);
-  white-space: nowrap;
 }
 
 .statAlert dd {
-  color: var(--accent-danger);
+  color: var(--bole);
 }
 
 .grid {
@@ -77,26 +74,32 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 56px;
-  padding: 0 20px;
+  min-height: 64px;
+  padding: 0 24px;
   border-bottom: 1px solid var(--border-default);
 }
 
-.cardHeader h3 {
+.cardHeader h2 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  gap: 10px;
+  font-size: 1.375rem;
 }
 
 .count {
+  font-family: var(--font-sans), sans-serif;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
+  min-width: 24px;
+  height: 24px;
   padding: 0 8px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
+  border-radius: 12px;
+  background: var(--deep-cobalt);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0;
 }
 
 .list {
@@ -108,8 +111,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 64px;
-  padding: 12px 20px;
+  min-height: 68px;
+  padding: 12px 24px 12px 20px;
   border-bottom: 1px solid var(--border-default);
   transition: background var(--transition-fast);
   color: inherit;
@@ -275,28 +278,39 @@
   }
 }
 
-@media (max-width: 1100px) {
-  .greeting {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
-
-  .stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 768px) {
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 20px;
+    margin-top: -56px;
+    margin-bottom: 32px;
+  }
+
+  .stat:nth-child(3) {
+    border-left: 0;
+  }
+
+  .stat:nth-child(n + 3) {
+    border-top: 1px solid var(--border-default);
   }
 
   .stat dd {
-    font-size: 1.953rem;
+    font-size: 2.441rem;
   }
 
   .notes {
     grid-template-columns: 1fr;
   }
 }
+
+.priorityBar {
+  align-self: stretch;
+  width: 4px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  background: var(--slate);
+}
+
+.p_low { background: var(--slate); }
+.p_medium { background: var(--cobalt); }
+.p_high { background: var(--saffron); }
+.p_urgent { background: var(--bole); }

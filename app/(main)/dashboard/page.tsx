@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { Calendar, CheckCircle2, ListTodo, Pin, Plus, StickyNote, Trash2 } from 'lucide-react';
+import { CheckCircle2, Pin, Plus, Trash2 } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
+import PageHero from '@/app/components/ui/PageHero';
 import Modal from '@/app/components/ui/Modal';
 import { useConfirm } from '@/app/components/ui/ConfirmDialog';
 import { api, errorMessage } from '@/app/lib/client/api';
@@ -79,29 +80,28 @@ export default function DashboardPage() {
   return (
     <>
       <TopBar title="Ana sayfa" />
+      <PageHero
+        overlap
+        title={`${greeting()}${user ? `, ${user.name.split(' ')[0]}` : ''}`}
+        subtitle={overdue.length > 0 ? `${overdue.length} görevin süresi geçti, önce onlara bakmak isteyebilirsin.` : 'Bugün için geciken bir işin yok.'}
+      />
       <div className="page-container">
-        <header className={styles.greeting}>
-          <div>
-            <h1>{greeting()}{user ? `, ${user.name.split(' ')[0]}` : ''}</h1>
-            <p>{overdue.length > 0 ? `${overdue.length} görevin süresi geçti, önce onlara bakmak isteyebilirsin.` : 'Bugün için geciken bir işin yok.'}</p>
-          </div>
-          <dl className={styles.stats}>
-            {stats.map((s) => (
-              <div key={s.label} className={`${styles.stat} ${s.alert ? styles.statAlert : ''}`}>
-                <dt>{s.label}</dt>
-                <dd>{tasks ? s.value : '–'}</dd>
-              </div>
-            ))}
-          </dl>
-        </header>
+        <dl className={styles.stats}>
+          {stats.map((s) => (
+            <div key={s.label} className={`${styles.stat} ${s.alert ? styles.statAlert : ''}`}>
+              <dd>{tasks ? s.value : '–'}</dd>
+              <dt>{s.label}</dt>
+            </div>
+          ))}
+        </dl>
 
         <div className={styles.grid}>
           <div className={styles.column}>
             <section className={styles.card}>
               <div className={styles.cardHeader}>
-                <h3>
-                  <ListTodo size={16} /> Görevlerim <span className={styles.count}>{shownTasks.length}</span>
-                </h3>
+                <h2>
+                  Görevlerim <span className={styles.count}>{shownTasks.length}</span>
+                </h2>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <label className="text-xs text-secondary" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                     <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Bitenler
@@ -122,10 +122,7 @@ export default function DashboardPage() {
                 )}
                 {shownTasks.map((t) => (
                   <Link key={t.id} href={`/projects/${t.project_id}?taskId=${t.id}`} className={styles.row}>
-                    <span
-                      className={`priority-dot priority-${t.priority ?? 'medium'}`}
-                      title={PRIORITY_LABELS[t.priority ?? 'medium']}
-                    />
+                    <span className={`${styles.priorityBar} ${styles['p_' + (t.priority ?? 'medium')]}`} title={PRIORITY_LABELS[t.priority ?? 'medium']} />
                     <div className={styles.rowMain}>
                       <div className={styles.rowTitle} style={t.status === 'done' ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>
                         {t.title}
@@ -145,9 +142,7 @@ export default function DashboardPage() {
           <div className={styles.column}>
             <section className={styles.card}>
               <div className={styles.cardHeader}>
-                <h3>
-                  <Calendar size={16} /> Yaklaşan toplantılar
-                </h3>
+                <h2>Yaklaşan toplantılar</h2>
                 <Link href="/meetings" className="text-xs text-accent">Tümü</Link>
               </div>
               {upcoming.length === 0 ? (
@@ -248,9 +243,9 @@ function NotesCard({
   return (
     <section className={styles.card}>
       <div className={styles.cardHeader}>
-        <h3>
-          <StickyNote size={16} /> Notlarım <span className={styles.count}>{notes.length}</span>
-        </h3>
+        <h2>
+          Notlarım <span className={styles.count}>{notes.length}</span>
+        </h2>
         <button className="btn btn-secondary btn-sm" onClick={() => setEditing({ title: '', content: '', color: null })}>
           <Plus size={14} /> Not
         </button>

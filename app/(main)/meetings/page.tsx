@@ -4,8 +4,9 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { Calendar, Clock, FolderKanban, MessageSquare, NotebookPen, Pencil, Plus, Sparkles, Trash2, Users, X } from 'lucide-react';
+import { Calendar, FolderKanban, MessageSquare, NotebookPen, Pencil, Plus, Sparkles, Trash2, Users, X } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
+import PageHero from '@/app/components/ui/PageHero';
 import Modal from '@/app/components/ui/Modal';
 import Avatar from '@/app/components/ui/Avatar';
 import { useConfirm } from '@/app/components/ui/ConfirmDialog';
@@ -62,24 +63,20 @@ function MeetingsView() {
   return (
     <>
       <TopBar title="Toplantılar" />
-      <div className="page-container">
-        <div className="page-header">
-          <div>
-            <h1>Toplantılar</h1>
-            <p>Davet edildiğin ve düzenlediğin toplantılar.</p>
-          </div>
-          {(creatableTeams.length > 0 || creatableProjects.length > 0) && (
-            <button className="btn btn-primary" onClick={() => setCreating(true)}>
-              <Plus size={18} /> Toplantı planla
-            </button>
+      <PageHero
+        title="Toplantılar"
+        subtitle="Davet edildiğin ve düzenlediğin toplantılar."
+        actions={(creatableTeams.length > 0 || creatableProjects.length > 0) && (
+            <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={18} /> Toplantı planla</button>
           )}
+        overlap={list.length > 0}
+      >
+        <div className="hero-tabs" role="tablist" aria-label="Toplantı zamanı">
+          <button role="tab" aria-selected={tab === 'upcoming'} onClick={() => setTab('upcoming')}>Yaklaşan</button>
+          <button role="tab" aria-selected={tab === 'past'} onClick={() => setTab('past')}>Geçmiş</button>
         </div>
-
-        <div className={`${styles.tabs} ${styles.tabsRow}`} role="tablist">
-          <button role="tab" aria-selected={tab === 'upcoming'} className={tab === 'upcoming' ? styles.active : ''} onClick={() => setTab('upcoming')}>Yaklaşan</button>
-          <button role="tab" aria-selected={tab === 'past'} className={tab === 'past' ? styles.active : ''} onClick={() => setTab('past')}>Geçmiş</button>
-        </div>
-
+      </PageHero>
+      <div className="page-container">
         {meetings === null ? (
           <p className="text-secondary">Yükleniyor…</p>
         ) : list.length === 0 ? (
@@ -94,24 +91,21 @@ function MeetingsView() {
               const d = new Date(m.date);
               return (
                 <button key={m.id} className={styles.card} onClick={() => open(m.id)}>
-                  <div className={styles.cardTop}>
-                    <div className={styles.dateBox}>
-                      <strong>{d.getDate()}</strong>
-                      {d.toLocaleDateString('tr-TR', { month: 'short' })}
-                    </div>
-                    <div>
-                      <div className={styles.title}>{m.title}</div>
-                      <div className={styles.meta}>
-                        <span><Clock size={12} /> {formatTime(m.date)}</span>
-                        <span><Users size={12} /> {m.participants.length}</span>
-                        {m._count.comments > 0 && <span><MessageSquare size={12} /> {m._count.comments}</span>}
-                      </div>
-                    </div>
+                  <div className={styles.dateBox}>
+                    <span>{d.toLocaleDateString('tr-TR', { weekday: 'long' })}</span>
+                    <strong>{d.getDate()}</strong>
+                    <span>{d.toLocaleDateString('tr-TR', { month: 'long' })}</span>
+                    <em>{formatTime(m.date)}</em>
                   </div>
-                  {m.description && <div className={styles.desc}>{m.description}</div>}
-                  <div className={styles.meta}>
-                    {m.project && <span><FolderKanban size={12} /> {m.project.name}</span>}
-                    <span>Düzenleyen: {m.creator.name}</span>
+                  <div className={styles.cardMain}>
+                    <div className={styles.title}>{m.title}</div>
+                    {m.description && <div className={styles.desc}>{m.description}</div>}
+                    <div className={styles.meta}>
+                      {m.project && <span><FolderKanban size={13} /> {m.project.name}</span>}
+                      <span><Users size={13} /> {m.participants.length} katılımcı</span>
+                      {m._count.comments > 0 && <span><MessageSquare size={13} /> {m._count.comments}</span>}
+                    </div>
+                    <div className={styles.organizer}>Düzenleyen: {m.creator.name}</div>
                   </div>
                 </button>
               );

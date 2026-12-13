@@ -86,5 +86,6 @@ export async function syncDeadlineNotifications(userId: number) {
     })
     .filter((n): n is NonNullable<typeof n> => n !== null);
 
-  if (toCreate.length > 0) await prisma.notification.createMany({ data: toCreate });
+  // Kısmi benzersiz indeks (notifications_deadline_once) eşzamanlı isteklerde ikinci kaydı engeller.
+  if (toCreate.length > 0) await prisma.notification.createMany({ data: toCreate, skipDuplicates: true });
 }

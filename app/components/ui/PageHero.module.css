@@ -1,0 +1,112 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  background: var(--band-deep);
+  color: var(--band-text);
+  padding: 56px var(--gutter) 64px;
+  text-align: center;
+}
+
+/* Çini yıldızı deseni: kenarlarda belirgin, ortada sönük, başlık okunur kalır */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/brand/pattern.svg');
+  background-size: 56px 56px;
+  background-position: center;
+  opacity: 0.22;
+  -webkit-mask-image: radial-gradient(ellipse 55% 90% at 50% 50%, transparent 35%, #000 100%);
+  mask-image: radial-gradient(ellipse 55% 90% at 50% 50%, transparent 35%, #000 100%);
+  z-index: -1;
+}
+
+.overlap {
+  padding-bottom: 136px;
+}
+
+.inner {
+  max-width: 880px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.above {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  font-size: 0.875rem;
+  color: var(--band-text-muted);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 4.2vw, 3.5rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  color: var(--band-text);
+  text-wrap: balance;
+}
+
+.subtitle {
+  margin-top: 12px;
+  max-width: 60ch;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--band-text-muted);
+  text-wrap: balance;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+/* Bant üzerindeki düğmeler */
+.actions :global(.btn-primary) {
+  background: var(--honey);
+  color: #1a1405;
+}
+
+.actions :global(.btn-primary:hover:not(:disabled)) {
+  background: #e3bb4c;
+}
+
+.actions :global(.btn-secondary) {
+  background: transparent;
+  color: var(--band-text);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.actions :global(.btn-secondary:hover:not(:disabled)) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.6);
+  color: var(--band-text);
+}
+
+@media (max-width: 960px) {
+  .hero {
+    padding: 36px 20px 40px;
+  }
+
+  .overlap {
+    padding-bottom: 88px;
+  }
+
+  .subtitle {
+    font-size: 0.9375rem;
+  }
+
+  .actions {
+    margin-top: 20px;
+  }
+}

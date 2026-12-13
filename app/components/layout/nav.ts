@@ -8,3 +8,7 @@ export const NAV_ITEMS = [
   { href: '/messages', icon: MessageSquare, label: 'Mesajlar', short: 'Mesajlar' },
   { href: '/notifications', icon: Bell, label: 'Bildirimler', short: 'Bildirim' },
 ];
+
+/** Üst çubukta logonun iki yanına simetrik olarak dağılan bağlantılar. */
+export const NAV_LEFT = NAV_ITEMS.slice(0, 3);
+export const NAV_RIGHT = NAV_ITEMS.slice(3);

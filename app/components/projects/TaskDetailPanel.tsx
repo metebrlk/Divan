@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { AlignLeft, Calendar, CheckSquare, Clock, ExternalLink, Link2, MessageSquare, Plus, Tag, Trash2, User, Users, X } from 'lucide-react';
+import { AlignLeft, Calendar, CheckSquare, ChevronDown, Clock, ExternalLink, Link2, MessageSquare, Plus, Tag, Trash2, User, Users, X } from 'lucide-react';
 import Avatar from '@/app/components/ui/Avatar';
 import { api, errorMessage } from '@/app/lib/client/api';
 import { formatDate, fromLocalInput, relativeTime, STATUS_LABELS, PRIORITY_LABELS, toLocalInput } from '@/app/lib/client/format';
@@ -50,6 +50,8 @@ export default function TaskDetailPanel(props: Props) {
   const [link, setLink] = useState('');
   const [comment, setComment] = useState('');
   const [subtaskTitle, setSubtaskTitle] = useState('');
+  const [subtasksOpen, setSubtasksOpen] = useState(true);
+  const subtasksDone = subtasks.filter((s) => s.status === 'done').length;
   const [newLabel, setNewLabel] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -251,8 +253,23 @@ export default function TaskDetailPanel(props: Props) {
               {task.parent_task_id === null && (
                 <section className={styles.detailSection}>
                   <h4>
-                    <CheckSquare size={15} /> Alt görevler
+                    <button
+                      type="button"
+                      className={styles.subtaskToggle}
+                      aria-expanded={subtasksOpen}
+                      aria-controls={`subtasks-${task.id}`}
+                      onClick={() => setSubtasksOpen((o) => !o)}
+                    >
+                      <ChevronDown size={16} className={`${styles.subtaskChevron} ${subtasksOpen ? '' : styles.subtaskChevronClosed}`} />
+                      <CheckSquare size={15} /> Alt görevler
+                      {subtasks.length > 0 && (
+                        <span className={styles.subtaskCount}>
+                          {subtasksDone}/{subtasks.length}
+                        </span>
+                      )}
+                    </button>
                   </h4>
+                  <div id={`subtasks-${task.id}`} hidden={!subtasksOpen}>
                   <div className={styles.subtaskList}>
                     {subtasks.map((sub) => (
                       <div key={sub.id} className={styles.subtaskItem}>
@@ -278,6 +295,7 @@ export default function TaskDetailPanel(props: Props) {
                       </button>
                     </form>
                   )}
+                  </div>
                 </section>
               )}
 

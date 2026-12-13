@@ -1,9 +1,9 @@
 // Divan service worker.
 // Strateji: statik varlıklar (Next.js build çıktısı, ikonlar) önbellekten; sayfalar ağdan,
 // ağ yoksa çevrimdışı sayfası. API yanıtları hiçbir zaman önbelleğe alınmaz (oturuma özel veri).
-const VERSION = 'divan-v1';
+const VERSION = 'divan-v2';
 const OFFLINE_URL = '/offline.html';
-const PRECACHE = [OFFLINE_URL, '/icons/icon-192.png', '/brand/divan-mark.png'];
+const PRECACHE = [OFFLINE_URL, '/icons/divan-192.png', '/brand/divan-mark.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(PRECACHE)));

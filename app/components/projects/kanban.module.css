@@ -68,6 +68,8 @@
   border-radius: var(--radius-lg);
   overflow: hidden;
   min-height: 420px;
+  /* Sütun ekrana sığar; uzun listeler sütunun içinde kayar, başlık yerinde kalır */
+  max-height: calc(100dvh - var(--topbar-height) - 40px);
 }
 
 .columnHeader {
@@ -75,6 +77,7 @@
   grid-template-columns: 40px 1fr 40px;
   align-items: center;
   height: 64px;
+  flex-shrink: 0;
   padding: 0 12px;
   background: var(--lane);
   color: #fff;
@@ -120,10 +123,34 @@ button.columnAddBtn:hover {
 
 .columnTasks {
   flex: 1;
+  min-height: 0;
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--lane) 55%, transparent) transparent;
+}
+
+.columnTasks::-webkit-scrollbar {
+  width: 6px;
+}
+
+.columnTasks::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--lane) 55%, transparent);
+  border: 0;
+  border-radius: var(--radius-full);
+}
+
+.columnTasks::-webkit-scrollbar-thumb:hover {
+  background: var(--lane);
+}
+
+/* Kartlar kayarken sıkışmasın */
+.columnTasks > * {
+  flex-shrink: 0;
 }
 
 .emptyColumn {
@@ -1000,6 +1027,8 @@ input.detailTitle:focus {
   .column {
     min-width: 0;
     min-height: 240px;
+    /* Alttaki mobil menü (64px) de düşülür */
+    max-height: calc(100dvh - var(--topbar-height) - 64px - 32px);
     scroll-snap-align: center;
   }
 

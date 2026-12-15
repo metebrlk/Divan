@@ -6,19 +6,65 @@ import { decryptSecret } from './crypto';
 // Kullanıcı kendi Gemini API anahtarını getirir (Ayarlar). Model ortam değişkeniyle değiştirilebilir.
 export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 
-/** Gemini isteğinin en uzun süresi. Vercel fonksiyonu (maxDuration 60 sn) bundan önce kesilmesin diye kısa tutulur. */
-export const GEMINI_TIMEOUT_MS = 45_000;
+/**
+ * Asıl model yoğunluktan (503) ya da bulunamadığından (404) yanıt vermezse sırayla denenen kararlı modeller.
+ * Yeni çıkan modeller ilk haftalarda sık sık "high demand" 503'ü veriyor.
+ */
+export const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.6-flash,gemini-3.5-flash-lite')
+  .split(',')
+  .map((m) => m.trim())
+  .filter(Boolean);
+
+/** Tüm denemelerin toplam süresi. Vercel fonksiyonu (maxDuration 60 sn) bundan önce kesilmesin diye kısa tutulur. */
+export const GEMINI_BUDGET_MS = 50_000;
+/** Tek bir modelin en uzun süresi; arkadaki modellere de zaman kalsın. */
+const ATTEMPT_TIMEOUT_MS = 25_000;
+
+/** Başka modelle denemeye değer hatalar: yoğunluk, geçici kesinti, model yok. Anahtar ve kota hataları değil. */
+function shouldTryNextModel(message: string): boolean {
+  if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(message)) return false;
+  return /"code":\s*(503|500|404)|UNAVAILABLE|high demand|overloaded|INTERNAL|NOT_FOUND|is not found|abort|timeout|timed out/i.test(message);
+}
 
 /**
- * Tüm Gemini çağrıları için ortak ayar: zaman aşımı ve düşük düşünme seviyesi.
- * Gemini 3 modelleri varsayılan olarak uzun "düşünür"; görev listesi gibi işlerde bu yalnızca bekletir.
+ * Gemini çağrısı: önce GEMINI_MODEL, olmazsa yedek modeller. Gemini 3 modellerinde düşük düşünme seviyesi
+ * (varsayılan yüksek düşünme görev listesi gibi işlerde yalnızca bekletir). Hata olursa geminiError'a uygun hata fırlatır.
  */
-export function geminiConfig(extra: GenerateContentConfig = {}): GenerateContentConfig {
-  return {
-    ...extra,
-    httpOptions: { timeout: GEMINI_TIMEOUT_MS },
-    ...(/^gemini-3/.test(GEMINI_MODEL) && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }),
-  };
+export async function generateText(
+  ai: GoogleGenAI,
+  contents: string,
+  config: GenerateContentConfig = {},
+  tag = 'gemini',
+): Promise<{ text: string; model: string }> {
+  const models = Array.from(new Set([GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS]));
+  const started = Date.now();
+  let lastError: unknown = new Error('boş yanıt');
+  for (const model of models) {
+    const left = GEMINI_BUDGET_MS - (Date.now() - started);
+    if (left < 5_000) break;
+    const t0 = Date.now();
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents,
+        config: {
+          ...config,
+          httpOptions: { timeout: Math.min(ATTEMPT_TIMEOUT_MS, left) },
+          ...(/^gemini-3/.test(model) && !/lite/.test(model) && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }),
+        },
+      });
+      const text = response.text ?? '';
+      console.info(`[${tag}] ${model} ${Date.now() - t0}ms`);
+      if (text.trim()) return { text, model };
+      lastError = new Error('boş yanıt');
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[${tag}] ${model} ${Date.now() - t0}ms sonra hata: ${message.slice(0, 300)}`);
+      if (!shouldTryNextModel(message)) break;
+    }
+  }
+  geminiError(lastError);
 }
 
 export async function geminiFor(userId: number): Promise<GoogleGenAI> {
@@ -38,7 +84,6 @@ export async function geminiFor(userId: number): Promise<GoogleGenAI> {
 export function geminiError(error: unknown): never {
   if (error instanceof HttpError) throw error;
   const message = error instanceof Error ? error.message : String(error);
-  console.error('[gemini]', message);
   if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(message)) {
     throw new HttpError(400, 'Gemini API anahtarınız geçersiz. Ayarlar sayfasından kontrol edin.');
   }
@@ -47,6 +92,9 @@ export function geminiError(error: unknown): never {
   }
   if (/NOT_FOUND|is not found|not supported for generateContent/i.test(message)) {
     throw new HttpError(502, `Yapay zekâ modeli (${GEMINI_MODEL}) bulunamadı. GEMINI_MODEL ayarını kontrol edin.`);
+  }
+  if (/"code":\s*503|UNAVAILABLE|high demand|overloaded/i.test(message)) {
+    throw new HttpError(503, 'Gemini şu an çok yoğun ve yedek modeller de yanıt vermedi. Birkaç dakika sonra tekrar deneyin.');
   }
   if (/RESOURCE_EXHAUSTED|quota|429/i.test(message)) {
     throw new HttpError(429, 'Gemini kota sınırına ulaşıldı. Biraz sonra tekrar deneyin.');

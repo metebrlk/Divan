@@ -2,7 +2,7 @@ import { Type, type Schema } from '@google/genai';
 import { prisma } from '@/app/lib/server/prisma';
 import { authed, badRequest, forbidden, readJson, toId } from '@/app/lib/server/api';
 import { getProjectAccess, requireMeetingAccess } from '@/app/lib/server/access';
-import { GEMINI_MODEL, geminiConfig, geminiError, geminiFor } from '@/app/lib/server/gemini';
+import { generateText, geminiFor } from '@/app/lib/server/gemini';
 import { eligibleUserIds, logActivity } from '@/app/lib/server/projects';
 import { notify } from '@/app/lib/server/notify';
 
@@ -56,14 +56,10 @@ ${sources.join('\n\n').slice(0, 30000)}`;
 
   let tasks: { title?: string; description?: string; assignee_id?: number | null }[] = [];
   try {
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: geminiConfig({ responseMimeType: 'application/json', responseSchema: schema }),
-    });
-    tasks = JSON.parse(response.text || '[]');
+    tasks = JSON.parse((await generateText(ai, prompt, { responseMimeType: 'application/json', responseSchema: schema }, 'meeting-tasks')).text);
   } catch (error) {
-    geminiError(error);
+    if (error instanceof SyntaxError) throw badRequest('Yapay zekâ bozuk bir yanıt verdi. Tekrar deneyin.');
+    throw error;
   }
   tasks = (Array.isArray(tasks) ? tasks : []).filter((t) => typeof t.title === 'string' && t.title.trim()).slice(0, 20);
   if (tasks.length === 0) throw badRequest('Notlarda bir aksiyon maddesi bulunamadı.');

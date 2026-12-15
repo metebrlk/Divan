@@ -20,7 +20,7 @@ interface Status {
 
 type Row = PlannedTask & { keep: boolean };
 
-// Sunucu Gemini'yi 45 sn'de keser; istemci biraz daha bekleyip vazgeçer, sonsuza dek dönmez.
+// Sunucu Gemini denemelerini 50 sn içinde bitirir; istemci biraz daha bekleyip vazgeçer, sonsuza dek dönmez.
 const AI_TIMEOUT_MS = 70_000;
 
 const EXAMPLES = ['Mobil uygulamaya karanlık tema ekle', 'Ürün lansmanı için iki haftalık pazarlama planı', 'Kullanıcı girişine iki adımlı doğrulama getir'];

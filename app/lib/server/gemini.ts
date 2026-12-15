@@ -10,7 +10,7 @@ export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
  * Asıl model yoğunluktan (503) ya da bulunamadığından (404) yanıt vermezse sırayla denenen kararlı modeller.
  * Yeni çıkan modeller ilk haftalarda sık sık "high demand" 503'ü veriyor.
  */
-export const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.6-flash,gemini-3.5-flash-lite')
+export const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite')
   .split(',')
   .map((m) => m.trim())
   .filter(Boolean);
@@ -39,29 +39,40 @@ export async function generateText(
   const models = Array.from(new Set([GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS]));
   const started = Date.now();
   let lastError: unknown = new Error('boş yanıt');
-  for (const model of models) {
-    const left = GEMINI_BUDGET_MS - (Date.now() - started);
-    if (left < 5_000) break;
-    const t0 = Date.now();
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents,
-        config: {
-          ...config,
-          httpOptions: { timeout: Math.min(ATTEMPT_TIMEOUT_MS, left) },
-          ...(/^gemini-3/.test(model) && !/lite/.test(model) && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }),
-        },
-      });
-      const text = response.text ?? '';
-      console.info(`[${tag}] ${model} ${Date.now() - t0}ms`);
-      if (text.trim()) return { text, model };
-      lastError = new Error('boş yanıt');
-    } catch (error) {
-      lastError = error;
-      const message = error instanceof Error ? error.message : String(error);
-      console.error(`[${tag}] ${model} ${Date.now() - t0}ms sonra hata: ${message.slice(0, 300)}`);
-      if (!shouldTryNextModel(message)) break;
+  const missing = new Set<string>(); // 404 veren model sonraki turlarda denenmez
+  // Yoğunluk (503) genelde saniyeler içinde geçiyor: tüm modelleri dolaş, bekle, tekrar dolaş.
+  for (let round = 0; round < 4; round++) {
+    if (round > 0) {
+      const wait = 1500 * 2 ** (round - 1); // 1.5, 3, 6 sn
+      if (GEMINI_BUDGET_MS - (Date.now() - started) < wait + 5_000) break;
+      await new Promise((r) => setTimeout(r, wait));
+    }
+    for (const model of models) {
+      if (missing.has(model)) continue;
+      const left = GEMINI_BUDGET_MS - (Date.now() - started);
+      if (left < 5_000) break;
+      const t0 = Date.now();
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            ...config,
+            httpOptions: { timeout: Math.min(ATTEMPT_TIMEOUT_MS, left) },
+            ...(/^gemini-3/.test(model) && !/lite/.test(model) && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }),
+          },
+        });
+        const text = response.text ?? '';
+        console.info(`[${tag}] ${model} ${Date.now() - t0}ms (tur ${round + 1})`);
+        if (text.trim()) return { text, model };
+        lastError = new Error('boş yanıt');
+      } catch (error) {
+        lastError = error;
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(`[${tag}] ${model} ${Date.now() - t0}ms sonra hata (tur ${round + 1}): ${message.slice(0, 300)}`);
+        if (!shouldTryNextModel(message)) geminiError(error);
+        if (/"code":\s*404|NOT_FOUND|is not found/i.test(message)) missing.add(model);
+      }
     }
   }
   geminiError(lastError);

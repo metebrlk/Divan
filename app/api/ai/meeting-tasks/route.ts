@@ -2,9 +2,12 @@ import { Type, type Schema } from '@google/genai';
 import { prisma } from '@/app/lib/server/prisma';
 import { authed, badRequest, forbidden, readJson, toId } from '@/app/lib/server/api';
 import { getProjectAccess, requireMeetingAccess } from '@/app/lib/server/access';
-import { GEMINI_MODEL, geminiError, geminiFor } from '@/app/lib/server/gemini';
+import { GEMINI_MODEL, geminiConfig, geminiError, geminiFor } from '@/app/lib/server/gemini';
 import { eligibleUserIds, logActivity } from '@/app/lib/server/projects';
 import { notify } from '@/app/lib/server/notify';
+
+// Gemini zaman aşımı (45 sn) + veritabanı işleri için pay
+export const maxDuration = 60;
 
 const schema: Schema = {
   type: Type.ARRAY,
@@ -56,7 +59,7 @@ ${sources.join('\n\n').slice(0, 30000)}`;
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
       contents: prompt,
-      config: { responseMimeType: 'application/json', responseSchema: schema },
+      config: geminiConfig({ responseMimeType: 'application/json', responseSchema: schema }),
     });
     tasks = JSON.parse(response.text || '[]');
   } catch (error) {

@@ -46,3 +46,8 @@ export async function rateLimitUsage(key: string, windowMs = WINDOW_MS): Promise
   if (!existing || Date.now() - existing.window_start.getTime() > windowMs) return 0;
   return existing.count;
 }
+
+/** Başarısız (ör. zaman aşımına uğrayan) bir isteğin hakkını geri verir. */
+export async function refundRateLimit(key: string): Promise<void> {
+  await prisma.loginAttempt.updateMany({ where: { key, count: { gt: 0 } }, data: { count: { decrement: 1 } } });
+}

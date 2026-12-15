@@ -1,8 +1,11 @@
 import { prisma } from '@/app/lib/server/prisma';
 import { authed, readJson, toId } from '@/app/lib/server/api';
 import { requireProjectAccess } from '@/app/lib/server/access';
-import { GEMINI_MODEL, geminiError, geminiFor } from '@/app/lib/server/gemini';
+import { GEMINI_MODEL, geminiConfig, geminiError, geminiFor } from '@/app/lib/server/gemini';
 import { STATUS_LABEL } from '@/app/lib/server/tasks';
+
+// Gemini zaman aşımı (45 sn) + veritabanı işleri için pay
+export const maxDuration = 60;
 
 // POST /api/ai/project-health — { projectId } projenin görevlerinden Türkçe sağlık raporu üretir ve kaydeder
 export const POST = authed(async (request, { session }) => {
@@ -49,7 +52,7 @@ Kurallar: Yalnızca Markdown kullan (## başlık, **kalın**, - liste); HTML ya 
 
   let report: string | undefined;
   try {
-    report = (await ai.models.generateContent({ model: GEMINI_MODEL, contents: prompt })).text;
+    report = (await ai.models.generateContent({ model: GEMINI_MODEL, contents: prompt, config: geminiConfig() })).text;
   } catch (error) {
     geminiError(error);
   }

@@ -20,6 +20,9 @@ interface Status {
 
 type Row = PlannedTask & { keep: boolean };
 
+// Sunucu Gemini'yi 45 sn'de keser; istemci biraz daha bekleyip vazgeçer, sonsuza dek dönmez.
+const AI_TIMEOUT_MS = 70_000;
+
 const EXAMPLES = ['Mobil uygulamaya karanlık tema ekle', 'Ürün lansmanı için iki haftalık pazarlama planı', 'Kullanıcı girişine iki adımlı doğrulama getir'];
 
 /** Hedef yaz → yapay zekâ plan önersin → düzenle, seç → projeye ekle. */
@@ -37,6 +40,15 @@ export default function AiPlanModal({
   const [rows, setRows] = useState<Row[] | null>(null);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+
+  // Beklerken geçen süreyi göster: kullanıcı işin takılmadığını görsün
+  useEffect(() => {
+    if (!generating) return;
+    setElapsed(0);
+    const timer = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [generating]);
 
   const refreshStatus = () =>
     api
@@ -51,7 +63,7 @@ export default function AiPlanModal({
   const generate = async () => {
     setGenerating(true);
     try {
-      const { tasks } = await api.post<{ tasks: PlannedTask[] }>('/api/ai/task-plan', { projectId, goal });
+      const { tasks } = await api.post<{ tasks: PlannedTask[] }>('/api/ai/task-plan', { projectId, goal }, { timeoutMs: AI_TIMEOUT_MS });
       setRows(tasks.map((t) => ({ ...t, keep: true })));
     } catch (err) {
       toast.error(errorMessage(err), { duration: 7000 });
@@ -140,6 +152,9 @@ export default function AiPlanModal({
               {[0, 1, 2, 3].map((i) => (
                 <div key={i} className={styles.skeletonRow} style={{ animationDelay: `${i * 120}ms` }} />
               ))}
+              <p className={styles.note} role="status">
+                Genelde 10-30 saniye sürer{elapsed >= 5 ? ` · ${elapsed} sn` : ''}. 70 saniyede yanıt gelmezse iptal edilir.
+              </p>
             </div>
           )}
 

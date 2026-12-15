@@ -360,7 +360,7 @@ export function AiReportsModal({ projectId, onClose }: { projectId: number; onCl
   const generate = async () => {
     setBusy(true);
     try {
-      const { report } = await api.post<{ report: AIReport }>('/api/ai/project-health', { projectId });
+      const { report } = await api.post<{ report: AIReport }>('/api/ai/project-health', { projectId }, { timeoutMs: 70_000 });
       setReports((prev) => [report, ...(prev ?? [])]);
       setSelected(report);
     } catch (err) {

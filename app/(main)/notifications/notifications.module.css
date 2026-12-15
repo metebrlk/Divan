@@ -40,7 +40,7 @@
 }
 
 .unread .content {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .unread .icon {
@@ -104,7 +104,7 @@
   gap: 10px;
   font-family: var(--font-display);
   font-size: 1.563rem;
-  font-weight: 500;
+  font-weight: 620;
   margin-bottom: 8px;
   color: #fff;
 }

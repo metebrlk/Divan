@@ -170,7 +170,7 @@ export function MembersModal({
           <div key={m.user.id} className={styles.listRow}>
             <Avatar user={m.user} size={32} />
             <div className={styles.grow}>
-              <div style={{ fontWeight: 500, fontSize: 14 }}>
+              <div style={{ fontWeight: 620, fontSize: 14 }}>
                 {m.user.name} {m.user.id === currentUserId && <span className="text-tertiary">(siz)</span>}
               </div>
               <div className={styles.muted}>{m.user.email}</div>
@@ -241,7 +241,7 @@ export function TeamsModal({
       {teams.map((t) => (
         <div key={t.id} className={styles.listRow}>
           <div className={styles.grow}>
-            <div style={{ fontWeight: 500 }}>{t.name}</div>
+            <div style={{ fontWeight: 620 }}>{t.name}</div>
             <div className={styles.muted}>{t.role === 'owner' ? 'Sahip ekip' : 'Misafir ekip'}</div>
           </div>
           {canEdit && t.role === 'guest' && (

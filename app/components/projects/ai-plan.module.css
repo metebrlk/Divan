@@ -177,7 +177,7 @@
   border-radius: var(--radius-sm);
   padding: 4px 6px;
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-primary);
 }
 .titleInput:hover {
@@ -192,7 +192,7 @@
   width: auto;
   flex-shrink: 0;
   color: var(--prio);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .desc {

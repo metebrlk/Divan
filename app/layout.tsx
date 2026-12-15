@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Newsreader, Schibsted_Grotesk } from 'next/font/google';
+import { Newsreader, Nunito_Sans } from 'next/font/google';
 import Script from 'next/script';
 import ToastProvider from './providers/ToastProvider';
 import ServiceWorker from './providers/ServiceWorker';
 import './globals.css';
 import './components.css';
 
-const sans = Schibsted_Grotesk({ subsets: ['latin', 'latin-ext'], variable: '--font-sans', display: 'swap' });
+// Gövde: yumuşak, insancıl bir sans. YTLC ekseni küçük harf yüksekliğini biraz büyütür (okunurluk).
+const sans = Nunito_Sans({ subsets: ['latin', 'latin-ext'], variable: '--font-sans', display: 'swap', axes: ['YTLC'] });
 const serif = Newsreader({ subsets: ['latin', 'latin-ext'], variable: '--font-serif', display: 'swap', axes: ['opsz'] });
 
 export const metadata: Metadata = {

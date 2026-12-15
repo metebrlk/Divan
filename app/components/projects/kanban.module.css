@@ -23,7 +23,7 @@
   gap: 6px;
   padding: 6px 14px;
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 620;
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
   transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
@@ -36,7 +36,7 @@
 .viewBtnActive {
   background: var(--bg-tertiary);
   color: var(--text-primary) !important;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .boardActions {
@@ -83,7 +83,7 @@
 .columnTitle {
   font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 600;
+  font-weight: 700;
   text-align: center;
   color: #fff;
   letter-spacing: -0.01em;
@@ -98,7 +98,7 @@
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.18);
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 780;
   font-variant-numeric: tabular-nums;
 }
 
@@ -189,7 +189,7 @@ button.columnAddBtn:hover {
 .taskLabel {
   padding: 2px 8px;
   font-size: 0.6875rem;
-  font-weight: 700;
+  font-weight: 780;
   border-radius: var(--radius-full);
   color: #fff;
 }
@@ -200,7 +200,7 @@ button.columnAddBtn:hover {
 
 .taskTitle {
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.4;
   margin-bottom: 14px;
   display: -webkit-box;
@@ -225,7 +225,7 @@ button.columnAddBtn:hover {
 
 .taskPriority {
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 780;
   color: var(--prio);
 }
 
@@ -335,7 +335,7 @@ button.columnAddBtn:hover {
   border-radius: var(--radius-full);
   border: 1px solid rgba(255, 255, 255, 0.28);
   color: var(--band-text);
-  font-weight: 500;
+  font-weight: 620;
 }
 
 .heroProgress {
@@ -423,7 +423,7 @@ button.columnAddBtn:hover {
 .detailTaskKey {
   font-size: 0.8125rem;
   color: rgba(255, 255, 255, 0.78);
-  font-weight: 500;
+  font-weight: 620;
   display: block;
   margin-bottom: 8px;
 }
@@ -431,7 +431,7 @@ button.columnAddBtn:hover {
 .detailTitle {
   font-family: var(--font-display);
   font-size: 2rem;
-  font-weight: 500;
+  font-weight: 620;
   line-height: 1.15;
   letter-spacing: -0.01em;
   color: #fff;
@@ -512,7 +512,7 @@ input.detailTitle:focus {
   align-items: center;
   gap: 6px;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-tertiary);
 }
 
@@ -531,7 +531,7 @@ input.detailTitle:focus {
   align-items: center;
   justify-content: center;
   font-size: 0.5625rem;
-  font-weight: 600;
+  font-weight: 700;
   color: white;
 }
 
@@ -546,7 +546,7 @@ input.detailTitle:focus {
   gap: 8px;
   font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 500;
+  font-weight: 620;
   margin-bottom: 12px;
   color: var(--text-primary);
 }
@@ -615,7 +615,7 @@ input.detailTitle:focus {
 .subtaskCount {
   font-family: var(--font-sans), sans-serif;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text-tertiary);
   padding: 1px 8px;
@@ -677,7 +677,7 @@ input.detailTitle:focus {
   align-items: center;
   justify-content: center;
   font-size: 0.625rem;
-  font-weight: 600;
+  font-weight: 700;
   color: white;
   flex-shrink: 0;
 }
@@ -699,7 +699,7 @@ input.detailTitle:focus {
 
 .commentUser {
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .commentTime {
@@ -780,7 +780,7 @@ input.detailTitle:focus {
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   background: var(--bg-secondary);
-  font-weight: 500;
+  font-weight: 620;
 }
 
 .metaProgress {
@@ -872,7 +872,7 @@ input.detailTitle:focus {
 
 .taskDueOverdue {
   color: var(--accent-danger);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .avatarStack {

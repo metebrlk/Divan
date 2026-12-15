@@ -48,7 +48,7 @@
 
 .heroFacts > span:first-child {
   color: var(--honey);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* ── Tab Content ── */
@@ -62,7 +62,7 @@
 .tabHeader h3 {
   font-family: var(--font-display);
   font-size: 1.953rem;
-  font-weight: 500;
+  font-weight: 620;
 }
 
 /* ── Projects Tab ── */
@@ -102,7 +102,7 @@
 .projectInfo h4 {
   font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 500;
+  font-weight: 620;
   margin-bottom: 4px;
 }
 
@@ -145,7 +145,7 @@
   grid-template-columns: 1fr 180px 120px 120px;
   padding: 12px 20px;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-tertiary);
   border-bottom: 1px solid var(--border-default);
   background: var(--bg-tertiary);
@@ -186,14 +186,14 @@
   align-items: center;
   justify-content: center;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   color: white;
   flex-shrink: 0;
 }
 
 .memberName {
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 620;
   display: block;
 }
 

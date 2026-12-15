@@ -1049,3 +1049,13 @@ input.detailTitle:focus {
     grid-template-columns: minmax(0, 1fr) 280px;
   }
 }
+
+/* Yapay zekâ düğmesi telefonda kısa etiketle tek satıra sığar */
+.aiShort {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .aiLong { display: none; }
+  .aiShort { display: inline; }
+}

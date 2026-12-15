@@ -7,7 +7,7 @@ Bu belge, projede çalışacak kişi ve yapay zekâ ajanları için kısa bir yo
 - Prisma 6 + PostgreSQL. Şema değişikliği: `npx prisma migrate dev --name <ad>` (db push kullanmayın; migration'lar `prisma/migrations` altında).
 - Stil: CSS Modules + `app/globals.css` değişkenleri. Tailwind yok.
 - İkonlar `lucide-react`, bildirim baloncukları `react-hot-toast`, sürükle-bırak `@dnd-kit/core`.
-- Yapay zekâ: `@google/genai`, model `GEMINI_MODEL` ortam değişkeninden.
+- Yapay zekâ: `@google/genai`, model `GEMINI_MODEL` ortam değişkeninden. Anahtar önce kullanıcının kendi anahtarı (Ayarlar), yoksa sunucudaki `GEMINI_API_KEY` (günlük kotalı, `geminiWithFallback`).
 - Barındırma: Vercel + Neon. Uzun süre açık kalan bağlantı (WebSocket) ve arka plan işi yok.
 
 ## Klasörler

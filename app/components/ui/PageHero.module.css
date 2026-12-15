@@ -93,6 +93,38 @@
   color: var(--band-text);
 }
 
+/* Yapay zekâ düğmesi: altın sırma çerçeve, üzerinden geçen ince parıltı */
+.actions :global(.btn-ai) {
+  position: relative;
+  overflow: hidden;
+  background: rgba(212, 163, 58, 0.12);
+  color: var(--honey);
+  border: 1px solid var(--honey);
+}
+
+.actions :global(.btn-ai)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 236, 190, 0.35) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 700ms ease;
+  pointer-events: none;
+}
+
+.actions :global(.btn-ai:hover:not(:disabled)) {
+  background: rgba(212, 163, 58, 0.22);
+  color: #f3d58a;
+}
+
+.actions :global(.btn-ai:hover:not(:disabled))::after {
+  transform: translateX(120%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .actions :global(.btn-ai)::after { display: none; }
+}
+
 @media (max-width: 960px) {
   .hero {
     padding: 36px 20px 40px;

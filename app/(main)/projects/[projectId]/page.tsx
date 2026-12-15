@@ -103,14 +103,13 @@ function ProjectBoard() {
 
   const topLevel = useMemo(() => tasks.filter((t) => t.parent_task_id === null), [tasks]);
 
-  const subtaskCounts = useMemo(() => {
-    const map = new Map<number, { done: number; total: number }>();
+  const subtasksByParent = useMemo(() => {
+    const map = new Map<number, Task[]>();
     for (const t of tasks) {
       if (t.parent_task_id === null) continue;
-      const entry = map.get(t.parent_task_id) ?? { done: 0, total: 0 };
-      entry.total += 1;
-      if (t.status === 'done') entry.done += 1;
-      map.set(t.parent_task_id, entry);
+      const list = map.get(t.parent_task_id) ?? [];
+      list.push(t);
+      map.set(t.parent_task_id, list);
     }
     return map;
   }, [tasks]);
@@ -326,7 +325,7 @@ function ProjectBoard() {
 
       <KanbanBoard
         tasks={filtered}
-        subtaskCounts={subtaskCounts}
+        subtasksByParent={subtasksByParent}
         canAdd={can(access, 'task.create')}
         canMove={(t) => can(access, 'task.update') || t.assignees.some((a) => a.user_id === user.id)}
         onAdd={(status) => {

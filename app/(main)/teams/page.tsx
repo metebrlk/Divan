@@ -21,7 +21,7 @@ interface TeamListItem {
   _count: { projects: number };
 }
 
-const TILES = ['var(--deep-cobalt)', 'var(--deep-turquoise)', 'var(--deep-bole)', 'var(--deep-saffron)'];
+const TILES = ['var(--deep-garnet)', 'var(--deep-pine)', 'var(--deep-erguvan)', 'var(--deep-saffron)'];
 
 export default function TeamsPage() {
   const router = useRouter();

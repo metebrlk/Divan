@@ -248,6 +248,17 @@ export async function resetDemo(db: PrismaClient) {
     },
   });
 
+  await db.task.create({
+    data: {
+      project_id: mobil.id,
+      parent_task_id: created['Karanlık mod desteği'],
+      title: 'Koyu temada grafik renklerini dene',
+      status: 'todo',
+      priority: 'medium',
+      created_by: mert.id,
+    },
+  });
+
   const darkMode = created['Karanlık mod desteği'];
   await db.taskComment.createMany({
     data: [

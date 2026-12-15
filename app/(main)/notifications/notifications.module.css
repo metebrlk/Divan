@@ -10,7 +10,7 @@
 .page > p {
   background: var(--bg-secondary);
   border-radius: var(--radius-lg);
-  box-shadow: 0 12px 32px rgba(10, 18, 44, 0.14);
+  box-shadow: 0 12px 32px rgba(var(--shadow-tint), 0.14);
   padding: 48px 24px;
 }
 
@@ -18,7 +18,7 @@
   background: var(--bg-secondary);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: 0 12px 32px rgba(10, 18, 44, 0.14);
+  box-shadow: 0 12px 32px rgba(var(--shadow-tint), 0.14);
   border-top: 3px solid var(--honey);
 }
 
@@ -35,8 +35,8 @@
 }
 
 .unread {
-  background: color-mix(in srgb, var(--cobalt) 6%, var(--bg-secondary));
-  box-shadow: inset 4px 0 0 var(--cobalt);
+  background: color-mix(in srgb, var(--garnet) 6%, var(--bg-secondary));
+  box-shadow: inset 4px 0 0 var(--garnet);
 }
 
 .unread .content {
@@ -44,7 +44,7 @@
 }
 
 .unread .icon {
-  background: var(--deep-cobalt);
+  background: var(--deep-garnet);
   color: #fff;
 }
 
@@ -92,9 +92,9 @@
   margin-bottom: 28px;
   padding: 24px 28px 12px;
   border-radius: var(--radius-lg);
-  background: var(--deep-cobalt);
+  background: var(--deep-garnet);
   color: #fff;
-  box-shadow: 0 12px 32px rgba(10, 18, 44, 0.2);
+  box-shadow: 0 12px 32px rgba(var(--shadow-tint), 0.2);
   border-top: 3px solid var(--honey);
 }
 

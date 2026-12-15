@@ -14,7 +14,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { CheckSquare, MessageSquare, Plus, Users } from 'lucide-react';
+import { CheckSquare, ChevronDown, Circle, CircleCheck, MessageSquare, Plus, Users } from 'lucide-react';
 import Avatar from '@/app/components/ui/Avatar';
 import { formatDate, isOverdue, PRIORITY_LABELS } from '@/app/lib/client/format';
 import type { Task } from '@/app/lib/client/types';
@@ -22,14 +22,14 @@ import styles from './kanban.module.css';
 
 export const COLUMNS = [
   { status: 'todo', name: 'Yapılacak', color: 'var(--deep-slate)' },
-  { status: 'in_progress', name: 'Devam Ediyor', color: 'var(--deep-cobalt)' },
+  { status: 'in_progress', name: 'Devam Ediyor', color: 'var(--deep-erguvan)' },
   { status: 'review', name: 'İncelemede', color: 'var(--deep-saffron)' },
-  { status: 'done', name: 'Tamamlandı', color: 'var(--deep-turquoise)' },
+  { status: 'done', name: 'Tamamlandı', color: 'var(--deep-pine)' },
 ] as const;
 
 interface BoardProps {
   tasks: Task[];
-  subtaskCounts: Map<number, { done: number; total: number }>;
+  subtasksByParent: Map<number, Task[]>;
   canAdd: boolean;
   canMove: (task: Task) => boolean;
   onAdd: (status: string) => void;
@@ -38,7 +38,7 @@ interface BoardProps {
 }
 
 /** Durum sütunlarından oluşan sürükle-bırak pano. Sürükleme yalnızca sütunlar arası durum değişikliğidir. */
-export default function KanbanBoard({ tasks, subtaskCounts, canAdd, canMove, onAdd, onOpen, onMove }: BoardProps) {
+export default function KanbanBoard({ tasks, subtasksByParent, canAdd, canMove, onAdd, onOpen, onMove }: BoardProps) {
   const [dragging, setDragging] = useState<Task | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -66,7 +66,7 @@ export default function KanbanBoard({ tasks, subtaskCounts, canAdd, canMove, onA
                   <DraggableCard
                     key={task.id}
                     task={task}
-                    subtasks={subtaskCounts.get(task.id)}
+                    subtasks={subtasksByParent.get(task.id)}
                     disabled={!canMove(task)}
                     onOpen={onOpen}
                   />
@@ -75,7 +75,7 @@ export default function KanbanBoard({ tasks, subtaskCounts, canAdd, canMove, onA
             );
           })}
         </div>
-        <DragOverlay>{dragging && <TaskCard task={dragging} subtasks={subtaskCounts.get(dragging.id)} dragging />}</DragOverlay>
+        <DragOverlay>{dragging && <TaskCard task={dragging} subtasks={subtasksByParent.get(dragging.id)} dragging />}</DragOverlay>
       </DndContext>
     </div>
   );
@@ -127,7 +127,7 @@ function DraggableCard({
   onOpen,
 }: {
   task: Task;
-  subtasks?: { done: number; total: number };
+  subtasks?: Task[];
   disabled: boolean;
   onOpen: (task: Task) => void;
 }) {
@@ -144,7 +144,7 @@ function DraggableCard({
         listeners?.onKeyDown?.(e);
       }}
     >
-      <TaskCard task={task} subtasks={subtasks} static={disabled} />
+      <TaskCard task={task} subtasks={subtasks} static={disabled} onOpen={onOpen} />
     </div>
   );
 }
@@ -154,13 +154,20 @@ export function TaskCard({
   subtasks,
   dragging,
   static: isStatic,
+  onOpen,
 }: {
   task: Task;
-  subtasks?: { done: number; total: number };
+  subtasks?: Task[];
   dragging?: boolean;
   static?: boolean;
+  onOpen?: (task: Task) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const overdue = isOverdue(task);
+  const total = subtasks?.length ?? 0;
+  const done = subtasks?.filter((s) => s.status === 'done').length ?? 0;
+  // Ok ve alt görev satırları kartın sürüklenmesini ve açılmasını tetiklememeli
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   return (
     <div className={`${styles.taskCard} ${styles['pr_' + (task.priority ?? 'medium')]} ${dragging ? styles.taskCardDragging : ''} ${isStatic ? styles.taskCardStatic : ''}`}>
       {task.labels.length > 0 && (
@@ -179,11 +186,24 @@ export function TaskCard({
           {task.due_date && (
             <span className={`${styles.taskDue} ${overdue ? styles.taskDueOverdue : ''}`}>{formatDate(task.due_date)}</span>
           )}
-          {subtasks && subtasks.total > 0 && (
-            <span className={styles.taskSubtasks}>
+          {total > 0 && (
+            <button
+              type="button"
+              data-subtask-toggle
+              className={`${styles.taskSubtasks} ${styles.taskSubtaskToggle} ${open ? styles.taskSubtaskToggleOpen : ''}`}
+              aria-expanded={open}
+              aria-label={`Alt görevleri ${open ? 'gizle' : 'göster'} (${done}/${total})`}
+              onPointerDown={stop}
+              onKeyDown={stop}
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpen((v) => !v);
+              }}
+            >
               <CheckSquare size={12} />
-              {subtasks.done}/{subtasks.total}
-            </span>
+              {done}/{total}
+              <ChevronDown size={13} className={styles.taskSubtaskChevron} />
+            </button>
           )}
           {task._count.comments > 0 && (
             <span className={styles.taskComments}>
@@ -206,6 +226,27 @@ export function TaskCard({
           </div>
         </div>
       </div>
+      {open && total > 0 && (
+        <ul className={styles.taskSubtaskList}>
+          {subtasks!.map((sub) => (
+            <li key={sub.id}>
+              <button
+                type="button"
+                className={`${styles.taskSubtaskItem} ${sub.status === 'done' ? styles.taskSubtaskDone : ''}`}
+                onPointerDown={stop}
+                onKeyDown={stop}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpen?.(sub);
+                }}
+              >
+                {sub.status === 'done' ? <CircleCheck size={13} /> : <Circle size={13} />}
+                <span>{sub.title}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -22,7 +22,7 @@ import styles from './team-detail.module.css';
 
 type Tab = 'projects' | 'members' | 'roles';
 
-const TILES = ['var(--deep-cobalt)', 'var(--deep-turquoise)', 'var(--deep-bole)', 'var(--deep-saffron)'];
+const TILES = ['var(--deep-garnet)', 'var(--deep-pine)', 'var(--deep-erguvan)', 'var(--deep-saffron)'];
 
 export default function TeamDetailPage() {
   const { teamId } = useParams<{ teamId: string }>();

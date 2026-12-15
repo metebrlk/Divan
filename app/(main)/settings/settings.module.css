@@ -48,7 +48,7 @@
 
 .tabs .active,
 .tabs .active:hover {
-  background: var(--deep-cobalt);
+  background: var(--deep-garnet);
   color: #fff;
   font-weight: 600;
 }

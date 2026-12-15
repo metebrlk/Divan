@@ -55,7 +55,7 @@
   --accent-info: #7b3f78;
 
   /* Metin: mürekkep */
-  --text-primary: #241816;
+  --text-primary: #2c1f1b;
   --text-secondary: #5a4a44;
   --text-tertiary: #8b7b72;
   --text-inverse: #fff8ee;
@@ -124,7 +124,7 @@
   --accent-danger-hover: #f3916f;
   --accent-info: #c890c3;
 
-  --text-primary: #f2e9de;
+  --text-primary: #ede3d6;
   --text-secondary: #c0b1a3;
   --text-tertiary: #887a6f;
   --text-inverse: #14100e;
@@ -155,9 +155,10 @@ body {
   font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  line-height: 1.55;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  font-weight: 550;
+  font-variation-settings: 'YTLC' 525;
+  line-height: 1.6;
+  text-rendering: optimizeLegibility;
 }
 
 a { color: inherit; text-decoration: none; }
@@ -192,7 +193,7 @@ img { max-width: 100%; display: block; }
 
 /* ── Tipografi: 1.25 oranlı ölçek ── */
 h1, h2, h3, h4, h5, h6 {
-  font-weight: 700;
+  font-weight: 780;
   line-height: 1.2;
   letter-spacing: -0.01em;
   color: var(--text-primary);
@@ -201,7 +202,7 @@ h1, h2, h3, h4, h5, h6 {
 /* Başlıklar logodaki klasik harflerle akraba bir serif: Newsreader */
 h1, h2 {
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.015em;
 }
 

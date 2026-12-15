@@ -53,7 +53,7 @@
   padding: 0 14px;
   border-radius: var(--radius-md);
   font-size: 0.9375rem;
-  font-weight: 500;
+  font-weight: 620;
   color: var(--band-text-muted);
   white-space: nowrap;
   transition: color var(--transition-fast), background var(--transition-fast);
@@ -89,7 +89,7 @@
   background: var(--honey);
   color: #1a1405;
   font-size: 0.6875rem;
-  font-weight: 700;
+  font-weight: 780;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -215,7 +215,7 @@
 
 .accountName {
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .accountChevron {
@@ -305,7 +305,7 @@
   background: var(--accent-danger);
   color: white;
   font-size: 0.625rem;
-  font-weight: 700;
+  font-weight: 780;
   border-radius: var(--radius-full);
   border: 2px solid var(--band-bg);
 }
@@ -335,12 +335,12 @@
 
 .notifHeader h4 {
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .markAllRead {
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--accent-primary);
   transition: color var(--transition-fast);
 }
@@ -409,7 +409,7 @@
   align-items: center;
   justify-content: center;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   color: white;
   flex-shrink: 0;
   cursor: pointer;
@@ -476,7 +476,7 @@
 
 .searchResultTitle {
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 620;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -494,7 +494,7 @@
 
 .searchResultBadge {
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
 }
@@ -532,7 +532,7 @@
   padding: 10px;
   text-align: center;
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--accent-primary);
   border-top: 1px solid var(--border-default);
 }

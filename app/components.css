@@ -11,7 +11,7 @@
   height: 40px;
   padding: 0 18px;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1;
   border-radius: var(--radius-full);
   border: 1px solid transparent;
@@ -101,7 +101,7 @@
 
 .input-label {
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
@@ -156,7 +156,7 @@
   gap: 4px;
   padding: 2px 8px;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   border-radius: var(--radius-sm);
 }
 
@@ -196,7 +196,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.02em;
   flex-shrink: 0;
   background: var(--accent-primary);
@@ -250,7 +250,7 @@
   background: var(--bg-tertiary);
   color: var(--text-secondary);
   font-size: 0.625rem;
-  font-weight: 500;
+  font-weight: 620;
 }
 
 /* ── Modal ── */
@@ -434,7 +434,7 @@
 .tab {
   padding: 10px 20px;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 620;
   color: var(--text-tertiary);
   border-bottom: 2px solid transparent;
   transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
@@ -545,7 +545,7 @@
 
 .empty-state-title {
   font-size: 1.125rem;
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 8px;
 }
 
@@ -570,7 +570,7 @@
   background: var(--text-primary);
   color: var(--text-inverse);
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 620;
   border-radius: var(--radius-sm);
   white-space: nowrap;
   opacity: 0;
@@ -687,7 +687,7 @@
   border-radius: var(--radius-full);
   border: 1px solid rgba(255, 255, 255, 0.35);
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 620;
   color: rgba(255, 255, 255, 0.86);
   white-space: nowrap;
   transition: background var(--transition-fast), border-color var(--transition-fast);
@@ -702,5 +702,5 @@
   background: #fff;
   border-color: #fff;
   color: var(--deep-garnet);
-  font-weight: 600;
+  font-weight: 700;
 }

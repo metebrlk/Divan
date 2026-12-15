@@ -64,7 +64,7 @@
 
 .teamName {
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 620;
   color: rgba(255, 255, 255, 0.82);
   white-space: nowrap;
   overflow: hidden;
@@ -79,7 +79,7 @@
 .projectTitle {
   font-size: 1.953rem;
   line-height: 1.1;
-  font-weight: 500;
+  font-weight: 620;
   color: #fff;
   margin-top: 24px;
 }
@@ -152,7 +152,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-weight: 500;
+  font-weight: 620;
 }
 
 @media (max-width: 640px) {

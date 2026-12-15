@@ -21,7 +21,7 @@ export default function Avatar({ user, size = 32, title }: AvatarProps) {
         alignItems: 'center',
         justifyContent: 'center',
         fontSize: Math.max(10, Math.round(size * 0.38)),
-        fontWeight: 600,
+        fontWeight: 700,
         border: '2px solid var(--bg-secondary)',
       }}
     >

@@ -4,13 +4,14 @@ import { HttpError } from './api';
 import { decryptSecret } from './crypto';
 
 // Kullanıcı kendi Gemini API anahtarını getirir (Ayarlar). Model ortam değişkeniyle değiştirilebilir.
-export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+// Varsayılan, kararlı (Stable) 3.6 Flash: 3.8 Flash yeni ve Aralık 2026'da sık sık 503/504 veriyordu.
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
 
 /**
  * Asıl model yoğunluktan (503) ya da bulunamadığından (404) yanıt vermezse sırayla denenen kararlı modeller.
  * Yeni çıkan modeller ilk haftalarda sık sık "high demand" 503'ü veriyor.
  */
-export const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite')
+export const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.1-flash-lite')
   .split(',')
   .map((m) => m.trim())
   .filter(Boolean);
@@ -18,12 +19,12 @@ export const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'ge
 /** Tüm denemelerin toplam süresi. Vercel fonksiyonu (maxDuration 60 sn) bundan önce kesilmesin diye kısa tutulur. */
 export const GEMINI_BUDGET_MS = 50_000;
 /** Tek bir modelin en uzun süresi; arkadaki modellere de zaman kalsın. */
-const ATTEMPT_TIMEOUT_MS = 25_000;
+const ATTEMPT_TIMEOUT_MS = 20_000;
 
 /** Başka modelle denemeye değer hatalar: yoğunluk, geçici kesinti, model yok. Anahtar ve kota hataları değil. */
-function shouldTryNextModel(message: string): boolean {
+export function shouldTryNextModel(message: string): boolean {
   if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(message)) return false;
-  return /"code":\s*(503|500|404)|UNAVAILABLE|high demand|overloaded|INTERNAL|NOT_FOUND|is not found|abort|timeout|timed out/i.test(message);
+  return /"code":\s*(503|500|504|404)|UNAVAILABLE|DEADLINE_EXCEEDED|Deadline|high demand|overloaded|INTERNAL|NOT_FOUND|is not found|abort|timeout|timed out/i.test(message);
 }
 
 /**

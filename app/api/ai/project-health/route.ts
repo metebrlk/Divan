@@ -1,7 +1,7 @@
 import { prisma } from '@/app/lib/server/prisma';
 import { authed, readJson, toId } from '@/app/lib/server/api';
 import { requireProjectAccess } from '@/app/lib/server/access';
-import { GEMINI_MODEL, geminiConfig, geminiError, geminiFor } from '@/app/lib/server/gemini';
+import { generateText, geminiFor } from '@/app/lib/server/gemini';
 import { STATUS_LABEL } from '@/app/lib/server/tasks';
 
 // Gemini zaman aşımı (45 sn) + veritabanı işleri için pay
@@ -50,16 +50,10 @@ ${taskLines || '(henüz görev yok)'}
 Kısa ve somut bir "Proje Sağlık Raporu" yaz. Bölümler: Genel durum, Darboğazlar ve gecikmeler, Ekip yükü dağılımı, Öneriler (2-3 madde).
 Kurallar: Yalnızca Markdown kullan (## başlık, **kalın**, - liste); HTML ya da kod bloğu kullanma. Dil Türkçe ve profesyonel olsun.`;
 
-  let report: string | undefined;
-  try {
-    report = (await ai.models.generateContent({ model: GEMINI_MODEL, contents: prompt, config: geminiConfig() })).text;
-  } catch (error) {
-    geminiError(error);
-  }
-  if (!report) geminiError(new Error('boş yanıt'));
+  const { text: report } = await generateText(ai, prompt, {}, 'project-health');
 
   const saved = await prisma.aIReport.create({
-    data: { project_id: projectId, created_by: session.userId, content: report!.replace(/^```(?:markdown)?\s*|```\s*$/g, '').trim() },
+    data: { project_id: projectId, created_by: session.userId, content: report.replace(/^```(?:markdown)?\s*|```\s*$/g, '').trim() },
     include: { creator: { select: { name: true } } },
   });
   return { success: true, report: saved };

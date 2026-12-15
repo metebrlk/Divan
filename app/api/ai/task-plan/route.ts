@@ -2,7 +2,7 @@ import { Type, type Schema } from '@google/genai';
 import { prisma } from '@/app/lib/server/prisma';
 import { authed, badRequest, forbidden, HttpError, readJson, requiredText, toId } from '@/app/lib/server/api';
 import { requireProjectAccess } from '@/app/lib/server/access';
-import { DAY_MS, GEMINI_MODEL, geminiConfig, geminiError, geminiWithFallback, SHARED_GLOBAL_DAILY } from '@/app/lib/server/gemini';
+import { DAY_MS, generateText, geminiWithFallback, SHARED_GLOBAL_DAILY } from '@/app/lib/server/gemini';
 import { hitRateLimit, rateLimitUsage, refundRateLimit } from '@/app/lib/server/rate-limit';
 import { STATUS_LABEL } from '@/app/lib/server/tasks';
 import { PLAN_LIMITS, sanitizePlan } from '@/app/lib/ai-plan';
@@ -91,21 +91,15 @@ Kurallar:
 - Dil Türkçe.`;
 
   let raw: unknown = [];
-  const started = Date.now();
   try {
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: geminiConfig({ responseMimeType: 'application/json', responseSchema: schema }),
-    });
-    raw = JSON.parse(response.text || '[]');
+    const { text } = await generateText(ai, prompt, { responseMimeType: 'application/json', responseSchema: schema }, 'ai-plan');
+    raw = JSON.parse(text);
   } catch (error) {
-    console.error(`[ai-plan] ${GEMINI_MODEL} ${Date.now() - started}ms sonra hata`);
     // Yanıt alınamayan istek ortak kotadan düşmesin
     if (source === 'shared') await Promise.all([refundRateLimit(sharedKey(session.userId)), refundRateLimit('ai-plan:all')]);
-    geminiError(error);
+    if (error instanceof SyntaxError) throw new HttpError(502, 'Yapay zekâ bozuk bir yanıt verdi. Tekrar deneyin.');
+    throw error;
   }
-  console.info(`[ai-plan] ${GEMINI_MODEL} ${Date.now() - started}ms`);
   const tasks = sanitizePlan(raw);
   if (tasks.length === 0) throw new HttpError(502, 'Yapay zekâ bu hedeften görev çıkaramadı. Hedefi farklı yazıp tekrar deneyin.');
   return { tasks };

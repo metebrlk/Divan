@@ -1,10 +1,25 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, type GenerateContentConfig } from '@google/genai';
 import { prisma } from './prisma';
 import { HttpError } from './api';
 import { decryptSecret } from './crypto';
 
 // Kullanıcı kendi Gemini API anahtarını getirir (Ayarlar). Model ortam değişkeniyle değiştirilebilir.
 export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+
+/** Gemini isteğinin en uzun süresi. Vercel fonksiyonu (maxDuration 60 sn) bundan önce kesilmesin diye kısa tutulur. */
+export const GEMINI_TIMEOUT_MS = 45_000;
+
+/**
+ * Tüm Gemini çağrıları için ortak ayar: zaman aşımı ve düşük düşünme seviyesi.
+ * Gemini 3 modelleri varsayılan olarak uzun "düşünür"; görev listesi gibi işlerde bu yalnızca bekletir.
+ */
+export function geminiConfig(extra: GenerateContentConfig = {}): GenerateContentConfig {
+  return {
+    ...extra,
+    httpOptions: { timeout: GEMINI_TIMEOUT_MS },
+    ...(/^gemini-3/.test(GEMINI_MODEL) && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }),
+  };
+}
 
 export async function geminiFor(userId: number): Promise<GoogleGenAI> {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { gemini_api_key: true, is_demo: true } });
@@ -26,6 +41,12 @@ export function geminiError(error: unknown): never {
   console.error('[gemini]', message);
   if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(message)) {
     throw new HttpError(400, 'Gemini API anahtarınız geçersiz. Ayarlar sayfasından kontrol edin.');
+  }
+  if (/abort|timeout|timed out|ETIMEDOUT|DEADLINE_EXCEEDED|504/i.test(message)) {
+    throw new HttpError(504, 'Yapay zekâ zamanında yanıt vermedi. Biraz sonra tekrar deneyin ya da hedefi kısaltın.');
+  }
+  if (/NOT_FOUND|is not found|not supported for generateContent/i.test(message)) {
+    throw new HttpError(502, `Yapay zekâ modeli (${GEMINI_MODEL}) bulunamadı. GEMINI_MODEL ayarını kontrol edin.`);
   }
   if (/RESOURCE_EXHAUSTED|quota|429/i.test(message)) {
     throw new HttpError(429, 'Gemini kota sınırına ulaşıldı. Biraz sonra tekrar deneyin.');

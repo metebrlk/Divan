@@ -365,7 +365,7 @@ function MeetingPanel({
     await saveNotes();
     setAiBusy(true);
     try {
-      const res = await api.post<{ count: number; projectId: number }>('/api/ai/meeting-tasks', { meetingId: meeting.id });
+      const res = await api.post<{ count: number; projectId: number }>('/api/ai/meeting-tasks', { meetingId: meeting.id }, { timeoutMs: 70_000 });
       toast.success(
         (t) => (
           <span>

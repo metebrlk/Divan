@@ -6,24 +6,41 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method,
-    cache: 'no-store',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+export interface RequestOptions {
+  /** Bu süre (ms) dolunca istek iptal edilir ve anlaşılır bir hata fırlatılır. */
+  timeoutMs?: number;
+}
+
+async function request<T>(method: string, url: string, body?: unknown, { timeoutMs }: RequestOptions = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      cache: 'no-store',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+      throw new ApiError(408, 'Sunucu zamanında yanıt vermedi. Biraz sonra tekrar deneyin.');
+    }
+    throw new ApiError(0, 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
+  }
   if (res.status === 401 && typeof window !== 'undefined' && !url.startsWith('/api/auth/')) {
     window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
   }
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, (data && data.error) || 'Beklenmeyen bir hata oluştu');
+  if (!res.ok) {
+    const fallback = res.status === 504 ? 'Sunucu zamanında yanıt vermedi. Biraz sonra tekrar deneyin.' : 'Beklenmeyen bir hata oluştu';
+    throw new ApiError(res.status, (data && data.error) || fallback);
+  }
   return data as T;
 }
 
 export const api = {
   get: <T = unknown>(url: string) => request<T>('GET', url),
-  post: <T = unknown>(url: string, body?: unknown) => request<T>('POST', url, body ?? {}),
+  post: <T = unknown>(url: string, body?: unknown, options?: RequestOptions) => request<T>('POST', url, body ?? {}, options),
   put: <T = unknown>(url: string, body?: unknown) => request<T>('PUT', url, body ?? {}),
   patch: <T = unknown>(url: string, body?: unknown) => request<T>('PATCH', url, body ?? {}),
   delete: <T = unknown>(url: string) => request<T>('DELETE', url),

@@ -34,7 +34,7 @@
   font-size: 3.052rem;
   font-weight: 600;
   line-height: 1;
-  color: var(--cobalt);
+  color: var(--garnet);
   font-variant-numeric: lining-nums tabular-nums;
 }
 
@@ -94,7 +94,7 @@
   height: 24px;
   padding: 0 8px;
   border-radius: 12px;
-  background: var(--deep-cobalt);
+  background: var(--deep-garnet);
   color: #fff;
   display: inline-flex;
   align-items: center;
@@ -311,6 +311,6 @@
 }
 
 .p_low { background: var(--slate); }
-.p_medium { background: var(--cobalt); }
+.p_medium { background: var(--erguvan); }
 .p_high { background: var(--saffron); }
 .p_urgent { background: var(--bole); }

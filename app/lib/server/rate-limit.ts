@@ -12,11 +12,14 @@ export function clientIp(request: Request): string {
 }
 
 /** Pencere içindeki deneme sayısını artırır. Sınır aşıldıysa kalan bekleme süresini (sn) döner. */
-export async function hitRateLimit(key: string): Promise<number | null> {
+export async function hitRateLimit(
+  key: string,
+  { windowMs = WINDOW_MS, max = MAX_ATTEMPTS }: { windowMs?: number; max?: number } = {},
+): Promise<number | null> {
   const now = new Date();
   const existing = await prisma.loginAttempt.findUnique({ where: { key } });
 
-  if (!existing || now.getTime() - existing.window_start.getTime() > WINDOW_MS) {
+  if (!existing || now.getTime() - existing.window_start.getTime() > windowMs) {
     await prisma.loginAttempt.upsert({
       where: { key },
       create: { key, count: 1, window_start: now },
@@ -25,8 +28,8 @@ export async function hitRateLimit(key: string): Promise<number | null> {
     return null;
   }
 
-  if (existing.count >= MAX_ATTEMPTS) {
-    return Math.ceil((existing.window_start.getTime() + WINDOW_MS - now.getTime()) / 1000);
+  if (existing.count >= max) {
+    return Math.ceil((existing.window_start.getTime() + windowMs - now.getTime()) / 1000);
   }
 
   await prisma.loginAttempt.update({ where: { key }, data: { count: { increment: 1 } } });
@@ -35,4 +38,11 @@ export async function hitRateLimit(key: string): Promise<number | null> {
 
 export async function clearRateLimit(key: string): Promise<void> {
   await prisma.loginAttempt.deleteMany({ where: { key } });
+}
+
+/** Sayacı artırmadan penceredeki kullanım sayısını döner. */
+export async function rateLimitUsage(key: string, windowMs = WINDOW_MS): Promise<number> {
+  const existing = await prisma.loginAttempt.findUnique({ where: { key } });
+  if (!existing || Date.now() - existing.window_start.getTime() > windowMs) return 0;
+  return existing.count;
 }

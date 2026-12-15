@@ -4,12 +4,13 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { Activity, Filter, Globe, Lock, MoreVertical, Plus, Settings, Sparkles, UserPlus, Users } from 'lucide-react';
+import { Activity, Filter, Globe, Lock, MoreVertical, Plus, ScrollText, Settings, Sparkles, UserPlus, Users } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
 import PageHero from '@/app/components/ui/PageHero';
 import KanbanBoard from '@/app/components/projects/KanbanBoard';
 import TaskDetailPanel from '@/app/components/projects/TaskDetailPanel';
 import InviteModal from '@/app/components/teams/InviteModal';
+import AiPlanModal from '@/app/components/projects/AiPlanModal';
 import {
   ActivityModal,
   AiReportsModal,
@@ -26,7 +27,7 @@ import { can, type Label, type ProjectDetail, type ProjectMember, type ProjectTe
 import { SYSTEM_ROLES } from '@/app/lib/roles';
 import styles from '@/app/components/projects/kanban.module.css';
 
-type ModalName = 'new' | 'members' | 'teams' | 'settings' | 'ai' | 'activity' | 'invite' | null;
+type ModalName = 'new' | 'members' | 'teams' | 'settings' | 'ai' | 'ai-plan' | 'activity' | 'invite' | null;
 
 const FALLBACK_ROLES: RoleInfo[] = SYSTEM_ROLES.map((r) => ({ id: r.id, name: r.name, team_id: null, is_system: true, permissions: r.permissions }));
 
@@ -103,14 +104,13 @@ function ProjectBoard() {
 
   const topLevel = useMemo(() => tasks.filter((t) => t.parent_task_id === null), [tasks]);
 
-  const subtaskCounts = useMemo(() => {
-    const map = new Map<number, { done: number; total: number }>();
+  const subtasksByParent = useMemo(() => {
+    const map = new Map<number, Task[]>();
     for (const t of tasks) {
       if (t.parent_task_id === null) continue;
-      const entry = map.get(t.parent_task_id) ?? { done: 0, total: 0 };
-      entry.total += 1;
-      if (t.status === 'done') entry.done += 1;
-      map.set(t.parent_task_id, entry);
+      const list = map.get(t.parent_task_id) ?? [];
+      list.push(t);
+      map.set(t.parent_task_id, list);
     }
     return map;
   }, [tasks]);
@@ -240,7 +240,7 @@ function ProjectBoard() {
         actions={
           <>
           <button className="btn btn-secondary" onClick={() => setModal('ai')}>
-            <Sparkles size={14} /> <span className={styles.btnLabel}>Yapay zekâ raporu</span>
+            <ScrollText size={14} /> <span className={styles.btnLabel}>Yapay zekâ raporu</span>
           </button>
           <button className={`btn  ${showFilters || filtersActive ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setShowFilters(!showFilters)}>
             <Filter size={14} /> <span className={styles.btnLabel}>Filtre</span>
@@ -254,6 +254,12 @@ function ProjectBoard() {
               }}
             >
               <Plus size={16} /> Görev
+            </button>
+          )}
+          {can(access, 'task.create') && (
+            <button className="btn btn-ai" onClick={() => setModal('ai-plan')}>
+              <Sparkles size={14} /> <span className={styles.aiLong}>Yapay zekâ ile görev oluştur</span>
+              <span className={styles.aiShort}>Yapay zekâ ile</span>
             </button>
           )}
           <div style={{ position: 'relative' }} ref={menuRef}>
@@ -326,7 +332,7 @@ function ProjectBoard() {
 
       <KanbanBoard
         tasks={filtered}
-        subtaskCounts={subtaskCounts}
+        subtasksByParent={subtasksByParent}
         canAdd={can(access, 'task.create')}
         canMove={(t) => can(access, 'task.update') || t.assignees.some((a) => a.user_id === user.id)}
         onAdd={(status) => {
@@ -378,6 +384,13 @@ function ProjectBoard() {
             setModal(null);
             deleteProject();
           }}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'ai-plan' && (
+        <AiPlanModal
+          projectId={project.id}
+          onCreated={(created) => setTasks((prev) => [...prev, ...created])}
           onClose={() => setModal(null)}
         />
       )}

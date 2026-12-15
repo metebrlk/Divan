@@ -145,7 +145,7 @@ button.columnAddBtn:hover {
   padding: 14px 16px 14px 20px;
   cursor: grab;
   user-select: none;
-  box-shadow: 0 1px 0 rgba(20, 30, 60, 0.06), 0 0 0 1px var(--border-default);
+  box-shadow: 0 1px 0 rgba(var(--shadow-tint), 0.06), 0 0 0 1px var(--border-default);
   transition: box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
@@ -162,7 +162,7 @@ button.columnAddBtn:hover {
 }
 
 .pr_low { --prio: var(--slate); }
-.pr_medium { --prio: var(--cobalt); }
+.pr_medium { --prio: var(--erguvan); }
 .pr_high { --prio: var(--saffron); }
 .pr_urgent { --prio: var(--bole); }
 
@@ -238,6 +238,82 @@ button.columnAddBtn:hover {
   color: var(--text-tertiary);
 }
 
+.taskSubtaskToggle {
+  height: 22px;
+  margin: -3px 0;
+  padding: 0 4px 0 6px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-default);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
+}
+
+.taskSubtaskToggle:hover,
+.taskSubtaskToggleOpen {
+  border-color: var(--honey);
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--honey) 10%, transparent);
+}
+
+.taskSubtaskChevron {
+  color: var(--honey);
+  transition: transform var(--transition-base);
+}
+
+.taskSubtaskToggleOpen .taskSubtaskChevron {
+  transform: rotate(180deg);
+}
+
+/* Kartın içinde açılan küçük alt görev listesi */
+.taskSubtaskList {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-hover);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.taskSubtaskItem {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--text-secondary);
+}
+
+.taskSubtaskItem svg {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+.taskSubtaskItem span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskSubtaskItem:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.taskSubtaskDone span {
+  text-decoration: line-through;
+  color: var(--text-tertiary);
+}
+
+.taskSubtaskDone svg {
+  color: var(--pine);
+}
+
 .taskDue {
   font-size: 0.75rem;
   color: var(--text-secondary);
@@ -293,7 +369,7 @@ button.columnAddBtn:hover {
 .detailOverlay {
   position: fixed;
   inset: 0;
-  background: rgba(10, 18, 44, 0.55);
+  background: rgba(var(--shadow-tint), 0.55);
   z-index: 200;
   display: flex;
   align-items: flex-start;
@@ -308,7 +384,7 @@ button.columnAddBtn:hover {
   max-width: 1040px;
   background: var(--bg-secondary);
   border-radius: var(--radius-lg);
-  box-shadow: 0 24px 64px rgba(10, 18, 44, 0.35);
+  box-shadow: 0 24px 64px rgba(var(--shadow-tint), 0.35);
   overflow: hidden;
   animation: sheetIn 0.22s ease;
 }
@@ -324,7 +400,7 @@ button.columnAddBtn:hover {
   align-items: flex-start;
   gap: 24px;
   padding: 32px 40px 28px;
-  background: var(--lane, var(--cobalt));
+  background: var(--lane, var(--garnet));
   color: #fff;
   border-bottom: 3px solid var(--honey);
   position: relative;
@@ -476,7 +552,7 @@ input.detailTitle:focus {
 }
 
 .detailSection h4 svg {
-  color: var(--cobalt);
+  color: var(--garnet);
 }
 
 .detailSide .detailSection h4 {
@@ -972,4 +1048,14 @@ input.detailTitle:focus {
   .detailBody {
     grid-template-columns: minmax(0, 1fr) 280px;
   }
+}
+
+/* Yapay zekâ düğmesi telefonda kısa etiketle tek satıra sığar */
+.aiShort {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .aiLong { display: none; }
+  .aiShort { display: inline; }
 }

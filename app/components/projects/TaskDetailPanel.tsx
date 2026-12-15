@@ -28,9 +28,9 @@ interface Props {
 
 const LANE: Record<string, string> = {
   todo: 'var(--deep-slate)',
-  in_progress: 'var(--deep-cobalt)',
+  in_progress: 'var(--deep-erguvan)',
   review: 'var(--deep-saffron)',
-  done: 'var(--deep-turquoise)',
+  done: 'var(--deep-pine)',
 };
 
 const LABEL_COLORS = ['#b8901f', '#3d63a8', '#3f8a64', '#b5483a', '#7a5a93', '#b15a7a', '#6b7a80'];
@@ -191,7 +191,7 @@ export default function TaskDetailPanel(props: Props) {
   return (
     <div className={styles.detailOverlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <aside className={styles.detailPanel} role="dialog" aria-label="Görev ayrıntısı">
-        <div className={styles.detailHeader} style={{ ['--lane' as string]: LANE[task.status] ?? 'var(--deep-cobalt)' }}>
+        <div className={styles.detailHeader} style={{ ['--lane' as string]: LANE[task.status] ?? 'var(--deep-garnet)' }}>
           <div className={styles.grow}>
             <span className={styles.detailTaskKey}>
               {STATUS_LABELS[task.status as keyof typeof STATUS_LABELS] ?? task.status}, {task.creator.name} oluşturdu, {relativeTime(task.created_at)}

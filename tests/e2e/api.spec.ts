@@ -118,6 +118,31 @@ test('görev akışı: üye oluşturur, izleyici değiştiremez', async () => {
   expect((await burak.delete(`/api/tasks/${task.id}`)).status()).toBe(403);
 });
 
+test('yapay zekâ görev planı: anahtar yoksa kapalı, onaylanan plan yetkiye göre eklenir', async () => {
+  // Test ortamında ne kullanıcı anahtarı ne GEMINI_API_KEY var
+  const status = await json(await burak.get('/api/ai/task-plan'));
+  expect(status.available).toBe(false);
+  expect((await burak.post('/api/ai/task-plan', { data: { projectId: ids.project, goal: 'Giriş sayfasını yeniden tasarla' } })).status()).toBe(400);
+
+  const plan = [
+    { title: 'Tasarım taslağı', description: 'Figma taslağı', priority: 'high', subtasks: ['Renkler', 'Yazı tipleri'] },
+    { title: 'Uygula', priority: 'bilinmeyen' },
+    { title: '' },
+  ];
+  // İzleyici ekleyemez, proje dışındaki kişi projeyi göremez
+  expect((await cem.post('/api/ai/task-plan/create', { data: { projectId: ids.project, tasks: plan } })).status()).toBe(403);
+  expect((await outsider.post('/api/ai/task-plan/create', { data: { projectId: ids.project, tasks: plan } })).status()).toBe(404);
+  expect((await burak.post('/api/ai/task-plan/create', { data: { projectId: ids.project, tasks: [] } })).status()).toBe(400);
+
+  const { tasks } = await json(await burak.post('/api/ai/task-plan/create', { data: { projectId: ids.project, tasks: plan } }));
+  expect(tasks).toHaveLength(4);
+  const [parent, sub1, sub2, second] = tasks;
+  expect([sub1.parent_task_id, sub2.parent_task_id]).toEqual([parent.id, parent.id]);
+  expect(second.priority).toBe('medium');
+  expect(tasks.every((t: { status: string; assignees: unknown[] }) => t.status === 'todo' && t.assignees.length === 0)).toBe(true);
+  for (const t of [parent, second]) await json(await ayse.delete(`/api/tasks/${t.id}`));
+});
+
 test('proje rolü: yönetici bir üyeyi izleyiciye düşürebilir', async () => {
   await json(await ayse.post(`/api/projects/${ids.project}/members`, { data: { user_id: ids.burak, role_id: 4 } }));
   const members = await json<{ user: { id: number }; project_role_id: number }[]>(await ayse.get(`/api/projects/${ids.project}/members`));

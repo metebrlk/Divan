@@ -32,3 +32,35 @@ export function geminiError(error: unknown): never {
   }
   throw new HttpError(502, 'Yapay zekâ servisi şu an yanıt vermiyor.');
 }
+
+// ─── Paylaşılan anahtar (GEMINI_API_KEY) ────────────────────
+// Kullanıcının kendi anahtarı yoksa, sunucuda GEMINI_API_KEY tanımlıysa o kullanılır.
+// Canlı demo herkese açık olduğundan paylaşılan anahtar günlük kotayla sınırlanır.
+
+export const SHARED_DAILY_LIMIT = { user: 10, demo: 3 } as const;
+/** Yeni hesap açarak kotayı katlamaya karşı: paylaşılan anahtarın herkes için toplam günlük tavanı */
+export const SHARED_GLOBAL_DAILY = Number(process.env.GEMINI_SHARED_DAILY_CAP) || 100;
+export const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface AiSource {
+  ai: GoogleGenAI | null;
+  /** own: kullanıcının anahtarı, shared: sunucu anahtarı, null: hiçbiri */
+  source: 'own' | 'shared' | null;
+  /** paylaşılan anahtarda günlük sınır; kendi anahtarında null */
+  dailyLimit: number | null;
+}
+
+export async function geminiWithFallback(userId: number): Promise<AiSource> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { gemini_api_key: true, is_demo: true } });
+  const own = decryptSecret(user.gemini_api_key);
+  if (own) return { ai: new GoogleGenAI({ apiKey: own }), source: 'own', dailyLimit: null };
+  const shared = process.env.GEMINI_API_KEY?.trim();
+  if (shared) {
+    return {
+      ai: new GoogleGenAI({ apiKey: shared }),
+      source: 'shared',
+      dailyLimit: user.is_demo ? SHARED_DAILY_LIMIT.demo : SHARED_DAILY_LIMIT.user,
+    };
+  }
+  return { ai: null, source: null, dailyLimit: null };
+}

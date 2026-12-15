@@ -7,7 +7,7 @@ Bu belge, projede çalışacak kişi ve yapay zekâ ajanları için kısa bir yo
 - Prisma 6 + PostgreSQL. Şema değişikliği: `npx prisma migrate dev --name <ad>` (db push kullanmayın; migration'lar `prisma/migrations` altında).
 - Stil: CSS Modules + `app/globals.css` değişkenleri. Tailwind yok.
 - İkonlar `lucide-react`, bildirim baloncukları `react-hot-toast`, sürükle-bırak `@dnd-kit/core`.
-- Yapay zekâ: `@google/genai`, model `GEMINI_MODEL` ortam değişkeninden.
+- Yapay zekâ: `@google/genai`, model `GEMINI_MODEL` ortam değişkeninden. Anahtar önce kullanıcının kendi anahtarı (Ayarlar), yoksa sunucudaki `GEMINI_API_KEY` (günlük kotalı, `geminiWithFallback`).
 - Barındırma: Vercel + Neon. Uzun süre açık kalan bağlantı (WebSocket) ve arka plan işi yok.
 
 ## Klasörler
@@ -27,9 +27,10 @@ Bu belge, projede çalışacak kişi ve yapay zekâ ajanları için kısa bir yo
 6. Yeni özellik için test: yetki kuralları `tests/e2e/api.spec.ts`, saf fonksiyonlar `tests/unit`.
 
 ## Tasarım dili
-- Fikir: İznik çinisi ve divan. Üstte kobalt bant (`--band-bg`, `--band-deep`) ve altında 3px altın çizgi (`--honey`); çalışma alanı taş grisi (`--bg-primary`), kartlar beyaz.
-- Renkler İznik paletinden: `--cobalt`, `--turquoise`, `--saffron`, `--bole`, `--slate`. Üstünde beyaz yazı olan dolu yüzeylerde iki temada da koyu kalan `--deep-*` sürümleri kullanılır (kanban şeritleri, proje/ekip karoları, görev başlığı).
+- Fikir: divan ve kaftan. Üstte lal (nar kırmızısı) bant (`--band-bg`, `--band-deep`) ve altında 3px altın sırma çizgi (`--honey`); çalışma alanı parşömen (`--bg-primary`), kartlar fildişi. Koyu tema lacivert değil, sıcak is siyahıdır.
+- Renkler kaftan paletinden: `--garnet` (lal), `--pine` (çam yeşili), `--saffron`, `--erguvan`, `--bole` (zencefre, yalnızca acil/tehlike), `--slate` (sıcak taş). Üstünde beyaz yazı olan dolu yüzeylerde iki temada da koyu kalan `--deep-*` sürümleri kullanılır (kanban şeritleri, proje/ekip karoları, görev başlığı). Gölgeler `rgba(var(--shadow-tint), a)` ile yazılır; lacivert tonlu gölge kullanılmaz.
 - Yazı: başlıklar Newsreader serif (`--font-display`), gövde Schibsted Grotesk. BÜYÜK HARF etiket ve emoji ikon yok (lucide).
 - Yerleşim simetrik: üst menüde 3 bağlantı, ortada logo, 3 bağlantı; sayfalar `PageHero` bandıyla ortalanmış serif başlıkla açılır, içerik `overlap` ile bandın üstüne biner. Izgaralar sabit genişlikli kolonlarla ortalanır.
 - Bant üstündeki sekmeler global `.hero-tabs` (aria-selected ile). Çini deseni `public/brand/pattern.svg`, düşük opaklıkla.
-- Düğmeler hap biçiminde; birincil kobalt, bant üstünde altın.
+- Düğmeler hap biçiminde; birincil lal, bant üstünde altın.
+- Kanban kartında alt görev sayacı bir düğmedir: ok listeyi kartın içinde küçük satırlarla açar; satıra tıklamak alt görevi açar.

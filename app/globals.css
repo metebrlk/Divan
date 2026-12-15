@@ -1,64 +1,68 @@
 /* ═══════════════════════════════════════════
    Divan — Tasarım sistemi
-   Kurul masası: koyu yeşil kenar çubuğu, taş grisi çalışma alanı,
-   logodaki bal altını yalnızca marka ve seçili durum için.
+   Kaftan paleti: lal (nar kırmızısı) bant, altın sırma çizgi, parşömen
+   çalışma alanı; yanında çam yeşili, safran, erguvan ve zencefre.
+   Koyu tema lacivert değil, sıcak bir is siyahıdır.
    Renkler yalnızca bu değişkenlerden kullanılır (açık/koyu tema).
    ═══════════════════════════════════════════ */
 
 :root {
   color-scheme: light;
 
-  /* Zemin */
-  --bg-primary: #f3f2ee;      /* sayfa zemini */
-  --bg-secondary: #ffffff;    /* kart, panel */
-  --bg-tertiary: #e9e7e0;     /* gömük alan */
-  --bg-surface: rgba(20, 30, 60, 0.04);
-  --bg-surface-hover: rgba(20, 30, 60, 0.07);
-  --bg-glass: rgba(255, 255, 255, 0.94);
+  /* Zemin: parşömen */
+  --bg-primary: #f4eee3;      /* sayfa zemini */
+  --bg-secondary: #fffcf7;    /* kart, panel */
+  --bg-tertiary: #ebe2d2;     /* gömük alan */
+  --bg-surface: rgba(70, 25, 25, 0.04);
+  --bg-surface-hover: rgba(70, 25, 25, 0.07);
+  --bg-glass: rgba(255, 252, 247, 0.94);
 
-  /* Çini mavisi bant: üst çubuk ve sayfa başlıkları */
-  --band-bg: #1c3a8a;
-  --band-deep: #132a68;
-  --band-text: #ffffff;
-  --band-text-muted: rgba(255, 255, 255, 0.74);
+  /* Lal bant: üst çubuk ve sayfa başlıkları */
+  --band-bg: #6e1a2a;
+  --band-deep: #4c0f1c;
+  --band-text: #fff8ee;
+  --band-text-muted: rgba(255, 244, 230, 0.76);
 
-  /* Çini paleti */
-  --honey: #d4a72c;           /* altın */
-  --cobalt: #1c3a8a;
-  --turquoise: #1a8a84;
-  --saffron: #c8891a;
-  --bole: #b8392a;            /* İznik kırmızısı */
-  --slate: #5b6472;
-  /* Beyaz yazı taşıyan dolu yüzeyler: iki temada da koyu kalır */
-  --deep-cobalt: #1c3a8a;
-  --deep-turquoise: #146e69;
-  --deep-saffron: #96600e;
-  --deep-bole: #a8321f;
-  --deep-slate: #4b5361;
+  /* Kaftan paleti */
+  --honey: #d4a33a;           /* altın sırma */
+  --garnet: #7d1f2f;          /* lal */
+  --pine: #1f5e4b;            /* çam yeşili */
+  --saffron: #b9771a;         /* safran */
+  --bole: #c4401f;            /* zencefre (acil) */
+  --slate: #6e655c;           /* sıcak taş */
+  --erguvan: #7b3f78;         /* erguvan moru */
 
-  --accent-primary: #1c3a8a;
-  --accent-primary-hover: #132a68;
-  --accent-primary-glow: rgba(28, 58, 138, 0.25);
-  --accent-soft: rgba(28, 58, 138, 0.09);
-  --text-on-accent: #ffffff;
-  --ink-button: #1c3a8a;
-  --ink-button-hover: #132a68;
-  --accent-secondary: #1a8a84;
-  --accent-secondary-hover: #157470;
-  --accent-warning: #c8891a;
-  --accent-danger: #b8392a;
-  --accent-danger-hover: #9c2f22;
-  --accent-info: #1c3a8a;
+  /* Üstünde beyaz yazı olan dolu yüzeyler: iki temada da koyu kalır */
+  --deep-garnet: #6e1a2a;
+  --deep-pine: #1d5444;
+  --deep-saffron: #8f5a10;
+  --deep-bole: #a6361b;
+  --deep-slate: #574f48;
+  --deep-erguvan: #63305f;
 
-  /* Metin */
-  --text-primary: #1a1c24;
-  --text-secondary: #4f5361;
-  --text-tertiary: #858896;
-  --text-inverse: #ffffff;
+  --accent-primary: #7d1f2f;
+  --accent-primary-hover: #5e1522;
+  --accent-primary-glow: rgba(125, 31, 47, 0.25);
+  --accent-soft: rgba(125, 31, 47, 0.08);
+  --text-on-accent: #fff8ee;
+  --ink-button: #7d1f2f;
+  --ink-button-hover: #5e1522;
+  --accent-secondary: #1f5e4b;
+  --accent-secondary-hover: #184c3c;
+  --accent-warning: #b9771a;
+  --accent-danger: #c4401f;
+  --accent-danger-hover: #a6361b;
+  --accent-info: #7b3f78;
 
-  /* Çizgi */
-  --border-default: #dddbd3;
-  --border-hover: #bdbab0;
+  /* Metin: mürekkep */
+  --text-primary: #241816;
+  --text-secondary: #5a4a44;
+  --text-tertiary: #8b7b72;
+  --text-inverse: #fff8ee;
+
+  /* Kenarlık */
+  --border-default: #e2d6c3;
+  --border-hover: #c6b69e;
   --border-focus: var(--honey);
 
   --radius-sm: 4px;
@@ -67,9 +71,10 @@
   --radius-xl: 20px;
   --radius-full: 9999px;
 
-  --shadow-sm: 0 1px 2px rgba(20, 30, 60, 0.06);
-  --shadow-md: 0 10px 24px -12px rgba(20, 30, 60, 0.28);
-  --shadow-lg: 0 28px 60px -24px rgba(20, 30, 60, 0.45);
+  --shadow-tint: 60, 22, 20;
+  --shadow-sm: 0 1px 2px rgba(var(--shadow-tint), 0.06);
+  --shadow-md: 0 10px 24px -12px rgba(var(--shadow-tint), 0.28);
+  --shadow-lg: 0 28px 60px -24px rgba(var(--shadow-tint), 0.45);
   --shadow-glow: none;
 
   --font-display: var(--font-serif), Georgia, 'Times New Roman', serif;
@@ -87,43 +92,47 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg-primary: #0e1222;
-  --bg-secondary: #161b2f;
-  --bg-tertiary: #1f2540;
-  --bg-surface: rgba(255, 255, 255, 0.04);
-  --bg-surface-hover: rgba(255, 255, 255, 0.07);
-  --bg-glass: rgba(22, 27, 47, 0.95);
+  /* Zemin: is siyahı, hafif kahve */
+  --bg-primary: #14100e;
+  --bg-secondary: #1e1816;
+  --bg-tertiary: #29211e;
+  --bg-surface: rgba(255, 236, 220, 0.04);
+  --bg-surface-hover: rgba(255, 236, 220, 0.07);
+  --bg-glass: rgba(30, 24, 22, 0.95);
 
-  --band-bg: #10204f;
-  --band-deep: #0a1638;
+  --band-bg: #3f0f19;
+  --band-deep: #2a0910;
 
-  --cobalt: #6f93e8;
-  --turquoise: #3fb3ac;
-  --saffron: #e0a63e;
-  --bole: #e06a58;
-  --slate: #8b93a6;
+  --garnet: #e58893;
+  --pine: #5fb596;
+  --saffron: #e3a645;
+  --bole: #ee7a55;
+  --slate: #a69a8f;
+  --erguvan: #c890c3;
 
-  --accent-primary: #8eabf0;
-  --accent-primary-hover: #aac1f5;
-  --accent-soft: rgba(142, 171, 240, 0.12);
-  --text-on-accent: #0e1222;
-  --ink-button: #d4a72c;
-  --ink-button-hover: #e3bb4c;
-  --accent-secondary: #3fb3ac;
-  --accent-secondary-hover: #57c4bd;
-  --accent-warning: #e0a63e;
-  --accent-danger: #e06a58;
-  --accent-danger-hover: #ea8070;
-  --accent-info: #8eabf0;
+  --accent-primary: #e8949d;
+  --accent-primary-hover: #f0aeb5;
+  --accent-primary-glow: rgba(232, 148, 157, 0.25);
+  --accent-soft: rgba(232, 148, 157, 0.12);
+  --text-on-accent: #14100e;
+  --ink-button: #d4a33a;
+  --ink-button-hover: #e3b856;
+  --accent-secondary: #5fb596;
+  --accent-secondary-hover: #78c4a8;
+  --accent-warning: #e3a645;
+  --accent-danger: #ee7a55;
+  --accent-danger-hover: #f3916f;
+  --accent-info: #c890c3;
 
-  --text-primary: #eceae4;
-  --text-secondary: #a8acbb;
-  --text-tertiary: #737891;
-  --text-inverse: #0e1222;
+  --text-primary: #f2e9de;
+  --text-secondary: #c0b1a3;
+  --text-tertiary: #887a6f;
+  --text-inverse: #14100e;
 
-  --border-default: rgba(255, 255, 255, 0.09);
-  --border-hover: rgba(255, 255, 255, 0.18);
+  --border-default: rgba(255, 236, 220, 0.09);
+  --border-hover: rgba(255, 236, 220, 0.18);
 
+  --shadow-tint: 0, 0, 0;
   --shadow-sm: none;
   --shadow-md: 0 10px 24px -12px rgba(0, 0, 0, 0.7);
   --shadow-lg: 0 28px 60px -24px rgba(0, 0, 0, 0.8);

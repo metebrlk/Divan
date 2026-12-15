@@ -12,7 +12,7 @@ export function initials(name?: string | null): string {
     .join('');
 }
 
-const AVATAR_COLORS = ['#b8901f', '#2f8580', '#3d63a8', '#b15a7a', '#c06a2b', '#4f8f3a', '#7a5a93', '#b5483a'];
+const AVATAR_COLORS = ['#b8901f', '#1f5e4b', '#7b3f78', '#b15a7a', '#c06a2b', '#4f7a3a', '#5e4a7a', '#a6361b'];
 
 /** Aynı kullanıcıya her zaman aynı avatar rengi. */
 export function avatarColor(seed: number | string | undefined): string {

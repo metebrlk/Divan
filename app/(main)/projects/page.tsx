@@ -11,7 +11,7 @@ import { api, errorMessage } from '@/app/lib/client/api';
 import type { ProjectListItem, TeamListItem } from '@/app/lib/client/types';
 import styles from './projects.module.css';
 
-const TILES = ['var(--deep-cobalt)', 'var(--deep-turquoise)', 'var(--deep-bole)', 'var(--deep-saffron)'];
+const TILES = ['var(--deep-garnet)', 'var(--deep-pine)', 'var(--deep-erguvan)', 'var(--deep-saffron)'];
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<ProjectListItem[] | null>(null);

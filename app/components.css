@@ -701,6 +701,6 @@
 .hero-tabs button[aria-selected='true'] {
   background: #fff;
   border-color: #fff;
-  color: var(--deep-cobalt);
+  color: var(--deep-garnet);
   font-weight: 600;
 }

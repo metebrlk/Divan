@@ -185,14 +185,14 @@
   white-space: pre-wrap;
   word-break: break-word;
   background: var(--bg-secondary);
-  box-shadow: 0 2px 8px rgba(10, 18, 44, 0.08);
+  box-shadow: 0 2px 8px rgba(var(--shadow-tint), 0.08);
   align-self: flex-start;
   border-bottom-left-radius: 4px;
 }
 
 .mine {
   align-self: flex-end;
-  background: var(--deep-cobalt);
+  background: var(--deep-garnet);
   color: #fff;
   border-bottom-left-radius: 18px;
   border-bottom-right-radius: 4px;

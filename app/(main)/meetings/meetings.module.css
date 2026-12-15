@@ -17,13 +17,13 @@
   border-radius: var(--radius-lg);
   overflow: hidden;
   text-align: left;
-  box-shadow: 0 12px 32px rgba(10, 18, 44, 0.14);
+  box-shadow: 0 12px 32px rgba(var(--shadow-tint), 0.14);
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 18px 40px rgba(10, 18, 44, 0.2);
+  box-shadow: 0 18px 40px rgba(var(--shadow-tint), 0.2);
 }
 
 /* Takvim yaprağı */
@@ -35,7 +35,7 @@
   justify-content: center;
   gap: 2px;
   padding: 20px 8px;
-  background: var(--deep-cobalt);
+  background: var(--deep-garnet);
   color: rgba(255, 255, 255, 0.82);
   border-right: 3px solid var(--honey);
   font-size: 0.8125rem;

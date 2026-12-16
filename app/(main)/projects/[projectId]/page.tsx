@@ -25,6 +25,7 @@ import { api, ApiError, errorMessage } from '@/app/lib/client/api';
 import { useCurrentUser } from '@/app/lib/client/user';
 import { PRIORITY_LABELS } from '@/app/lib/client/format';
 import { can, type Label, type ProjectDetail, type ProjectMember, type ProjectTeam, type RoleInfo, type Task } from '@/app/lib/client/types';
+import { activeFilterCount, DUE_LABELS, EMPTY_FILTERS, filtersFromParams, filtersToSearch, filterTasks, type TaskFilters } from '@/app/lib/client/task-filter';
 import { projectUrls } from '@/app/lib/client/project-urls';
 import { SYSTEM_ROLES } from '@/app/lib/roles';
 import page from '@/app/components/projects/project-page.module.css';
@@ -66,11 +67,15 @@ function ProjectBoard() {
   const [view, setView] = useState<View>('board');
   const [collapsed, setCollapsed] = useState(false);
 
-  const [showFilters, setShowFilters] = useState(false);
-  const [search, setSearch] = useState('');
-  const [priority, setPriority] = useState('all');
-  const [assignee, setAssignee] = useState('all');
-  const [labelFilter, setLabelFilter] = useState('all');
+  const [showFilters, setShowFilters] = useState(() => activeFilterCount(filtersFromParams(searchParams)) > 0);
+  // Filtreler adres çubuğunda tutulur: sayfa yenilenince kaybolmaz, bağlantı paylaşılabilir.
+  const [filters, setFilters] = useState<TaskFilters>(() => filtersFromParams(searchParams));
+  const setFilter = (key: keyof TaskFilters, value: string) => setFilters((f) => ({ ...f, [key]: value }));
+  const { q: search, priority, assignee, label: labelFilter, due } = filters;
+  useEffect(() => {
+    const next = filtersToSearch(filters, window.location.search);
+    if (next !== window.location.search) window.history.replaceState(null, '', `${window.location.pathname}${next}`);
+  }, [filters]);
 
   const loadMembers = useCallback(async () => {
     const [m, t] = await Promise.all([api.get<ProjectMember[]>(urls.members), api.get<ProjectTeam[]>(urls.teams)]);
@@ -150,21 +155,13 @@ function ProjectBoard() {
     return map;
   }, [tasks]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase('tr');
-    return topLevel.filter((t) => {
-      if (priority !== 'all' && t.priority !== priority) return false;
-      if (assignee === 'me' && !t.assignees.some((a) => a.user_id === user?.id)) return false;
-      if (assignee === 'none' && (t.assignees.length > 0 || t.assigned_teams.length > 0)) return false;
-      if (!['all', 'me', 'none'].includes(assignee) && !t.assignees.some((a) => a.user_id === Number(assignee))) return false;
-      if (labelFilter !== 'all' && !t.labels.some((l) => l.label_id === Number(labelFilter))) return false;
-      if (q && !`${t.title} ${t.description ?? ''}`.toLocaleLowerCase('tr').includes(q)) return false;
-      return true;
-    });
-  }, [topLevel, search, priority, assignee, labelFilter, user?.id]);
+  const filtered = useMemo(
+    () => filterTasks(topLevel, filters, { userId: user?.id, subtasksOf: (t) => subtasksByParent.get(t.id) }),
+    [topLevel, filters, subtasksByParent, user?.id],
+  );
 
-  const activeFilterCount = [priority, assignee, labelFilter].filter((v) => v !== 'all').length;
-  const filtersActive = !!search || activeFilterCount > 0;
+  const filterCount = activeFilterCount(filters);
+  const filtersActive = !!search || filterCount > 0;
 
   if (error) {
     return (
@@ -256,7 +253,7 @@ function ProjectBoard() {
 
   const closeTask = () => {
     setSelectedId(null);
-    if (searchParams.get('taskId')) router.replace(`/projects/${projectId}`, { scroll: false });
+    if (searchParams.get('taskId')) router.replace(`/projects/${projectId}${filtersToSearch(filters, '')}`, { scroll: false });
   };
 
   const viewProps = {
@@ -305,33 +302,33 @@ function ProjectBoard() {
 
             <label className={page.search}>
               <Search size={15} />
-              <input placeholder="Görevlerde ara" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Görevlerde ara" />
+              <input placeholder="Görevlerde ara" value={search} onChange={(e) => setFilter('q', e.target.value)} aria-label="Görevlerde ara" />
               {search && (
-                <button onClick={() => setSearch('')} aria-label="Aramayı temizle">
+                <button onClick={() => setFilter('q', '')} aria-label="Aramayı temizle">
                   <X size={14} />
                 </button>
               )}
             </label>
 
             <button
-              className={`${page.filterBtn} ${showFilters || activeFilterCount > 0 ? page.filterBtnOn : ''}`}
+              className={`${page.filterBtn} ${showFilters || filterCount > 0 ? page.filterBtnOn : ''}`}
               onClick={() => setShowFilters(!showFilters)}
               aria-expanded={showFilters}
             >
               <SlidersHorizontal size={15} /> Filtre
-              {activeFilterCount > 0 && <b>{activeFilterCount}</b>}
+              {filterCount > 0 && <b>{filterCount}</b>}
             </button>
           </div>
 
           <div className={`${page.filters} ${showFilters ? page.filtersOpen : ''}`} aria-hidden={!showFilters}>
             <div className={page.filtersInner}>
-              <select className="select" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Öncelik" tabIndex={showFilters ? 0 : -1}>
+              <select className="select" value={priority} onChange={(e) => setFilter('priority', e.target.value)} aria-label="Öncelik" tabIndex={showFilters ? 0 : -1}>
                 <option value="all">Tüm öncelikler</option>
                 {Object.entries(PRIORITY_LABELS).map(([v, l]) => (
                   <option key={v} value={v}>{l}</option>
                 ))}
               </select>
-              <select className="select" value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Atanan" tabIndex={showFilters ? 0 : -1}>
+              <select className="select" value={assignee} onChange={(e) => setFilter('assignee', e.target.value)} aria-label="Atanan" tabIndex={showFilters ? 0 : -1}>
                 <option value="all">Herkes</option>
                 <option value="me">Bana atananlar</option>
                 <option value="none">Atanmamış</option>
@@ -339,8 +336,14 @@ function ProjectBoard() {
                   <option key={m.user.id} value={m.user.id}>{m.user.name}</option>
                 ))}
               </select>
+              <select className="select" value={due} onChange={(e) => setFilter('due', e.target.value)} aria-label="Teslim" tabIndex={showFilters ? 0 : -1}>
+                <option value="all">Tüm tarihler</option>
+                {Object.entries(DUE_LABELS).map(([v, l]) => (
+                  <option key={v} value={v}>{l}</option>
+                ))}
+              </select>
               {labels.length > 0 && (
-                <select className="select" value={labelFilter} onChange={(e) => setLabelFilter(e.target.value)} aria-label="Etiket" tabIndex={showFilters ? 0 : -1}>
+                <select className="select" value={labelFilter} onChange={(e) => setFilter('label', e.target.value)} aria-label="Etiket" tabIndex={showFilters ? 0 : -1}>
                   <option value="all">Tüm etiketler</option>
                   {labels.map((l) => (
                     <option key={l.id} value={l.id}>{l.name}</option>
@@ -351,12 +354,7 @@ function ProjectBoard() {
                 <button
                   className="btn btn-ghost btn-sm"
                   tabIndex={showFilters ? 0 : -1}
-                  onClick={() => {
-                    setSearch('');
-                    setPriority('all');
-                    setAssignee('all');
-                    setLabelFilter('all');
-                  }}
+                  onClick={() => setFilters(EMPTY_FILTERS)}
                 >
                   Temizle
                 </button>

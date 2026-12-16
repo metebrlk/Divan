@@ -463,7 +463,7 @@ export default function TaskDetailPanel(props: Props) {
                 <span className={styles.metaLabel}>
                   <Clock size={14} /> Durum
                 </span>
-                <select className="select select-sm" value={task.status} disabled={!canStatus} onChange={(e) => patch({ status: e.target.value })}>
+                <select className="select select-sm" aria-label="Durum" value={task.status} disabled={!canStatus} onChange={(e) => patch({ status: e.target.value })}>
                   {Object.entries(STATUS_LABELS).map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
                   ))}

@@ -8,14 +8,15 @@ import TopBar from '@/app/components/layout/TopBar/TopBar';
 import PageHero from '@/app/components/ui/PageHero';
 import CreateProjectModal from '@/app/components/projects/CreateProjectModal';
 import { api, errorMessage } from '@/app/lib/client/api';
+import { prefetchProject } from '@/app/lib/client/project-urls';
 import type { ProjectListItem, TeamListItem } from '@/app/lib/client/types';
 import styles from './projects.module.css';
 
 const TILES = ['var(--deep-garnet)', 'var(--deep-pine)', 'var(--deep-erguvan)', 'var(--deep-saffron)'];
 
 export default function ProjectsPage() {
-  const [projects, setProjects] = useState<ProjectListItem[] | null>(null);
-  const [teams, setTeams] = useState<TeamListItem[]>([]);
+  const [projects, setProjects] = useState<ProjectListItem[] | null>(() => api.peek<ProjectListItem[]>('/api/projects') ?? null);
+  const [teams, setTeams] = useState<TeamListItem[]>(() => api.peek<TeamListItem[]>('/api/teams') ?? []);
   const [showCreate, setShowCreate] = useState(false);
   const [filter, setFilter] = useState<number | 'all'>('all');
 
@@ -71,7 +72,7 @@ export default function ProjectsPage() {
           {shown.map((p) => {
             const progress = p.task_count ? Math.round((p.done_count / p.task_count) * 100) : 0;
             return (
-              <Link href={`/projects/${p.id}`} key={p.id} className={styles.projectCard} style={{ ['--tile' as string]: TILES[p.id % TILES.length] }}>
+              <Link href={`/projects/${p.id}`} key={p.id} onMouseEnter={() => prefetchProject(p.id)} onFocus={() => prefetchProject(p.id)} onTouchStart={() => prefetchProject(p.id)} className={styles.projectCard} style={{ ['--tile' as string]: TILES[p.id % TILES.length] }}>
                 <div className={styles.cardTile}>
                   <div className={styles.cardTop}>
                     <span className={styles.teamName}>{p.team.name}</span>

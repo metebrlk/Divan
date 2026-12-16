@@ -55,7 +55,7 @@ test('proje panosu: görev aç, yorum yaz, durum değiştir, yeni görev', async
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 
-  await page.getByRole('button', { name: 'Görev', exact: true }).click();
+  await page.getByRole('button', { name: 'Yeni görev', exact: true }).click();
   await page.getByLabel('Başlık').fill('E2E görevi');
   await page.getByRole('button', { name: 'Oluştur', exact: true }).click();
   await expect(page.getByText('E2E görevi')).toBeVisible();
@@ -63,6 +63,27 @@ test('proje panosu: görev aç, yorum yaz, durum değiştir, yeni görev', async
   // Bildirimden gelinen ?taskId= bağlantısı paneli açar
   await page.reload();
   await expect(page.getByText('E2E görevi')).toBeVisible();
+});
+
+test('proje görünümleri: liste ve zaman, seçim hatırlanır', async ({ page }) => {
+  await enterDemo(page);
+  await page.goto('/projects');
+  await page.getByText('Mobil Uygulama v2').first().click();
+  await expect(page.getByRole('heading', { name: 'Mobil Uygulama v2' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Liste' }).click();
+  await expect(page.getByRole('tab', { name: 'Liste' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: /Crash raporlarını incele/ })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Zaman' }).click();
+  await expect(page.getByRole('heading', { name: 'Tarihsiz' })).toBeVisible();
+
+  // Tercih tarayıcıda kalır; panel daraltılıp açılabilir
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Zaman' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', { name: 'Paneli daralt' }).click();
+  await page.getByRole('button', { name: 'Paneli aç' }).click();
+  await page.getByRole('tab', { name: 'Pano' }).click();
 });
 
 test('toplantılar: liste ve ayrıntı paneli', async ({ page }) => {

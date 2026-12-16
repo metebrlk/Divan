@@ -47,13 +47,13 @@
 /* ── Pano ── */
 .boardContainer {
   overflow-x: auto;
-  padding: 40px var(--gutter) 64px;
+  padding: var(--board-pad, 40px var(--gutter) 64px);
 }
 
 /* Dört eşit şerit: her durumun kendi çini rengi var */
 .board {
   display: grid;
-  grid-template-columns: repeat(4, minmax(280px, 1fr));
+  grid-template-columns: repeat(4, minmax(var(--board-col-min, 280px), 1fr));
   gap: 20px;
   max-width: 1600px;
   margin: 0 auto;
@@ -69,7 +69,7 @@
   overflow: hidden;
   min-height: 420px;
   /* Sütun ekrana sığar; uzun listeler sütunun içinde kayar, başlık yerinde kalır */
-  max-height: calc(100dvh - var(--topbar-height) - 40px);
+  max-height: var(--board-max-h, calc(100dvh - var(--topbar-height) - 40px));
 }
 
 .columnHeader {
@@ -173,7 +173,13 @@ button.columnAddBtn:hover {
   cursor: grab;
   user-select: none;
   box-shadow: 0 1px 0 rgba(var(--shadow-tint), 0.06), 0 0 0 1px var(--border-default);
-  transition: box-shadow var(--transition-fast), transform var(--transition-fast);
+  transition: box-shadow var(--transition-base), transform var(--transition-base);
+  animation: cardIn 280ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
 /* Sol kenardaki öncelik şeridi */
@@ -195,10 +201,12 @@ button.columnAddBtn:hover {
 
 .taskCard:hover {
   box-shadow: var(--shadow-md), 0 0 0 1px var(--border-hover);
+  transform: translateY(-2px);
 }
 
 .taskCard:active {
   cursor: grabbing;
+  transform: translateY(0) scale(0.99);
 }
 
 .taskCardDragging {
@@ -294,6 +302,7 @@ button.columnAddBtn:hover {
 
 /* Kartın içinde açılan küçük alt görev listesi */
 .taskSubtaskList {
+  animation: slideUp 200ms ease backwards;
   margin-top: 12px;
   padding-top: 8px;
   border-top: 1px dashed var(--border-hover);
@@ -342,6 +351,7 @@ button.columnAddBtn:hover {
 }
 
 .taskDue {
+  white-space: nowrap;
   font-size: 0.75rem;
   color: var(--text-secondary);
 }
@@ -1028,7 +1038,7 @@ input.detailTitle:focus {
     min-width: 0;
     min-height: 240px;
     /* Alttaki mobil menü (64px) de düşülür */
-    max-height: calc(100dvh - var(--topbar-height) - 64px - 32px);
+    max-height: var(--board-max-h-mobile, calc(100dvh - var(--topbar-height) - 64px - 32px));
     scroll-snap-align: center;
   }
 

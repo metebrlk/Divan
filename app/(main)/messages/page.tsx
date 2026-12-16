@@ -60,7 +60,7 @@ function MessagesView() {
   const activeId = Number(searchParams.get('c')) || null;
   const startWith = Number(searchParams.get('userId')) || null;
 
-  const [conversations, setConversations] = useState<Conversation[] | null>(null);
+  const [conversations, setConversations] = useState<Conversation[] | null>(() => api.peek<Conversation[]>('/api/conversations') ?? null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);

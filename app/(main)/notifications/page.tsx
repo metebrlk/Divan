@@ -25,8 +25,8 @@ interface PendingInvitation {
 export default function NotificationsPage() {
   const router = useRouter();
   const { refresh } = useCurrentUser();
-  const [items, setItems] = useState<AppNotification[] | null>(null);
-  const [invites, setInvites] = useState<PendingInvitation[]>([]);
+  const [items, setItems] = useState<AppNotification[] | null>(() => api.peek<AppNotification[]>('/api/notifications') ?? null);
+  const [invites, setInvites] = useState<PendingInvitation[]>(() => api.peek<PendingInvitation[]>('/api/invitations') ?? []);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
   useEffect(() => {

@@ -20,9 +20,9 @@ function MeetingsView() {
   const { user } = useCurrentUser();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [meetings, setMeetings] = useState<Meeting[] | null>(null);
-  const [teams, setTeams] = useState<TeamListItem[]>([]);
-  const [projects, setProjects] = useState<ProjectListItem[]>([]);
+  const [meetings, setMeetings] = useState<Meeting[] | null>(() => api.peek<Meeting[]>('/api/meetings') ?? null);
+  const [teams, setTeams] = useState<TeamListItem[]>(() => api.peek<TeamListItem[]>('/api/teams') ?? []);
+  const [projects, setProjects] = useState<ProjectListItem[]>(() => api.peek<ProjectListItem[]>('/api/projects') ?? []);
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
   const [creating, setCreating] = useState(false);
   const selectedId = Number(searchParams.get('id')) || null;

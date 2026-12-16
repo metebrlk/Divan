@@ -1,5 +1,6 @@
 'use client';
 
+import { prefetchProject } from '@/app/lib/client/project-urls';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -30,9 +31,9 @@ export default function TeamDetailPage() {
   const { user, refresh: refreshUser } = useCurrentUser();
   const [confirm, confirmDialog] = useConfirm();
 
-  const [team, setTeam] = useState<TeamDetail | null>(null);
-  const [projects, setProjects] = useState<ProjectListItem[]>([]);
-  const [roles, setRoles] = useState<RoleInfo[]>([]);
+  const [team, setTeam] = useState<TeamDetail | null>(() => api.peek<TeamDetail>(`/api/teams/${teamId}`) ?? null);
+  const [projects, setProjects] = useState<ProjectListItem[]>(() => api.peek<ProjectListItem[]>(`/api/projects?team_id=${teamId}`) ?? []);
+  const [roles, setRoles] = useState<RoleInfo[]>(() => api.peek<RoleInfo[]>(`/api/teams/${teamId}/roles`) ?? []);
   const [notFound, setNotFound] = useState(false);
   const [tab, setTab] = useState<Tab>('projects');
   const [modal, setModal] = useState<null | 'project' | 'invite' | 'settings'>(null);
@@ -217,7 +218,7 @@ export default function TeamDetailPage() {
               {projects.map((p) => {
                 const progress = p.task_count ? Math.round((p.done_count / p.task_count) * 100) : 0;
                 return (
-                  <Link key={p.id} href={`/projects/${p.id}`} className={styles.projectCard}>
+                  <Link key={p.id} href={`/projects/${p.id}`} onMouseEnter={() => prefetchProject(p.id)} onFocus={() => prefetchProject(p.id)} onTouchStart={() => prefetchProject(p.id)} className={styles.projectCard}>
                     <div className={styles.projectInfo}>
                       <h4>
                         {p.name}{' '}

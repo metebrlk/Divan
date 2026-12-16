@@ -7,6 +7,16 @@
   min-height: 100dvh;
 }
 
+/* Üst çubuk her sayfada yeniden çizildiği için yalnızca altındaki içerik canlandırılır */
+.page > :not(header) {
+  animation: pageIn 280ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
 @media (max-width: 960px) {
   .main {
     padding-bottom: calc(64px + env(safe-area-inset-bottom));

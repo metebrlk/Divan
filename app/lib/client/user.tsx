@@ -44,6 +44,7 @@ export function useCurrentUser() {
 }
 
 export async function logout() {
+  api.clearCache();
   await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
   window.location.href = '/login';
 }

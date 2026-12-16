@@ -7,7 +7,7 @@ import { Bell, CheckSquare, ChevronDown, FolderKanban, LogOut, Moon, Search, Set
 import { usePathname } from 'next/navigation';
 import Avatar from '@/app/components/ui/Avatar';
 import { useCurrentUser, logout } from '@/app/lib/client/user';
-import { NAV_LEFT, NAV_RIGHT } from '../nav';
+import { NAV_LEFT, NAV_RIGHT, prefetchNav } from '../nav';
 import { api } from '@/app/lib/client/api';
 import { relativeTime } from '@/app/lib/client/format';
 import NotificationIcon from '@/app/components/ui/NotificationIcon';
@@ -135,7 +135,7 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/');
 
   const navLink = ({ href, label }: { href: string; label: string }) => (
-    <Link key={href} href={href} className={`${styles.navLink} ${isActive(href) ? styles.navActive : ''}`} aria-current={isActive(href) ? 'page' : undefined}>
+    <Link key={href} href={href} onMouseEnter={() => prefetchNav(href)} onFocus={() => prefetchNav(href)} className={`${styles.navLink} ${isActive(href) ? styles.navActive : ''}`} aria-current={isActive(href) ? 'page' : undefined}>
       {label}
       {href === '/notifications' && unread > 0 && <span className={styles.navCount}>{unread > 99 ? '99+' : unread}</span>}
     </Link>

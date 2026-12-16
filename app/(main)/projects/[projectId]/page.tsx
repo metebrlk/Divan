@@ -1,13 +1,14 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { Activity, Filter, Globe, Lock, MoreVertical, Plus, ScrollText, Settings, Sparkles, UserPlus, Users } from 'lucide-react';
+import { CalendarRange, Columns3, Rows3, Search, SlidersHorizontal, X } from 'lucide-react';
 import TopBar from '@/app/components/layout/TopBar/TopBar';
-import PageHero from '@/app/components/ui/PageHero';
 import KanbanBoard from '@/app/components/projects/KanbanBoard';
+import ProjectSidebar from '@/app/components/projects/ProjectSidebar';
+import { TaskListView, TaskTimelineView } from '@/app/components/projects/TaskViews';
 import TaskDetailPanel from '@/app/components/projects/TaskDetailPanel';
 import InviteModal from '@/app/components/teams/InviteModal';
 import AiPlanModal from '@/app/components/projects/AiPlanModal';
@@ -24,10 +25,20 @@ import { api, ApiError, errorMessage } from '@/app/lib/client/api';
 import { useCurrentUser } from '@/app/lib/client/user';
 import { PRIORITY_LABELS } from '@/app/lib/client/format';
 import { can, type Label, type ProjectDetail, type ProjectMember, type ProjectTeam, type RoleInfo, type Task } from '@/app/lib/client/types';
+import { projectUrls } from '@/app/lib/client/project-urls';
 import { SYSTEM_ROLES } from '@/app/lib/roles';
-import styles from '@/app/components/projects/kanban.module.css';
+import page from '@/app/components/projects/project-page.module.css';
 
 type ModalName = 'new' | 'members' | 'teams' | 'settings' | 'ai' | 'ai-plan' | 'activity' | 'invite' | null;
+
+type View = 'board' | 'list' | 'timeline';
+const VIEWS: { id: View; label: string; icon: React.ReactNode }[] = [
+  { id: 'board', label: 'Pano', icon: <Columns3 size={15} /> },
+  { id: 'list', label: 'Liste', icon: <Rows3 size={15} /> },
+  { id: 'timeline', label: 'Zaman', icon: <CalendarRange size={15} /> },
+];
+const VIEW_KEY = 'divan_project_view';
+const COLLAPSE_KEY = 'divan_project_panel';
 
 const FALLBACK_ROLES: RoleInfo[] = SYSTEM_ROLES.map((r) => ({ id: r.id, name: r.name, team_id: null, is_system: true, permissions: r.permissions }));
 
@@ -38,19 +49,22 @@ function ProjectBoard() {
   const { user } = useCurrentUser();
   const [confirm, confirmDialog] = useConfirm();
 
-  const [project, setProject] = useState<ProjectDetail | null>(null);
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [members, setMembers] = useState<ProjectMember[]>([]);
-  const [teams, setTeams] = useState<ProjectTeam[]>([]);
-  const [labels, setLabels] = useState<Label[]>([]);
+  const urls = useMemo(() => projectUrls(projectId), [projectId]);
+
+  // Daha önce açılmış projeye dönüldüğünde son veri hemen çizilir, taze veri arkadan gelir.
+  const [project, setProject] = useState<ProjectDetail | null>(() => api.peek<ProjectDetail>(urls.project) ?? null);
+  const [tasks, setTasks] = useState<Task[]>(() => api.peek<Task[]>(urls.tasks) ?? []);
+  const [members, setMembers] = useState<ProjectMember[]>(() => api.peek<ProjectMember[]>(urls.members) ?? []);
+  const [teams, setTeams] = useState<ProjectTeam[]>(() => api.peek<ProjectTeam[]>(urls.teams) ?? []);
+  const [labels, setLabels] = useState<Label[]>(() => api.peek<Label[]>(urls.labels) ?? []);
   const [roles, setRoles] = useState<RoleInfo[]>(FALLBACK_ROLES);
   const [error, setError] = useState<string | null>(null);
 
   const [modal, setModal] = useState<ModalName>(null);
   const [newTaskStatus, setNewTaskStatus] = useState('todo');
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<View>('board');
+  const [collapsed, setCollapsed] = useState(false);
 
   const [showFilters, setShowFilters] = useState(false);
   const [search, setSearch] = useState('');
@@ -59,23 +73,21 @@ function ProjectBoard() {
   const [labelFilter, setLabelFilter] = useState('all');
 
   const loadMembers = useCallback(async () => {
-    const [m, t] = await Promise.all([
-      api.get<ProjectMember[]>(`/api/projects/${projectId}/members`),
-      api.get<ProjectTeam[]>(`/api/projects/${projectId}/teams`),
-    ]);
+    const [m, t] = await Promise.all([api.get<ProjectMember[]>(urls.members), api.get<ProjectTeam[]>(urls.teams)]);
     setMembers(m);
     setTeams(t);
-  }, [projectId]);
+  }, [urls]);
 
   const load = useCallback(async () => {
     try {
-      const p = await api.get<ProjectDetail>(`/api/projects/${projectId}`);
-      setProject(p);
-      const [t, l] = await Promise.all([
-        api.get<Task[]>(`/api/projects/${projectId}/tasks`),
-        api.get<Label[]>(`/api/projects/${projectId}/labels`),
+      // Proje ile görevler aynı anda istenir; ikisini sırayla beklemek açılışı uzatıyordu.
+      const [p, t, l] = await Promise.all([
+        api.get<ProjectDetail>(urls.project),
+        api.get<Task[]>(urls.tasks),
+        api.get<Label[]>(urls.labels),
         loadMembers(),
       ]);
+      setProject(p);
       setTasks(t);
       setLabels(l);
       // Ekip rolleri yalnızca sahip ekibin üyelerine açık; değilse sistem rolleri yeterli.
@@ -83,24 +95,47 @@ function ProjectBoard() {
     } catch (err) {
       setError(err instanceof ApiError && err.status === 404 ? 'Proje bulunamadı ya da erişim yetkiniz yok.' : errorMessage(err));
     }
-  }, [projectId, loadMembers]);
+  }, [urls, loadMembers]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // Yerel değişiklikler önbelleğe de yazılır: geri dönüldüğünde eski hâl bir an bile görünmez.
+  useEffect(() => {
+    if (project) api.prime(urls.project, project);
+  }, [project, urls]);
+  useEffect(() => {
+    if (project) api.prime(urls.tasks, tasks);
+  }, [project, tasks, urls]);
+  useEffect(() => {
+    if (project) api.prime(urls.labels, labels);
+  }, [project, labels, urls]);
+
+  // Görünüm ve panel tercihi tarayıcıda hatırlanır (ilk çizimden sonra okunur, hidrasyon bozulmasın)
+  useEffect(() => {
+    const saved = localStorage.getItem(VIEW_KEY) as View | null;
+    if (saved && VIEWS.some((v) => v.id === saved)) setView(saved);
+    if (localStorage.getItem(COLLAPSE_KEY) === '1') setCollapsed(true);
+  }, []);
+
+  const changeView = (next: View) => {
+    setView(next);
+    localStorage.setItem(VIEW_KEY, next);
+  };
+
+  const toggleCollapsed = () => {
+    setCollapsed((c) => {
+      localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1');
+      return !c;
+    });
+  };
 
   // Bildirimden gelen ?taskId= parametresi
   useEffect(() => {
     const id = Number(searchParams.get('taskId'));
     if (id) setSelectedId(id);
   }, [searchParams]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const close = (e: MouseEvent) => !menuRef.current?.contains(e.target as Node) && setMenuOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [menuOpen]);
 
   const topLevel = useMemo(() => tasks.filter((t) => t.parent_task_id === null), [tasks]);
 
@@ -128,7 +163,8 @@ function ProjectBoard() {
     });
   }, [topLevel, search, priority, assignee, labelFilter, user?.id]);
 
-  const filtersActive = search || priority !== 'all' || assignee !== 'all' || labelFilter !== 'all';
+  const activeFilterCount = [priority, assignee, labelFilter].filter((v) => v !== 'all').length;
+  const filtersActive = !!search || activeFilterCount > 0;
 
   if (error) {
     return (
@@ -147,8 +183,23 @@ function ProjectBoard() {
   if (!project || !user) {
     return (
       <>
-        <TopBar title="Yükleniyor…" />
-        <div className="page-container text-secondary">Yükleniyor…</div>
+        <TopBar title="Proje" breadcrumb="Projeler" />
+        {/* Sayfanın iskeleti: düzen yerinde durur, veri gelince içi dolar */}
+        <div className={page.shell} aria-busy="true" aria-label="Proje yükleniyor">
+          <aside className={`${page.side} ${page.sideSkeleton}`}>
+            <span className={page.skLine} style={{ width: '40%' }} />
+            <span className={page.skTitle} />
+            <span className={page.skLine} style={{ width: '80%' }} />
+            <span className={page.skRing} />
+          </aside>
+          <div className={page.workspace}>
+            <div className={page.skBoard}>
+              {[0, 1, 2, 3].map((i) => (
+                <span key={i} className={page.skColumn} style={{ animationDelay: `${i * 90}ms` }} />
+              ))}
+            </div>
+          </div>
+        </div>
       </>
     );
   }
@@ -208,140 +259,118 @@ function ProjectBoard() {
     if (searchParams.get('taskId')) router.replace(`/projects/${projectId}`, { scroll: false });
   };
 
-  const menuItem = (label: string, icon: React.ReactNode, name: ModalName) => (
-    <button
-      onClick={() => {
-        setMenuOpen(false);
-        setModal(name);
-      }}
-    >
-      {icon} {label}
-    </button>
-  );
+  const viewProps = {
+    tasks: filtered,
+    subtasksByParent,
+    canAdd: can(access, 'task.create'),
+    canMove: (t: Task) => can(access, 'task.update') || t.assignees.some((a) => a.user_id === user.id),
+    onAdd: (status: string) => {
+      setNewTaskStatus(status);
+      setModal('new');
+    },
+    onOpen: (t: Task) => setSelectedId(t.id),
+    onMove: moveTask,
+  };
 
-  const doneCount = topLevel.filter((t) => t.status === 'done').length;
+  const viewIndex = VIEWS.findIndex((v) => v.id === view);
 
   return (
     <>
-      <TopBar title="Projeler" />
+      <TopBar title={project.name} breadcrumb="Projeler" />
 
-      <PageHero
-        above={
-          <>
-            <span className={styles.heroChip}>
-              {project.visibility === 'private' ? <Lock size={12} /> : <Globe size={12} />}
-              {project.team.name}
-            </span>
-            <span className={styles.heroChip}>{access.role_name}</span>
-          </>
-        }
-        title={project.name}
-        subtitle={project.description || undefined}
-        actions={
-          <>
-          <button className="btn btn-secondary" onClick={() => setModal('ai')}>
-            <ScrollText size={14} /> <span className={styles.btnLabel}>Yapay zekâ raporu</span>
-          </button>
-          <button className={`btn  ${showFilters || filtersActive ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setShowFilters(!showFilters)}>
-            <Filter size={14} /> <span className={styles.btnLabel}>Filtre</span>
-          </button>
-          {can(access, 'task.create') && (
-            <button
-              className="btn btn-primary"
-              onClick={() => {
-                setNewTaskStatus('todo');
-                setModal('new');
-              }}
-            >
-              <Plus size={16} /> Görev
-            </button>
-          )}
-          {can(access, 'task.create') && (
-            <button className="btn btn-ai" onClick={() => setModal('ai-plan')}>
-              <Sparkles size={14} /> <span className={styles.aiLong}>Yapay zekâ ile görev oluştur</span>
-              <span className={styles.aiShort}>Yapay zekâ ile</span>
-            </button>
-          )}
-          <div style={{ position: 'relative' }} ref={menuRef}>
-            <button className="btn btn-secondary btn-icon" style={{ width: 40, height: 40 }} onClick={() => setMenuOpen(!menuOpen)} aria-label="Proje menüsü">
-              <MoreVertical size={16} />
-            </button>
-            {menuOpen && (
-              <div className={styles.menu}>
-                {menuItem('Üyeler ve roller', <Users size={14} />, 'members')}
-                {can(access, 'member.invite') && menuItem('Kişi davet et', <UserPlus size={14} />, 'invite')}
-                {menuItem('Projedeki ekipler', <Users size={14} />, 'teams')}
-                {can(access, 'project.update') && menuItem('Aktivite akışı', <Activity size={14} />, 'activity')}
-                {(can(access, 'project.update') || can(access, 'project.delete')) && menuItem('Proje ayarları', <Settings size={14} />, 'settings')}
-              </div>
-            )}
-          </div>
-          </>
-        }
-      >
-        <div className={styles.heroProgress}>
-          <div className={styles.heroTrack}>
-            <span style={{ width: `${topLevel.length ? (doneCount / topLevel.length) * 100 : 0}%` }} />
-          </div>
-          <span>
-            {doneCount}/{topLevel.length} görev tamamlandı
-          </span>
-        </div>
-      </PageHero>
+      <div className={`${page.shell} ${collapsed ? page.shellCollapsed : ''}`}>
+        <ProjectSidebar
+          project={project}
+          tasks={topLevel}
+          members={members}
+          collapsed={collapsed}
+          onToggle={toggleCollapsed}
+          onAction={(action) => {
+            if (action === 'new') setNewTaskStatus('todo');
+            setModal(action);
+          }}
+        />
 
-      {showFilters && (
-        <div className={styles.filterBar}>
-          <input className="input" placeholder="Görevlerde ara" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <select className="select" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Öncelik">
-            <option value="all">Tüm öncelikler</option>
-            {Object.entries(PRIORITY_LABELS).map(([v, l]) => (
-              <option key={v} value={v}>{l}</option>
-            ))}
-          </select>
-          <select className="select" value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Atanan">
-            <option value="all">Herkes</option>
-            <option value="me">Bana atananlar</option>
-            <option value="none">Atanmamış</option>
-            {members.map((m) => (
-              <option key={m.user.id} value={m.user.id}>{m.user.name}</option>
-            ))}
-          </select>
-          {labels.length > 0 && (
-            <select className="select" value={labelFilter} onChange={(e) => setLabelFilter(e.target.value)} aria-label="Etiket">
-              <option value="all">Tüm etiketler</option>
-              {labels.map((l) => (
-                <option key={l.id} value={l.id}>{l.name}</option>
+        <div className={page.workspace}>
+          <div className={page.toolbar}>
+            <div className={page.views} role="tablist" aria-label="Görünüm" style={{ '--idx': viewIndex } as React.CSSProperties}>
+              <span className={page.viewsThumb} aria-hidden />
+              {VIEWS.map((v) => (
+                <button key={v.id} role="tab" aria-selected={view === v.id} onClick={() => changeView(v.id)}>
+                  {v.icon}
+                  <span>{v.label}</span>
+                </button>
               ))}
-            </select>
-          )}
-          {filtersActive && (
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                setSearch('');
-                setPriority('all');
-                setAssignee('all');
-                setLabelFilter('all');
-              }}
-            >
-              Temizle
-            </button>
-          )}
-        </div>
-      )}
+            </div>
 
-      <KanbanBoard
-        tasks={filtered}
-        subtasksByParent={subtasksByParent}
-        canAdd={can(access, 'task.create')}
-        canMove={(t) => can(access, 'task.update') || t.assignees.some((a) => a.user_id === user.id)}
-        onAdd={(status) => {
-          setNewTaskStatus(status);
-          setModal('new');
-        }}
-        onOpen={(t) => setSelectedId(t.id)}
-        onMove={moveTask}
-      />
+            <label className={page.search}>
+              <Search size={15} />
+              <input placeholder="Görevlerde ara" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Görevlerde ara" />
+              {search && (
+                <button onClick={() => setSearch('')} aria-label="Aramayı temizle">
+                  <X size={14} />
+                </button>
+              )}
+            </label>
+
+            <button
+              className={`${page.filterBtn} ${showFilters || activeFilterCount > 0 ? page.filterBtnOn : ''}`}
+              onClick={() => setShowFilters(!showFilters)}
+              aria-expanded={showFilters}
+            >
+              <SlidersHorizontal size={15} /> Filtre
+              {activeFilterCount > 0 && <b>{activeFilterCount}</b>}
+            </button>
+          </div>
+
+          <div className={`${page.filters} ${showFilters ? page.filtersOpen : ''}`} aria-hidden={!showFilters}>
+            <div className={page.filtersInner}>
+              <select className="select" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Öncelik" tabIndex={showFilters ? 0 : -1}>
+                <option value="all">Tüm öncelikler</option>
+                {Object.entries(PRIORITY_LABELS).map(([v, l]) => (
+                  <option key={v} value={v}>{l}</option>
+                ))}
+              </select>
+              <select className="select" value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Atanan" tabIndex={showFilters ? 0 : -1}>
+                <option value="all">Herkes</option>
+                <option value="me">Bana atananlar</option>
+                <option value="none">Atanmamış</option>
+                {members.map((m) => (
+                  <option key={m.user.id} value={m.user.id}>{m.user.name}</option>
+                ))}
+              </select>
+              {labels.length > 0 && (
+                <select className="select" value={labelFilter} onChange={(e) => setLabelFilter(e.target.value)} aria-label="Etiket" tabIndex={showFilters ? 0 : -1}>
+                  <option value="all">Tüm etiketler</option>
+                  {labels.map((l) => (
+                    <option key={l.id} value={l.id}>{l.name}</option>
+                  ))}
+                </select>
+              )}
+              {filtersActive && (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  tabIndex={showFilters ? 0 : -1}
+                  onClick={() => {
+                    setSearch('');
+                    setPriority('all');
+                    setAssignee('all');
+                    setLabelFilter('all');
+                  }}
+                >
+                  Temizle
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div key={view} className={page.viewStage}>
+            {view === 'board' && <KanbanBoard {...viewProps} />}
+            {view === 'list' && <TaskListView {...viewProps} />}
+            {view === 'timeline' && <TaskTimelineView {...viewProps} />}
+          </div>
+        </div>
+      </div>
 
       {selected && (
         <TaskDetailPanel

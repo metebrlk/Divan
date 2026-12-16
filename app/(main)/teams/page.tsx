@@ -25,7 +25,7 @@ const TILES = ['var(--deep-garnet)', 'var(--deep-pine)', 'var(--deep-erguvan)', 
 
 export default function TeamsPage() {
   const router = useRouter();
-  const [teams, setTeams] = useState<TeamListItem[] | null>(null);
+  const [teams, setTeams] = useState<TeamListItem[] | null>(() => api.peek<TeamListItem[]>('/api/teams') ?? null);
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ name: '', description: '' });
   const [saving, setSaving] = useState(false);

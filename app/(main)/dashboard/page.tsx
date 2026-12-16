@@ -37,9 +37,9 @@ function greeting() {
 
 export default function DashboardPage() {
   const { user } = useCurrentUser();
-  const [tasks, setTasks] = useState<Task[] | null>(null);
-  const [meetings, setMeetings] = useState<Meeting[]>([]);
-  const [notes, setNotes] = useState<Note[]>([]);
+  const [tasks, setTasks] = useState<Task[] | null>(() => api.peek<Task[]>('/api/tasks') ?? null);
+  const [meetings, setMeetings] = useState<Meeting[]>(() => api.peek<Meeting[]>('/api/meetings') ?? []);
+  const [notes, setNotes] = useState<Note[]>(() => api.peek<Note[]>('/api/notes') ?? []);
   const [sort, setSort] = useState<'priority' | 'date'>('priority');
   const [showDone, setShowDone] = useState(false);
   const [editing, setEditing] = useState<Partial<Note> | null>(null);

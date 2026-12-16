@@ -5,13 +5,15 @@ import { AUTH_COOKIE, verifyToken } from '@/app/lib/server/auth';
 // Asıl yetkilendirme her route handler'da (app/lib/server/access.ts) yapılır.
 
 const PUBLIC_PAGES = ['/login', '/register'];
+// Giriş gerektirmeyen sayfalar (oturum açıkken de olduğu gibi gösterilir)
+const OPEN_PAGES = ['/share/'];
 const PUBLIC_API = ['/api/auth/login', '/api/auth/register', '/api/auth/demo', '/api/cron/'];
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isApi = pathname.startsWith('/api/');
 
-  if (PUBLIC_API.some((p) => pathname.startsWith(p))) return NextResponse.next();
+  if (PUBLIC_API.some((p) => pathname.startsWith(p)) || OPEN_PAGES.some((p) => pathname.startsWith(p))) return NextResponse.next();
 
   const token = request.cookies.get(AUTH_COOKIE)?.value;
   const session = token ? await verifyToken(token) : null;

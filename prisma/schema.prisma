@@ -159,12 +159,25 @@ model Project {
   invitations Invitation[]
   ai_reports  AIReport[]
   activity_logs ActivityLog[]
+  share       ProjectShare?
 
   @@index([team_id])
   @@map("projects")
 }
 
 // ─── Project_Members (junction) ──────────────
+// Salt okunur paylaşım bağlantısı. Ayrı tablodadır: proje sorguları belirteci yanlışlıkla döndürmesin.
+model ProjectShare {
+  project_id Int      @id
+  token      String   @unique
+  created_by Int
+  created_at DateTime @default(now())
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@map("project_shares")
+}
+
 model ProjectMember {
   project_id Int
   user_id    Int

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Sparkles, Trash2, X } from 'lucide-react';
+import { Copy, Link2, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
 import Modal from '@/app/components/ui/Modal';
 import Avatar from '@/app/components/ui/Avatar';
 import { api, errorMessage } from '@/app/lib/client/api';
@@ -263,6 +263,76 @@ export function TeamsModal({
 
 // ─── Proje ayarları ──────────────────────────────────────────
 
+/** Giriş gerektirmeyen salt okunur pano bağlantısı: oluştur, kopyala, yenile, kapat. */
+function ShareLinkSection({ projectId }: { projectId: number }) {
+  const [token, setToken] = useState<string | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const url = token ? `${window.location.origin}/share/${token}` : '';
+
+  useEffect(() => {
+    api
+      .get<{ token: string | null }>(`/api/projects/${projectId}/share`)
+      .then((r) => setToken(r.token))
+      .catch(() => setToken(null));
+  }, [projectId]);
+
+  const run = async (method: 'post' | 'delete', message: string) => {
+    setBusy(true);
+    try {
+      const r = await (method === 'post' ? api.post : api.delete)<{ token: string | null }>(`/api/projects/${projectId}/share`);
+      setToken(r.token);
+      toast.success(message);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success('Bağlantı kopyalandı');
+    } catch {
+      toast.error('Kopyalanamadı; bağlantıyı elle seçin');
+    }
+  };
+
+  if (token === undefined) return null;
+  return (
+    <div className="input-group">
+      <label className="input-label">
+        <Link2 size={14} style={{ verticalAlign: -2 }} /> Paylaşım bağlantısı
+      </label>
+      <p className="text-muted" style={{ fontSize: 13, margin: '0 0 8px' }}>
+        Bağlantıya sahip herkes giriş yapmadan panoyu salt okunur görür: görev başlıkları, durum, tarih, etiketler ve kısaltılmış kişi adları. Açıklama ve yorumlar görünmez.
+      </p>
+      {token ? (
+        <>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input className="input" readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Paylaşım bağlantısı" />
+            <button type="button" className="btn btn-secondary btn-sm" onClick={copy} aria-label="Bağlantıyı kopyala">
+              <Copy size={14} />
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => run('post', 'Yeni bağlantı oluşturuldu; eskisi artık açılmaz')}>
+              <RefreshCw size={13} /> Yenile
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm text-danger" disabled={busy} onClick={() => run('delete', 'Paylaşım kapatıldı')}>
+              <X size={13} /> Paylaşımı kapat
+            </button>
+          </div>
+        </>
+      ) : (
+        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => run('post', 'Paylaşım bağlantısı oluşturuldu')}>
+          <Link2 size={14} /> Salt okunur bağlantı oluştur
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function ProjectSettingsModal({
   project,
   onSaved,
@@ -312,6 +382,7 @@ export function ProjectSettingsModal({
             <option value="private">Gizli: yalnızca eklenen kişiler görür</option>
           </select>
         </div>
+        {can(project.access, 'project.update') && <ShareLinkSection projectId={project.id} />}
         <div className="modal-footer" style={{ padding: '16px 0 0', justifyContent: 'space-between' }}>
           {can(project.access, 'project.delete') ? (
             <button type="button" className="btn btn-ghost text-danger" onClick={onDelete}>

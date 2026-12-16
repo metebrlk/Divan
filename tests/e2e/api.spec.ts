@@ -234,6 +234,33 @@ test('görev bağımlılığı: önündeki bitmeden başlamaz, döngü ve proje 
   for (const id of [design, build, ship]) await json(await ayse.delete(`/api/tasks/${id}`));
 });
 
+test('paylaşım bağlantısı: girişsiz salt okunur, dar veri, kapatılınca geçersiz', async ({ request }) => {
+  const url = `/api/projects/${ids.project}/share`;
+  expect((await burak.post(url)).status()).toBe(403);
+  expect((await outsider.get(url)).status()).toBe(404);
+  const { token } = await json<{ token: string }>(await ayse.post(url));
+  expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+  expect((await json<{ token: string }>(await ayse.get(url))).token).toBe(token);
+
+  const task = await json(
+    await ayse.post(`/api/projects/${ids.project}/tasks`, { data: { title: 'Paylaşılan görev', description: 'gizli-aciklama-123', assignees: [ids.burak] } }),
+    201,
+  );
+  const page = await request.get(`/share/${token}`, { maxRedirects: 0 });
+  expect(page.status()).toBe(200);
+  const html = await page.text();
+  expect(html).toContain('Paylaşılan görev');
+  expect(html).not.toContain('gizli-aciklama-123');
+  expect(html).not.toContain('Burak Test'); // yalnızca "Burak T."
+
+  // Yenilenince eski bağlantı, kapatılınca yenisi açılmaz
+  const { token: rotated } = await json<{ token: string }>(await ayse.post(url));
+  expect((await request.get(`/share/${token}`)).status()).toBe(404);
+  await json(await ayse.delete(url));
+  expect((await request.get(`/share/${rotated}`)).status()).toBe(404);
+  await json(await ayse.delete(`/api/tasks/${task.id}`));
+});
+
 test('proje rolü: yönetici bir üyeyi izleyiciye düşürebilir', async () => {
   await json(await ayse.post(`/api/projects/${ids.project}/members`, { data: { user_id: ids.burak, role_id: 4 } }));
   const members = await json<{ user: { id: number }; project_role_id: number }[]>(await ayse.get(`/api/projects/${ids.project}/members`));

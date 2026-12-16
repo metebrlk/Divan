@@ -11,6 +11,7 @@ Bu belge, projede çalışacak kişi ve yapay zekâ ajanları için kısa bir yo
 - Barındırma: Vercel + Neon. Uzun süre açık kalan bağlantı (WebSocket) ve arka plan işi yok.
 
 ## Klasörler
+- `app/share/[token]` girişsiz salt okunur pano (`proxy.ts` OPEN_PAGES). Veri `lib/server/share.ts`'te dar tutulur (açıklama/yorum/e-posta yok, adlar kısaltılmış); belirteç ayrı `ProjectShare` tablosunda.
 - `app/(main)/` oturum gerektiren sayfalar; ortak `layout.tsx` (MobileNav, UserProvider; üst menü her sayfadaki `TopBar`).
 - `app/api/` REST uç noktaları. Her route `authed()` ya da `publicRoute()` ile sarılır (`app/lib/server/api.ts`).
 - `app/lib/server/` yalnızca sunucu: `access.ts` (yetki), `auth.ts` (JWT çerez), `notify.ts`, `demo.ts`, `crypto.ts`…

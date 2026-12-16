@@ -38,8 +38,39 @@ async function request<T>(method: string, url: string, body?: unknown, { timeout
   return data as T;
 }
 
+// Sayfalar arası gidip gelirken son yanıtı hemen göstermek için bellek içi önbellek
+// (stale-while-revalidate): sayfa açılır açılmaz önbellekteki veri çizilir, taze veri
+// arkadan gelir. Yalnızca tarayıcıda tutulur; sunucuda istekler arası paylaşılmaz.
+const cache = new Map<string, unknown>();
+const inflight = new Map<string, Promise<unknown>>();
+const isBrowser = typeof window !== 'undefined';
+
+function get<T>(url: string): Promise<T> {
+  const pending = inflight.get(url);
+  if (pending) return pending as Promise<T>;
+  const promise = request<T>('GET', url)
+    .then((data) => {
+      if (isBrowser) cache.set(url, data);
+      return data;
+    })
+    .finally(() => inflight.delete(url));
+  if (isBrowser) inflight.set(url, promise);
+  return promise;
+}
+
 export const api = {
-  get: <T = unknown>(url: string) => request<T>('GET', url),
+  get: <T = unknown>(url: string) => get<T>(url),
+  /** Önbellekteki son yanıt (yoksa undefined). İlk çizimde bekletmeden göstermek için. */
+  peek: <T = unknown>(url: string): T | undefined => cache.get(url) as T | undefined,
+  /** Yerelde güncellenen veriyi önbelleğe yazar; geri dönüldüğünde eski hâli görünmesin. */
+  prime: (url: string, data: unknown) => {
+    if (isBrowser) cache.set(url, data);
+  },
+  /** Bağlantının üstüne gelince veriyi önceden ısıtır; hata sessizce yutulur. */
+  prefetch: (...urls: string[]) => {
+    for (const url of urls) if (!cache.has(url)) get(url).catch(() => undefined);
+  },
+  clearCache: () => cache.clear(),
   post: <T = unknown>(url: string, body?: unknown, options?: RequestOptions) => request<T>('POST', url, body ?? {}, options),
   put: <T = unknown>(url: string, body?: unknown) => request<T>('PUT', url, body ?? {}),
   patch: <T = unknown>(url: string, body?: unknown) => request<T>('PATCH', url, body ?? {}),

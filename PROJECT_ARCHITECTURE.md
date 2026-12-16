@@ -34,3 +34,6 @@ Bu belge, projede çalışacak kişi ve yapay zekâ ajanları için kısa bir yo
 - Bant üstündeki sekmeler global `.hero-tabs` (aria-selected ile). Çini deseni `public/brand/pattern.svg`, düşük opaklıkla.
 - Düğmeler hap biçiminde; birincil lal, bant üstünde altın.
 - Kanban kartında alt görev sayacı bir düğmedir: ok listeyi kartın içinde küçük satırlarla açar; satıra tıklamak alt görevi açar.
+- Proje sayfası istisnadır: `PageHero` yerine solda lal panel (`ProjectSidebar`: ad, ilerleme halkası, durum dağılımı, tüm eylemler; daraltılabilir, telefonda üstte kısa şerit). Sağda Pano / Liste / Zaman görünümleri (`TaskViews.tsx`), seçim `localStorage`'da.
+- Hareket: geçişler 150–320 ms, yalnızca `transform`/`opacity`; düğmeler basınca küçülür, sayfa içeriği girişte hafifçe yükselir (`main-layout.module.css`). `prefers-reduced-motion` globals.css'te hepsini kapatır.
+- Akıcı gezinme: `api.get` yanıtları bellekte tutulur; sayfalar ilk çizimde `api.peek(url)` ile son veriyi gösterip arkadan tazeler. Yerel değişiklik `api.prime` ile önbelleğe yazılır; menü bağlantıları ve proje kartları üstüne gelince veriyi `api.prefetch` ile önceden çeker. Yeni sayfa eklerken aynı deseni kullanın.

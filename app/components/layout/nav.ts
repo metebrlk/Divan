@@ -1,3 +1,4 @@
+import { api } from '@/app/lib/client/api';
 import { Bell, Calendar, FolderKanban, LayoutDashboard, MessageSquare, Users } from 'lucide-react';
 
 export const NAV_ITEMS = [
@@ -12,3 +13,18 @@ export const NAV_ITEMS = [
 /** Üst çubukta logonun iki yanına simetrik olarak dağılan bağlantılar. */
 export const NAV_LEFT = NAV_ITEMS.slice(0, 3);
 export const NAV_RIGHT = NAV_ITEMS.slice(3);
+
+/** Her sayfanın açılışta istediği veriler: bağlantının üstüne gelince önceden çekilir. */
+const NAV_DATA: Record<string, string[]> = {
+  '/dashboard': ['/api/tasks', '/api/meetings', '/api/notes'],
+  '/projects': ['/api/projects', '/api/teams'],
+  '/teams': ['/api/teams'],
+  '/meetings': ['/api/meetings', '/api/teams', '/api/projects'],
+  '/messages': ['/api/conversations'],
+  '/notifications': ['/api/notifications', '/api/invitations'],
+};
+
+export function prefetchNav(href: string) {
+  const urls = NAV_DATA[href];
+  if (urls) api.prefetch(...urls);
+}

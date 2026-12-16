@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, CheckSquare, ChevronDown, FolderKanban, LogOut, Moon, Search, Settings, Sun, User, X } from 'lucide-react';
+import { Bell, ChevronDown, LogOut, Moon, Search, Settings, Sun, User } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import Avatar from '@/app/components/ui/Avatar';
 import { useCurrentUser, logout } from '@/app/lib/client/user';
@@ -12,6 +12,8 @@ import { api } from '@/app/lib/client/api';
 import { relativeTime } from '@/app/lib/client/format';
 import NotificationIcon from '@/app/components/ui/NotificationIcon';
 import { notificationHref, type AppNotification } from '@/app/lib/client/notifications';
+import CommandPalette from '../CommandPalette/CommandPalette';
+import { isTyping } from '@/app/lib/client/keys';
 import styles from './TopBar.module.css';
 
 interface TopBarProps {
@@ -20,38 +22,19 @@ interface TopBarProps {
   leftContent?: React.ReactNode;
 }
 
-interface SearchResult {
-  type: 'project' | 'task' | 'user';
-  id: number;
-  title: string;
-  subtitle: string;
-  url: string;
-}
-
-const RESULT_META = {
-  project: { icon: <FolderKanban size={16} />, label: 'Proje', className: styles.badgeProject },
-  task: { icon: <CheckSquare size={16} />, label: 'Görev', className: styles.badgeTask },
-  user: { icon: <User size={16} />, label: 'Kişi', className: styles.badgeUser },
-};
-
 const POLL_MS = 30_000;
 
 export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) {
   const router = useRouter();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [showResults, setShowResults] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false); // telefonda arama kutusu
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [theme, setTheme] = useState('light');
   const pathname = usePathname();
   const { user } = useCurrentUser();
   const notifRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLDivElement>(null);
   const unread = notifications.filter((n) => !n.is_read).length;
 
   const loadNotifications = useCallback(async () => {
@@ -73,36 +56,26 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) setShowNotifications(false);
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
-        setShowResults(false);
-        if (!(searchRef.current.querySelector('input') as HTMLInputElement | null)?.value) setSearchOpen(false);
-      }
       if (accountRef.current && !accountRef.current.contains(e.target as Node)) setAccountOpen(false);
     };
     document.addEventListener('mousedown', onClick);
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
+  // Ctrl+K / ⌘K her yerde, "/" yazı alanı dışındayken komut paletini açar
   useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setResults([]);
-      setShowResults(false);
-      return;
-    }
-    const timer = setTimeout(async () => {
-      setSearching(true);
-      try {
-        setResults(await api.get<SearchResult[]>(`/api/search?q=${encodeURIComponent(q)}`));
-        setShowResults(true);
-      } catch {
-        setResults([]);
-      } finally {
-        setSearching(false);
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      } else if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
+        e.preventDefault();
+        setPaletteOpen(true);
       }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [query]);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   const markAllRead = async () => {
     await api.patch('/api/notifications', { markAll: true }).catch(() => undefined);
@@ -141,64 +114,14 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
     </Link>
   );
 
-  const clearSearch = () => {
-    setQuery('');
-    setResults([]);
-    setShowResults(false);
-    setSearchOpen(false);
-  };
-
   return (
     <header className={styles.topbar}>
       {/* Sol kanat: arama + ilk üç bağlantı */}
       <div className={styles.wing}>
-        <div className={`${styles.searchWrapper} ${searchOpen ? styles.searchOpen : ''}`} ref={searchRef}>
-          {searchOpen ? (
-            <>
-              <Search size={16} className={styles.searchIcon} />
-              <input
-                autoFocus
-                type="search"
-                className={styles.searchInput}
-                placeholder="Görev, proje veya kişi ara"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onFocus={() => results.length > 0 && setShowResults(true)}
-                onKeyDown={(e) => e.key === 'Escape' && clearSearch()}
-                aria-label="Ara"
-              />
-              <button className={styles.searchClear} onClick={clearSearch} aria-label="Aramayı kapat">
-                <X size={14} />
-              </button>
-            </>
-          ) : (
-            <button className={styles.iconBtn} onClick={() => setSearchOpen(true)} aria-label="Ara" title="Ara">
-              <Search size={18} />
-            </button>
-          )}
-
-          {showResults && (
-            <div className={styles.searchDropdown}>
-              {searching && results.length === 0 ? (
-                <div className={styles.dropdownEmpty}>Aranıyor…</div>
-              ) : results.length > 0 ? (
-                results.map((r) => (
-                  <Link key={`${r.type}-${r.id}`} href={r.url} className={styles.searchResultItem} onClick={clearSearch}>
-                    <div className={styles.searchResultIcon}>{RESULT_META[r.type].icon}</div>
-                    <div className={styles.searchResultContent}>
-                      <div className={styles.searchResultTitle}>{r.title}</div>
-                      <div className={styles.searchResultSubtitle}>{r.subtitle}</div>
-                    </div>
-                    <span className={`${styles.searchResultBadge} ${RESULT_META[r.type].className}`}>{RESULT_META[r.type].label}</span>
-                  </Link>
-                ))
-              ) : (
-                <div className={styles.dropdownEmpty}>Sonuç bulunamadı.</div>
-              )}
-            </div>
-          )}
-        </div>
-        <nav className={`${styles.nav} ${styles.navLeft} ${searchOpen ? styles.navHidden : ''}`} aria-label="Gezinme">
+        <button className={styles.iconBtn} onClick={() => setPaletteOpen(true)} aria-label="Ara" title="Ara (Ctrl+K)">
+          <Search size={18} />
+        </button>
+        <nav className={`${styles.nav} ${styles.navLeft}`} aria-label="Gezinme">
           {NAV_LEFT.map(navLink)}
         </nav>
       </div>
@@ -282,6 +205,7 @@ export default function TopBar({ title, breadcrumb, leftContent }: TopBarProps) 
       </div>
       {title && <h1 className="sr-only">{breadcrumb ? `${breadcrumb}: ${title}` : title}</h1>}
       {leftContent}
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} onToggleTheme={toggleTheme} />}
     </header>
   );
 }

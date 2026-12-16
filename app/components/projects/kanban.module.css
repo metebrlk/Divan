@@ -1113,3 +1113,60 @@ input.detailTitle:focus {
   background: var(--deep-garnet);
   color: #fff;
 }
+
+/* Önündeki görevler bitmeden başlayamayan görev */
+.taskBlocked {
+  color: var(--bole);
+  font-weight: 700;
+}
+
+/* Görev ayrıntısında bağımlılık listesi */
+.depGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.depGroup > small {
+  font-size: 0.75rem;
+  font-weight: 620;
+  color: var(--text-tertiary);
+}
+
+.depItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+}
+
+.depItem > button:first-of-type {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  font-size: 0.8125rem;
+  font-weight: 620;
+  color: var(--text-primary);
+}
+
+.depItem > button:first-of-type span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.depDone span {
+  text-decoration: line-through;
+  color: var(--text-tertiary) !important;
+}
+
+.depOpen svg {
+  color: var(--bole);
+}

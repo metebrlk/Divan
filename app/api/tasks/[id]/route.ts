@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/app/lib/server/prisma';
-import { authed, badRequest, forbidden, oneOf, readJson, requiredText, text, toDate, toId, toIdList } from '@/app/lib/server/api';
+import { authed, badRequest, conflict, forbidden, oneOf, readJson, requiredText, text, toDate, toId, toIdList } from '@/app/lib/server/api';
 import { requireTaskAccess } from '@/app/lib/server/access';
 import { assertAssignable, logActivity, taskInclude } from '@/app/lib/server/projects';
 import { notify } from '@/app/lib/server/notify';
@@ -43,6 +43,14 @@ export const PATCH = authed<Params>(async (request, { session, params }) => {
 
   const newStatus = body.status === undefined ? undefined : oneOf(body.status, TASK_STATUSES, 'durum');
   if (newStatus && newStatus !== task.status) {
+    // Bağımlılık: bekleyen görev, önündekiler bitmeden başlatılamaz
+    if (task.status === 'todo' && newStatus !== 'todo') {
+      const open = await prisma.taskDependency.findMany({
+        where: { task_id: task.id, depends_on: { deleted_at: null, status: { not: 'done' } } },
+        select: { depends_on: { select: { title: true } } },
+      });
+      if (open.length) throw conflict(`Önce bitmesi gereken görevler var: ${open.map((o) => `"${o.depends_on.title}"`).join(', ')}`);
+    }
     data.status = newStatus;
     if (newStatus === 'in_progress' && !task.started_at) data.started_at = new Date();
     data.completed_at = newStatus === 'done' ? new Date() : null;

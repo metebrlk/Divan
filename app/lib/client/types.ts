@@ -87,6 +87,10 @@ export interface Task {
   labels: { label_id: number; label: Label }[];
   comments: { id: number; content: string; created_at: string; user: UserSummary }[];
   _count: { comments: number };
+  /** Bu görevden önce bitmesi gerekenler */
+  blocked_by?: { depends_on: { id: number; title: string; status: string } }[];
+  /** Bu görevi bekleyenler */
+  blocking?: { task: { id: number; title: string; status: string } }[];
 }
 
 export interface Meeting {

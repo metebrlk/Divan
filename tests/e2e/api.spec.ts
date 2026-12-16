@@ -208,6 +208,32 @@ test('tekrarlayan görev: bitince bir kez sıradaki açılır, alt görevler kop
   for (const id of [task.id, next.id]) await json(await ayse.delete(`/api/tasks/${id}`));
 });
 
+test('görev bağımlılığı: önündeki bitmeden başlamaz, döngü ve proje dışı reddedilir', async () => {
+  const make = async (title: string) => (await json(await burak.post(`/api/projects/${ids.project}/tasks`, { data: { title } }), 201)).id as number;
+  const [design, build, ship] = [await make('Tasarla'), await make('Kodla'), await make('Yayınla')];
+  const dep = (task: number) => `/api/tasks/${task}/dependencies`;
+
+  const linked = await json(await burak.post(dep(build), { data: { depends_on_id: design } }), 201);
+  expect(linked.blocked_by.map((b: { depends_on: { id: number } }) => b.depends_on.id)).toEqual([design]);
+  await json(await burak.post(dep(ship), { data: { depends_on_id: build } }), 201);
+
+  expect((await burak.post(dep(design), { data: { depends_on_id: ship } })).status()).toBe(400); // döngü
+  expect((await burak.post(dep(design), { data: { depends_on_id: design } })).status()).toBe(400);
+  expect((await burak.post(dep(build), { data: { depends_on_id: design } })).status()).toBe(400); // tekrar
+  expect((await burak.post(dep(build), { data: { depends_on_id: ids.task + 999999 } })).status()).toBe(400);
+  expect((await cem.post(dep(design), { data: { depends_on_id: ship } })).status()).toBe(403);
+
+  // Önündeki bitmeden başlatılamaz; bitince başlar
+  expect((await burak.patch(`/api/tasks/${build}`, { data: { status: 'in_progress' } })).status()).toBe(409);
+  await json(await burak.patch(`/api/tasks/${design}`, { data: { status: 'done' } }));
+  expect((await json(await burak.patch(`/api/tasks/${build}`, { data: { status: 'in_progress' } }))).status).toBe('in_progress');
+
+  // Kaldırma
+  const unlinked = await json(await burak.delete(`${dep(ship)}?depends_on_id=${build}`));
+  expect(unlinked.blocked_by).toHaveLength(0);
+  for (const id of [design, build, ship]) await json(await ayse.delete(`/api/tasks/${id}`));
+});
+
 test('proje rolü: yönetici bir üyeyi izleyiciye düşürebilir', async () => {
   await json(await ayse.post(`/api/projects/${ids.project}/members`, { data: { user_id: ids.burak, role_id: 4 } }));
   const members = await json<{ user: { id: number }; project_role_id: number }[]>(await ayse.get(`/api/projects/${ids.project}/members`));

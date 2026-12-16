@@ -99,5 +99,7 @@ export function canAssignRole(actorRoleId: number, roleIdToGrant: number): boole
 
 export const TASK_STATUSES = ['todo', 'in_progress', 'review', 'done'] as const;
 export const TASK_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
+export const TASK_RECURRENCES = ['daily', 'weekly', 'monthly'] as const;
+export type TaskRecurrence = (typeof TASK_RECURRENCES)[number];
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];

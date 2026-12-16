@@ -1,10 +1,10 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/app/lib/server/prisma';
-import { authed, forbidden, oneOf, readJson, requiredText, text, toDate, toId, toIdList } from '@/app/lib/server/api';
+import { authed, badRequest, forbidden, oneOf, readJson, requiredText, text, toDate, toId, toIdList } from '@/app/lib/server/api';
 import { requireTaskAccess } from '@/app/lib/server/access';
 import { assertAssignable, logActivity, taskInclude } from '@/app/lib/server/projects';
 import { notify } from '@/app/lib/server/notify';
-import { STATUS_LABEL } from '@/app/lib/server/tasks';
+import { parseRecurrence, spawnNextOccurrence, STATUS_LABEL } from '@/app/lib/server/tasks';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@/app/lib/roles';
 
 type Params = { id: string };
@@ -35,6 +35,11 @@ export const PATCH = authed<Params>(async (request, { session, params }) => {
   if (body.description !== undefined) data.description = text(body.description, { max: 5000, field: 'Açıklama' });
   if (body.priority !== undefined) data.priority = oneOf(body.priority, TASK_PRIORITIES, 'öncelik');
   if (body.due_date !== undefined) data.due_date = toDate(body.due_date, 'bitiş tarihi');
+  if (body.recurrence !== undefined) {
+    const recurrence = parseRecurrence(body.recurrence);
+    if (recurrence && task.parent_task_id) throw badRequest('Alt görev tekrarlanamaz.');
+    data.recurrence = recurrence;
+  }
 
   const newStatus = body.status === undefined ? undefined : oneOf(body.status, TASK_STATUSES, 'durum');
   if (newStatus && newStatus !== task.status) {
@@ -78,6 +83,9 @@ export const PATCH = authed<Params>(async (request, { session, params }) => {
     await logActivity(task.project_id, actorId, 'TASK_ASSIGNED', `${session.name}, "${updated.title}" görevini ${names.join(', ')} kişisine atadı.`);
   }
 
+  // Tekrarlayan görev bitince sıradaki açılır; istemci listeyi tazelesin diye yanıtta döner
+  const nextTask = newStatus === 'done' && newStatus !== task.status && updated.recurrence ? await spawnNextOccurrence(task.id, { userId: actorId, name: session.name }) : null;
+
   if (newStatus && newStatus !== task.status) {
     if (newStatus === 'done') {
       const start = task.started_at ?? task.created_at;
@@ -88,7 +96,7 @@ export const PATCH = authed<Params>(async (request, { session, params }) => {
     }
   }
 
-  return updated;
+  return nextTask ? { ...updated, next_task: nextTask } : updated;
 });
 
 // DELETE /api/tasks/[id] — görevi ve alt görevlerini yumuşak siler

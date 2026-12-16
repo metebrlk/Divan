@@ -74,6 +74,10 @@ export interface Task {
   started_at: string | null;
   completed_at: string | null;
   position: number | null;
+  recurrence: string | null;
+  next_task_id: number | null;
+  /** PATCH yanıtında: tekrarlayan görev bitince açılan sonraki görev */
+  next_task?: Task;
   created_at: string;
   created_by: number;
   creator: UserSummary;

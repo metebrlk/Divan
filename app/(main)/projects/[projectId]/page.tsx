@@ -26,6 +26,7 @@ import { useCurrentUser } from '@/app/lib/client/user';
 import { PRIORITY_LABELS } from '@/app/lib/client/format';
 import { can, type Label, type ProjectDetail, type ProjectMember, type ProjectTeam, type RoleInfo, type Task } from '@/app/lib/client/types';
 import { activeFilterCount, DUE_LABELS, EMPTY_FILTERS, filtersFromParams, filtersToSearch, filterTasks, type TaskFilters } from '@/app/lib/client/task-filter';
+import { isTyping } from '@/app/lib/client/keys';
 import { byPosition } from '@/app/lib/client/task-order';
 import { projectUrls } from '@/app/lib/client/project-urls';
 import { SYSTEM_ROLES } from '@/app/lib/roles';
@@ -136,6 +137,20 @@ function ProjectBoard() {
       return !c;
     });
   };
+
+  // "N" kısayolu: yazı alanı dışındayken ve açık pencere yokken yeni görev
+  const canCreate = can(project?.access, 'task.create');
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'n' || e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+      if (!canCreate || modal || selectedId || document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      setNewTaskStatus('todo');
+      setModal('new');
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [canCreate, modal, selectedId]);
 
   // Bildirimden gelen ?taskId= parametresi
   useEffect(() => {

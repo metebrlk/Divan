@@ -206,6 +206,8 @@ model Task {
   started_at     DateTime?
   completed_at   DateTime?
   position       Float?    // sütun içi elle sıralama; boşsa sona, oluşturulma sırasıyla
+  recurrence     String?   // 'daily' | 'weekly' | 'monthly': tamamlanınca bir sonraki kopyası açılır
+  next_task_id   Int?      @unique // tekrardan doğan sonraki görev (ikinci kez açılmasın)
   created_by     Int
   created_at     DateTime  @default(now())
   updated_at     DateTime? @updatedAt

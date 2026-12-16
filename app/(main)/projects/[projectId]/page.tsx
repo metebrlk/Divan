@@ -23,7 +23,7 @@ import {
 import { useConfirm } from '@/app/components/ui/ConfirmDialog';
 import { api, ApiError, errorMessage } from '@/app/lib/client/api';
 import { useCurrentUser } from '@/app/lib/client/user';
-import { PRIORITY_LABELS } from '@/app/lib/client/format';
+import { formatDate, PRIORITY_LABELS } from '@/app/lib/client/format';
 import { can, type Label, type ProjectDetail, type ProjectMember, type ProjectTeam, type RoleInfo, type Task } from '@/app/lib/client/types';
 import { activeFilterCount, DUE_LABELS, EMPTY_FILTERS, filtersFromParams, filtersToSearch, filterTasks, type TaskFilters } from '@/app/lib/client/task-filter';
 import { isTyping } from '@/app/lib/client/keys';
@@ -220,8 +220,14 @@ function ProjectBoard() {
   const access = project.access;
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
 
-  const upsertTask = (task: Task) =>
+  const upsertTask = ({ next_task, ...task }: Task) => {
     setTasks((prev) => (prev.some((t) => t.id === task.id) ? prev.map((t) => (t.id === task.id ? task : t)) : [...prev, task]));
+    // Tekrarlayan görev bitti: sıradaki (alt görevleriyle) sunucuda açıldı, liste tazelenir
+    if (next_task) {
+      toast.success(`Sıradaki tekrar açıldı${next_task.due_date ? `: ${formatDate(next_task.due_date)}` : ''}`);
+      api.get<Task[]>(urls.tasks).then(setTasks).catch(() => undefined);
+    }
+  };
 
   const moveTask = async (task: Task, status: string) => {
     const previous = task.status;
@@ -244,7 +250,7 @@ function ProjectBoard() {
     try {
       if (status !== task.status) {
         const saved = await api.patch<Task>(`/api/tasks/${task.id}`, { status });
-        setTasks((prev) => prev.map((t) => (t.id === saved.id ? { ...saved, position: pos.get(t.id)! } : t)));
+        upsertTask({ ...saved, position: pos.get(saved.id)! });
       }
       await api.put(`/api/projects/${projectId}/tasks/order`, { status, ids });
     } catch (err) {

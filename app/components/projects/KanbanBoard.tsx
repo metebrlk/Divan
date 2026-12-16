@@ -16,11 +16,12 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CheckSquare, ChevronDown, Circle, CircleCheck, MessageSquare, Plus, Users } from 'lucide-react';
+import { CheckSquare, ChevronDown, Repeat, Circle, CircleCheck, MessageSquare, Plus, Users } from 'lucide-react';
 import Avatar from '@/app/components/ui/Avatar';
 import { formatDate, isOverdue, PRIORITY_LABELS } from '@/app/lib/client/format';
 import type { Task } from '@/app/lib/client/types';
 import { planDrop } from '@/app/lib/client/task-order';
+import { RECURRENCE_LABELS } from '@/app/lib/recurrence';
 import styles from './kanban.module.css';
 
 // Sıralama kapalıyken kartlar sürükleme sırasında yer değiştirmiş gibi kaymasın
@@ -202,6 +203,11 @@ export function TaskCard({
           <span className={styles.taskPriority}>{PRIORITY_LABELS[task.priority ?? 'medium']}</span>
           {task.due_date && (
             <span className={`${styles.taskDue} ${overdue ? styles.taskDueOverdue : ''}`}>{formatDate(task.due_date)}</span>
+          )}
+          {task.recurrence && (
+            <span className={styles.taskComments} title={RECURRENCE_LABELS[task.recurrence as keyof typeof RECURRENCE_LABELS]} aria-label="Tekrarlayan görev">
+              <Repeat size={12} />
+            </span>
           )}
           {total > 0 && (
             <button

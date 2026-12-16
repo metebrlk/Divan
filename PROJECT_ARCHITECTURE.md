@@ -24,6 +24,7 @@ Bu belge, projede çalışacak kişi ve yapay zekâ ajanları için kısa bir yo
 3. Renkler `globals.css` değişkenleriyle verilir (`--accent-primary`, `--bg-secondary`, `--text-primary`…).
 4. `alert`/`confirm` kullanılmaz: `toast` ve `useConfirm()`.
 5. Görev ve projeler yumuşak silinir (`deleted_at`).
+   Tekrarlayan görev (`Task.recurrence`) cron'suz çalışır: `done` olunca `spawnNextOccurrence` sıradakini açar, `next_task_id` ikinci kopyayı engeller; PATCH yanıtında `next_task` döner.
 6. Yeni özellik için test: yetki kuralları `tests/e2e/api.spec.ts`, saf fonksiyonlar `tests/unit`.
 
 ## Tasarım dili

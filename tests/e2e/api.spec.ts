@@ -180,6 +180,34 @@ test('pano sırası: üye sütunu sıralar, izleyici sıralayamaz, yabancı list
   for (const id of [a, b, c]) await json(await ayse.delete(`/api/tasks/${id}`));
 });
 
+test('tekrarlayan görev: bitince bir kez sıradaki açılır, alt görevler kopyalanır', async () => {
+  const due = new Date(Date.now() + 2 * 86_400_000);
+  const task = await json(
+    await ayse.post(`/api/projects/${ids.project}/tasks`, { data: { title: 'Haftalık rapor', due_date: due.toISOString(), recurrence: 'weekly' } }),
+    201,
+  );
+  expect(task.recurrence).toBe('weekly');
+  const sub = await json(await ayse.post(`/api/projects/${ids.project}/tasks`, { data: { title: 'Rakamları topla', parent_task_id: task.id } }), 201);
+  expect((await ayse.patch(`/api/tasks/${sub.id}`, { data: { recurrence: 'daily' } })).status()).toBe(400);
+  expect((await cem.patch(`/api/tasks/${task.id}`, { data: { recurrence: 'daily' } })).status()).toBe(403);
+  expect((await ayse.patch(`/api/tasks/${task.id}`, { data: { recurrence: 'yearly' } })).status()).toBe(400);
+
+  const done = await json(await burak.patch(`/api/tasks/${task.id}`, { data: { status: 'done' } }));
+  const next = done.next_task;
+  expect(next.title).toBe('Haftalık rapor');
+  expect(next.status).toBe('todo');
+  expect(new Date(next.due_date).getTime() - due.getTime()).toBe(7 * 86_400_000);
+
+  const all = await json<{ id: number; parent_task_id: number | null; title: string }[]>(await ayse.get(`/api/projects/${ids.project}/tasks`));
+  expect(all.filter((t) => t.parent_task_id === next.id).map((t) => t.title)).toEqual(['Rakamları topla']);
+
+  // Geri alıp tekrar bitirmek ikinci kopya açmaz
+  await json(await burak.patch(`/api/tasks/${task.id}`, { data: { status: 'todo' } }));
+  const again = await json(await burak.patch(`/api/tasks/${task.id}`, { data: { status: 'done' } }));
+  expect(again.next_task).toBeUndefined();
+  for (const id of [task.id, next.id]) await json(await ayse.delete(`/api/tasks/${id}`));
+});
+
 test('proje rolü: yönetici bir üyeyi izleyiciye düşürebilir', async () => {
   await json(await ayse.post(`/api/projects/${ids.project}/members`, { data: { user_id: ids.burak, role_id: 4 } }));
   const members = await json<{ user: { id: number }; project_role_id: number }[]>(await ayse.get(`/api/projects/${ids.project}/members`));

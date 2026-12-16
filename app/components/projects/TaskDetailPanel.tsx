@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { AlignLeft, Calendar, CheckSquare, ChevronDown, Clock, ExternalLink, Link2, MessageSquare, Plus, Tag, Trash2, User, Users, X } from 'lucide-react';
+import { AlignLeft, Calendar, Repeat, CheckSquare, ChevronDown, Clock, ExternalLink, Link2, MessageSquare, Plus, Tag, Trash2, User, Users, X } from 'lucide-react';
 import Avatar from '@/app/components/ui/Avatar';
 import { api, errorMessage } from '@/app/lib/client/api';
 import { formatDate, fromLocalInput, relativeTime, STATUS_LABELS, PRIORITY_LABELS, toLocalInput } from '@/app/lib/client/format';
@@ -11,6 +11,7 @@ import { ROLE } from '@/app/lib/roles';
 import styles from './kanban.module.css';
 import MentionInput, { type MentionPerson } from '@/app/components/ui/MentionInput';
 import { encodeMentions, splitMentions } from '@/app/lib/mentions';
+import { RECURRENCE_LABELS } from '@/app/lib/recurrence';
 
 interface Props {
   task: Task;
@@ -402,6 +403,25 @@ export default function TaskDetailPanel(props: Props) {
                   ))}
                 </select>
               </div>
+              {task.parent_task_id === null && (
+                <div className={styles.metaItem}>
+                  <span className={styles.metaLabel}>
+                    <Repeat size={14} /> Tekrar
+                  </span>
+                  <select
+                    className="select select-sm"
+                    value={task.recurrence ?? ''}
+                    disabled={!canEdit}
+                    onChange={(e) => patch({ recurrence: e.target.value || null })}
+                    title="Tamamlanınca bir sonraki kopyası açılır"
+                  >
+                    <option value="">Tekrarlamaz</option>
+                    {Object.entries(RECURRENCE_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className={styles.metaItem}>
                 <span className={styles.metaLabel}>
                   <Calendar size={14} /> Son tarih

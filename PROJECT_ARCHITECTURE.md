@@ -33,6 +33,7 @@ Bu belge, projede çalışacak kişi ve yapay zekâ ajanları için kısa bir yo
 - Yerleşim simetrik: üst menüde 3 bağlantı, ortada logo, 3 bağlantı; sayfalar `PageHero` bandıyla ortalanmış serif başlıkla açılır, içerik `overlap` ile bandın üstüne biner. Izgaralar sabit genişlikli kolonlarla ortalanır.
 - Bant üstündeki sekmeler global `.hero-tabs` (aria-selected ile). Çini deseni `public/brand/pattern.svg`, düşük opaklıkla.
 - Düğmeler hap biçiminde; birincil lal, bant üstünde altın.
+- Pano sırası `Task.position` (boşsa sonda); kart sütun içinde `@dnd-kit/sortable` ile sıralanır, `PUT /api/projects/[id]/tasks/order` sütunun tüm sırasını yazar. Filtre açıkken yalnızca durum değişir. Durum değişince `position` sıfırlanır.
 - Kanban kartında alt görev sayacı bir düğmedir: ok listeyi kartın içinde küçük satırlarla açar; satıra tıklamak alt görevi açar.
 - Proje sayfası istisnadır: `PageHero` yerine solda lal panel (`ProjectSidebar`: ad, ilerleme halkası, durum dağılımı, tüm eylemler; daraltılabilir, telefonda üstte kısa şerit). Sağda Pano / Liste / Zaman görünümleri (`TaskViews.tsx`), seçim `localStorage`'da.
 - Hareket: geçişler 150–320 ms, yalnızca `transform`/`opacity`; düğmeler basınca küçülür, sayfa içeriği girişte hafifçe yükselir (`main-layout.module.css`). `prefers-reduced-motion` globals.css'te hepsini kapatır.

@@ -205,6 +205,7 @@ model Task {
   due_date       DateTime?
   started_at     DateTime?
   completed_at   DateTime?
+  position       Float?    // sütun içi elle sıralama; boşsa sona, oluşturulma sırasıyla
   created_by     Int
   created_at     DateTime  @default(now())
   updated_at     DateTime? @updatedAt

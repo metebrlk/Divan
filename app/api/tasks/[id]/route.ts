@@ -41,6 +41,7 @@ export const PATCH = authed<Params>(async (request, { session, params }) => {
     data.status = newStatus;
     if (newStatus === 'in_progress' && !task.started_at) data.started_at = new Date();
     data.completed_at = newStatus === 'done' ? new Date() : null;
+    data.position = null; // yeni sütunda sona düşer; pano ardından sırayı ayrıca kaydeder
   }
 
   let addedAssignees: number[] = [];

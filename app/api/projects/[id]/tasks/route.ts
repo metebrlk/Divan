@@ -13,7 +13,7 @@ export const GET = authed<Params>(async (_request, { session, params }) => {
   return prisma.task.findMany({
     where: { project_id: projectId, deleted_at: null },
     include: taskInclude,
-    orderBy: { created_at: 'asc' },
+    orderBy: [{ position: { sort: 'asc', nulls: 'last' } }, { created_at: 'asc' }],
   });
 });
 

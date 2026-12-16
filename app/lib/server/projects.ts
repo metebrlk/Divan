@@ -44,6 +44,14 @@ export const taskInclude = {
     orderBy: { created_at: 'desc' as const },
   },
   _count: { select: { comments: true } },
+  blocked_by: {
+    where: { depends_on: { deleted_at: null } },
+    select: { depends_on: { select: { id: true, title: true, status: true } } },
+  },
+  blocking: {
+    where: { task: { deleted_at: null } },
+    select: { task: { select: { id: true, title: true, status: true } } },
+  },
 };
 
 export async function logActivity(projectId: number, userId: number | null, action: string, details: string) {

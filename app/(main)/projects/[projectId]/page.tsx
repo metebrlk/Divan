@@ -171,6 +171,16 @@ function ProjectBoard() {
     return map;
   }, [tasks]);
 
+  // Önündeki görevlerden biri bitmemiş olanlar (durumlar canlı listeden okunur)
+  const blockedIds = useMemo(() => {
+    const status = new Map(tasks.map((t) => [t.id, t.status]));
+    return new Set(
+      tasks
+        .filter((t) => t.status !== 'done' && t.blocked_by?.some((b) => (status.get(b.depends_on.id) ?? b.depends_on.status) !== 'done'))
+        .map((t) => t.id),
+    );
+  }, [tasks]);
+
   const filtered = useMemo(
     () => filterTasks(topLevel, filters, { userId: user?.id, subtasksOf: (t) => subtasksByParent.get(t.id) }),
     [topLevel, filters, subtasksByParent, user?.id],
@@ -308,6 +318,7 @@ function ProjectBoard() {
     },
     onOpen: (t: Task) => setSelectedId(t.id),
     onMove: moveTask,
+    blockedIds,
   };
   const canReorder = can(access, 'task.update') && !filtersActive;
 
@@ -421,6 +432,7 @@ function ProjectBoard() {
           members={members}
           teams={teams}
           labels={labels}
+          projectTasks={topLevel}
           onLabelsChange={setLabels}
           onTaskChange={upsertTask}
           onTaskCreated={upsertTask}

@@ -16,7 +16,7 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CheckSquare, ChevronDown, Repeat, Circle, CircleCheck, MessageSquare, Plus, Users } from 'lucide-react';
+import { CheckSquare, ChevronDown, Lock, Repeat, Circle, CircleCheck, MessageSquare, Plus, Users } from 'lucide-react';
 import Avatar from '@/app/components/ui/Avatar';
 import { formatDate, isOverdue, PRIORITY_LABELS } from '@/app/lib/client/format';
 import type { Task } from '@/app/lib/client/types';
@@ -44,10 +44,11 @@ interface BoardProps {
   onMove: (task: Task, status: string) => void;
   /** Verilirse kartlar sütun içinde de sıralanabilir (filtre açıkken verilmez: gizli görevler sırayı bozar). */
   onReorder?: (task: Task, status: string, ids: number[]) => void;
+  blockedIds?: Set<number>;
 }
 
 /** Durum sütunlarından oluşan sürükle-bırak pano: sütunlar arası durum değişikliği ve sütun içi sıralama. */
-export default function KanbanBoard({ tasks, subtasksByParent, canAdd, canMove, onAdd, onOpen, onMove, onReorder }: BoardProps) {
+export default function KanbanBoard({ tasks, subtasksByParent, canAdd, canMove, onAdd, onOpen, onMove, onReorder, blockedIds }: BoardProps) {
   const [dragging, setDragging] = useState<Task | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -82,6 +83,7 @@ export default function KanbanBoard({ tasks, subtasksByParent, canAdd, canMove, 
                       task={task}
                       subtasks={subtasksByParent.get(task.id)}
                       disabled={!canMove(task)}
+                      blocked={blockedIds?.has(task.id)}
                       onOpen={onOpen}
                     />
                   ))}
@@ -139,11 +141,13 @@ function DraggableCard({
   task,
   subtasks,
   disabled,
+  blocked,
   onOpen,
 }: {
   task: Task;
   subtasks?: Task[];
   disabled: boolean;
+  blocked?: boolean;
   onOpen: (task: Task) => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging, transform, transition } = useSortable({
@@ -162,7 +166,7 @@ function DraggableCard({
         listeners?.onKeyDown?.(e);
       }}
     >
-      <TaskCard task={task} subtasks={subtasks} static={disabled} onOpen={onOpen} />
+      <TaskCard task={task} subtasks={subtasks} static={disabled} blocked={blocked} onOpen={onOpen} />
     </div>
   );
 }
@@ -172,12 +176,14 @@ export function TaskCard({
   subtasks,
   dragging,
   static: isStatic,
+  blocked,
   onOpen,
 }: {
   task: Task;
   subtasks?: Task[];
   dragging?: boolean;
   static?: boolean;
+  blocked?: boolean;
   onOpen?: (task: Task) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -203,6 +209,11 @@ export function TaskCard({
           <span className={styles.taskPriority}>{PRIORITY_LABELS[task.priority ?? 'medium']}</span>
           {task.due_date && (
             <span className={`${styles.taskDue} ${overdue ? styles.taskDueOverdue : ''}`}>{formatDate(task.due_date)}</span>
+          )}
+          {blocked && (
+            <span className={`${styles.taskComments} ${styles.taskBlocked}`} title="Önündeki görevler bitmeden başlayamaz">
+              <Lock size={12} /> Bekliyor
+            </span>
           )}
           {task.recurrence && (
             <span className={styles.taskComments} title={RECURRENCE_LABELS[task.recurrence as keyof typeof RECURRENCE_LABELS]} aria-label="Tekrarlayan görev">

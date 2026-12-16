@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { AlignLeft, Calendar, Repeat, CheckSquare, ChevronDown, Clock, ExternalLink, Link2, MessageSquare, Plus, Tag, Trash2, User, Users, X } from 'lucide-react';
+import { AlignLeft, Calendar, CheckSquare, ChevronDown, CircleCheck, Clock, ExternalLink, GitBranch, Hourglass, Link2, Lock, MessageSquare, Plus, Repeat, Tag, Trash2, User, Users, X } from 'lucide-react';
 import Avatar from '@/app/components/ui/Avatar';
 import { api, errorMessage } from '@/app/lib/client/api';
 import { formatDate, fromLocalInput, relativeTime, STATUS_LABELS, PRIORITY_LABELS, toLocalInput } from '@/app/lib/client/format';
@@ -21,6 +21,8 @@ interface Props {
   members: ProjectMember[];
   teams: ProjectTeam[];
   labels: Label[];
+  /** Projedeki üst düzey görevler: bağımlılık seçimi ve canlı durum için */
+  projectTasks: Task[];
   onLabelsChange: (labels: Label[]) => void;
   onTaskChange: (task: Task) => void;
   onTaskCreated: (task: Task) => void;
@@ -81,6 +83,33 @@ export default function TaskDetailPanel(props: Props) {
   const patch = async (data: Record<string, unknown>) => {
     try {
       onTaskChange(await api.patch<Task>(`/api/tasks/${task.id}`, data));
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
+
+  // Bağımlılıklar: durumlar projedeki canlı listeden okunur (sunucudaki kopya eski kalabilir)
+  const { projectTasks } = props;
+  const liveStatus = (id: number, fallback: string) => projectTasks.find((t) => t.id === id)?.status ?? fallback;
+  const blockers = (task.blocked_by ?? []).map(({ depends_on: d }) => ({ ...d, status: liveStatus(d.id, d.status) }));
+  const waiting = projectTasks.length
+    ? projectTasks.filter((t) => t.blocked_by?.some((b) => b.depends_on.id === task.id))
+    : (task.blocking ?? []).map(({ task: w }) => w);
+  const dependencyChoices = projectTasks.filter((t) => t.id !== task.id && !blockers.some((b) => b.id === t.id) && !waiting.some((w) => w.id === t.id));
+  const openById = (id: number) => {
+    const t = projectTasks.find((x) => x.id === id);
+    if (t) props.onOpenTask(t);
+  };
+  const addDependency = async (dependsOnId: number) => {
+    try {
+      onTaskChange(await api.post<Task>(`/api/tasks/${task.id}/dependencies`, { depends_on_id: dependsOnId }));
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
+  const removeDependency = async (dependsOnId: number) => {
+    try {
+      onTaskChange(await api.delete<Task>(`/api/tasks/${task.id}/dependencies?depends_on_id=${dependsOnId}`));
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -305,6 +334,53 @@ export default function TaskDetailPanel(props: Props) {
                     </form>
                   )}
                   </div>
+                </section>
+              )}
+
+              {task.parent_task_id === null && (canEdit || blockers.length > 0 || waiting.length > 0) && (
+                <section className={styles.detailSection}>
+                  <h4>
+                    <GitBranch size={15} /> Bağımlılıklar
+                  </h4>
+                  {blockers.length > 0 && (
+                    <div className={styles.depGroup}>
+                      <small>Önce bitmesi gerekenler</small>
+                      {blockers.map((b) => (
+                        <div key={b.id} className={`${styles.depItem} ${b.status === 'done' ? styles.depDone : styles.depOpen}`}>
+                          <button onClick={() => openById(b.id)}>
+                            {b.status === 'done' ? <CircleCheck size={14} /> : <Lock size={14} />}
+                            <span>{b.title}</span>
+                          </button>
+                          {canEdit && (
+                            <button className="btn btn-ghost btn-sm" onClick={() => removeDependency(b.id)} aria-label={`"${b.title}" bağımlılığını kaldır`}>
+                              <X size={14} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {waiting.length > 0 && (
+                    <div className={styles.depGroup}>
+                      <small>Bunu bekleyenler</small>
+                      {waiting.map((w) => (
+                        <div key={w.id} className={styles.depItem}>
+                          <button onClick={() => openById(w.id)}>
+                            <Hourglass size={14} />
+                            <span>{w.title}</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {canEdit && dependencyChoices.length > 0 && (
+                    <select className="select select-sm" value="" onChange={(e) => e.target.value && addDependency(Number(e.target.value))} aria-label="Bağımlılık ekle">
+                      <option value="">+ Önce bitmesi gereken görev ekle…</option>
+                      {dependencyChoices.map((t) => (
+                        <option key={t.id} value={t.id}>{t.title}</option>
+                      ))}
+                    </select>
+                  )}
                 </section>
               )}
 

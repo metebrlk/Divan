@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { CheckSquare, ChevronDown, MessageSquare, Plus } from 'lucide-react';
+import { CheckSquare, ChevronDown, MessageSquare, Plus, Lock } from 'lucide-react';
 import Avatar from '@/app/components/ui/Avatar';
 import { formatDate, isOverdue, PRIORITY_LABELS, STATUS_LABELS } from '@/app/lib/client/format';
 import type { Task } from '@/app/lib/client/types';
@@ -16,6 +16,8 @@ interface ViewProps {
   onAdd: (status: string) => void;
   onOpen: (task: Task) => void;
   onMove: (task: Task, status: string) => void;
+  /** Önündeki görevler bitmediği için başlayamayanlar */
+  blockedIds?: Set<number>;
 }
 
 /** Satırın kendisine tıklamak görevi açar; durum seçicisi tıklamayı yutmalı. */
@@ -41,7 +43,8 @@ function StatusPill({ task, canMove, onMove }: { task: Task; canMove: boolean; o
   );
 }
 
-function Row({ task, index, subtasks, canMove, onOpen, onMove, showDate = true }: {
+function Row({ task, index, subtasks, canMove, onOpen, onMove, showDate = true, blocked }: {
+  blocked?: boolean;
   task: Task;
   index: number;
   subtasks?: Task[];
@@ -75,6 +78,11 @@ function Row({ task, index, subtasks, canMove, onOpen, onMove, showDate = true }
       </div>
       <span className={styles.rowMeta}>
         <span className={styles.rowPrio}>{PRIORITY_LABELS[task.priority ?? 'medium']}</span>
+        {blocked && (
+          <span className={`${styles.rowCount} ${styles.rowBlocked}`} title="Önündeki görevler bitmeden başlayamaz">
+            <Lock size={12} /> Bekliyor
+          </span>
+        )}
         {subtasks && subtasks.length > 0 && (
           <span className={styles.rowCount}>
             <CheckSquare size={12} /> {subDone}/{subtasks.length}
@@ -98,7 +106,7 @@ function Row({ task, index, subtasks, canMove, onOpen, onMove, showDate = true }
 }
 
 /** Durumlara göre gruplanmış, katlanabilir defter görünümü. */
-export function TaskListView({ tasks, subtasksByParent, canAdd, canMove, onAdd, onOpen, onMove }: ViewProps) {
+export function TaskListView({ tasks, subtasksByParent, canAdd, canMove, onAdd, onOpen, onMove, blockedIds }: ViewProps) {
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   return (
     <div className={styles.ledger}>
@@ -128,7 +136,7 @@ export function TaskListView({ tasks, subtasksByParent, canAdd, canMove, onAdd, 
               <div className={styles.groupInner}>
                 {list.length === 0 && <p className={styles.groupEmpty}>Bu durumda görev yok.</p>}
                 {list.map((t, i) => (
-                  <Row key={t.id} task={t} index={i} subtasks={subtasksByParent.get(t.id)} canMove={canMove(t)} onOpen={onOpen} onMove={onMove} />
+                  <Row key={t.id} task={t} index={i} subtasks={subtasksByParent.get(t.id)} canMove={canMove(t)} onOpen={onOpen} onMove={onMove} blocked={blockedIds?.has(t.id)} />
                 ))}
               </div>
             </div>
@@ -142,7 +150,7 @@ export function TaskListView({ tasks, subtasksByParent, canAdd, canMove, onAdd, 
 const DAY = 86_400_000;
 
 /** Son tarihe göre dikey zaman ipi: gecikmiş, bugün, bu hafta, sonra, tarihsiz. */
-export function TaskTimelineView({ tasks, subtasksByParent, canMove, onOpen, onMove }: ViewProps) {
+export function TaskTimelineView({ tasks, subtasksByParent, canMove, onOpen, onMove, blockedIds }: ViewProps) {
   const [showDone, setShowDone] = useState(false);
 
   const buckets = useMemo(() => {
@@ -203,7 +211,7 @@ export function TaskTimelineView({ tasks, subtasksByParent, canMove, onOpen, onM
           {g.items.map((t) => (
             <div key={t.id} className={styles.bead} style={{ '--i': Math.min(index++, 12) } as React.CSSProperties}>
               {dateBlock(t)}
-              <Row task={t} index={0} subtasks={subtasksByParent.get(t.id)} canMove={canMove(t)} onOpen={onOpen} onMove={onMove} showDate={false} />
+              <Row task={t} index={0} subtasks={subtasksByParent.get(t.id)} canMove={canMove(t)} onOpen={onOpen} onMove={onMove} showDate={false} blocked={blockedIds?.has(t.id)} />
             </div>
           ))}
         </section>
@@ -222,7 +230,7 @@ export function TaskTimelineView({ tasks, subtasksByParent, canMove, onOpen, onM
             buckets.done.map((t, i) => (
               <div key={t.id} className={styles.bead} style={{ '--i': Math.min(i, 12) } as React.CSSProperties}>
                 {dateBlock(t)}
-                <Row task={t} index={0} subtasks={subtasksByParent.get(t.id)} canMove={canMove(t)} onOpen={onOpen} onMove={onMove} showDate={false} />
+                <Row task={t} index={0} subtasks={subtasksByParent.get(t.id)} canMove={canMove(t)} onOpen={onOpen} onMove={onMove} showDate={false} blocked={blockedIds?.has(t.id)} />
               </div>
             ))}
         </section>

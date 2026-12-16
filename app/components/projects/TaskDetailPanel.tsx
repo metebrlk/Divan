@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { AlignLeft, Calendar, CheckSquare, ChevronDown, Clock, ExternalLink, Link2, MessageSquare, Plus, Tag, Trash2, User, Users, X } from 'lucide-react';
 import Avatar from '@/app/components/ui/Avatar';
@@ -9,6 +9,8 @@ import { formatDate, fromLocalInput, relativeTime, STATUS_LABELS, PRIORITY_LABEL
 import { can, type Access, type Attachment, type Label, type ProjectMember, type ProjectTeam, type Task } from '@/app/lib/client/types';
 import { ROLE } from '@/app/lib/roles';
 import styles from './kanban.module.css';
+import MentionInput, { type MentionPerson } from '@/app/components/ui/MentionInput';
+import { encodeMentions, splitMentions } from '@/app/lib/mentions';
 
 interface Props {
   task: Task;
@@ -49,6 +51,11 @@ export default function TaskDetailPanel(props: Props) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [link, setLink] = useState('');
   const [comment, setComment] = useState('');
+  const [mentioned, setMentioned] = useState<MentionPerson[]>([]);
+  const mentionable = useMemo(
+    () => members.filter((m) => m.user.id !== currentUserId).map((m) => ({ id: m.user.id, name: m.user.name })),
+    [members, currentUserId],
+  );
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [subtasksOpen, setSubtasksOpen] = useState(true);
   const subtasksDone = subtasks.filter((s) => s.status === 'done').length;
@@ -145,8 +152,9 @@ export default function TaskDetailPanel(props: Props) {
     if (!comment.trim()) return;
     setBusy(true);
     try {
-      await api.post(`/api/tasks/${task.id}/comments`, { content: comment.trim() });
+      await api.post(`/api/tasks/${task.id}/comments`, { content: encodeMentions(comment.trim(), mentioned) });
       setComment('');
+      setMentioned([]);
       await refresh();
     } catch (err) {
       toast.error(errorMessage(err));
@@ -334,7 +342,15 @@ export default function TaskDetailPanel(props: Props) {
                 </h4>
                 {can(access, 'comment.create') && (
                   <form onSubmit={addComment} className={styles.commentInput}>
-                    <input className="input" placeholder="Yorum yaz…" maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} />
+                    <MentionInput
+                      value={comment}
+                      onChange={setComment}
+                      onMention={(p) => setMentioned((list) => [...list, p])}
+                      people={mentionable}
+                      placeholder="Yorum yaz… (@ ile kişi an)"
+                      maxLength={2000}
+                      ariaLabel="Yorum"
+                    />
                     <button className="btn btn-primary" disabled={busy || !comment.trim()}>Gönder</button>
                   </form>
                 )}
@@ -347,7 +363,15 @@ export default function TaskDetailPanel(props: Props) {
                           <span className={styles.commentUser}>{c.user.name}</span>
                           <span className={styles.commentTime}>{relativeTime(c.created_at)}</span>
                         </div>
-                        <p className={styles.commentText}>{c.content}</p>
+                        <p className={styles.commentText}>
+                          {splitMentions(c.content).map((seg, i) =>
+                            'mention' in seg ? (
+                              <span key={i} className={`${styles.mention} ${seg.userId === currentUserId ? styles.mentionMe : ''}`}>@{seg.mention}</span>
+                            ) : (
+                              seg.text
+                            ),
+                          )}
+                        </p>
                       </div>
                     </div>
                   ))}

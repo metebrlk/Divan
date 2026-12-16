@@ -1,4 +1,4 @@
-import { AlarmClock, AlertTriangle, Bell, CalendarDays, ClipboardList, DoorOpen, Mail, MessageSquare, ShieldCheck, UserPlus, type LucideIcon } from 'lucide-react';
+import { AlarmClock, AlertTriangle, AtSign, Bell, CalendarDays, ClipboardList, DoorOpen, Mail, MessageSquare, ShieldCheck, UserPlus, type LucideIcon } from 'lucide-react';
 
 export interface AppNotification {
   id: number;
@@ -16,6 +16,7 @@ const NOTIFICATION_ICONS: Record<string, LucideIcon> = {
   task_due_soon: AlarmClock,
   task_overdue: AlertTriangle,
   task_comment: MessageSquare,
+  task_mention: AtSign,
   meeting_invite: CalendarDays,
   team_invite: Mail,
   team_assigned: ShieldCheck,

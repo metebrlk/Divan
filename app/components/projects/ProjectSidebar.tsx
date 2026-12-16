@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import Avatar from '@/app/components/ui/Avatar';
 import { isOverdue } from '@/app/lib/client/format';
+import { formatDays, projectTempo } from '@/app/lib/client/project-stats';
 import { can, type ProjectDetail, type ProjectMember, type Task } from '@/app/lib/client/types';
 import { COLUMNS } from './KanbanBoard';
 import styles from './project-page.module.css';
@@ -40,6 +42,9 @@ export default function ProjectSidebar({ project, tasks, members, collapsed, onT
   const done = tasks.filter((t) => t.status === 'done').length;
   const overdue = tasks.filter(isOverdue).length;
   const pct = total ? Math.round((done / total) * 100) : 0;
+
+  const tempo = useMemo(() => projectTempo(tasks), [tasks]);
+  const maxWeek = Math.max(...tempo.weeks.map((w) => w.count));
 
   const R = 34;
   const C = 2 * Math.PI * R;
@@ -116,6 +121,37 @@ export default function ProjectSidebar({ project, tasks, members, collapsed, onT
             ))}
           </ul>
         </div>
+
+        {tempo.avgDays !== null || tempo.weeks.some((w) => w.count) ? (
+          <div className={styles.tempo}>
+            <div className={styles.tempoHead}>
+              <span>Tempo</span>
+              <small>son 6 hafta</small>
+            </div>
+            <div className={styles.tempoBars} role="img" aria-label={`Haftalık tamamlanan: ${tempo.weeks.map((w) => w.count).join(', ')}`}>
+              {tempo.weeks.map((w, i) => (
+                <span
+                  key={i}
+                  className={i === tempo.weeks.length - 1 ? styles.tempoNow : undefined}
+                  title={`${w.start.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} haftası: ${w.count} görev`}
+                >
+                  <i style={{ height: `${w.count && maxWeek ? Math.max(12, (w.count / maxWeek) * 100) : 0}%` }} />
+                  <b>{w.count || ''}</b>
+                </span>
+              ))}
+            </div>
+            <dl className={styles.tempoStats}>
+              <div>
+                <dt>Bu hafta</dt>
+                <dd>{tempo.thisWeek} bitti</dd>
+              </div>
+              <div>
+                <dt>Ort. bitirme</dt>
+                <dd>{tempo.avgDays === null ? '—' : formatDays(tempo.avgDays)}</dd>
+              </div>
+            </dl>
+          </div>
+        ) : null}
 
         <div className={styles.actionsRow}>
         {can(access, 'task.create') && (

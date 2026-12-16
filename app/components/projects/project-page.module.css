@@ -295,6 +295,102 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Tempo: haftalık tamamlanan görev çubukları */
+.tempo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tempoHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--band-text);
+}
+
+.tempoHead small {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 620;
+  color: var(--band-text-muted);
+}
+
+.tempoBars {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  height: 64px;
+}
+
+.tempoBars span {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.tempoBars i {
+  width: 100%;
+  border-radius: 4px;
+  background: rgba(212, 163, 58, 0.55);
+  transform-origin: bottom;
+  animation: barGrow 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.tempoBars .tempoNow i {
+  background: var(--honey);
+}
+
+.tempoBars b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 780;
+  color: var(--band-deep, #3a0d16);
+  font-variant-numeric: tabular-nums;
+}
+
+.tempoStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+
+.tempoStats div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tempoStats dt {
+  font-size: 0.72rem;
+  color: var(--band-text-muted);
+}
+
+.tempoStats dd {
+  margin: 0;
+  font-weight: 780;
+  color: var(--band-text);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes barGrow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
 /* Birincil eylemler */
 .primary {
   display: flex;
@@ -441,6 +537,7 @@
   .sideCollapsed .sideLabel,
   .sideCollapsed .sideHead,
   .sideCollapsed .progressText,
+  .sideCollapsed .tempo,
   .sideCollapsed .dist {
     display: none;
   }
@@ -1218,6 +1315,7 @@ select.statusPill option {
   .chips,
   .desc,
   .dist,
+  .tempo,
   .people,
   .progressText {
     display: none;

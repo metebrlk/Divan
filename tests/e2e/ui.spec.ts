@@ -51,7 +51,7 @@ test('proje panosu: görev aç, yorum yaz, durum değiştir, yeni görev', async
   await panel.getByPlaceholder('Yorum yaz…').fill('E2E yorumu');
   await panel.getByRole('button', { name: 'Gönder' }).click();
   await expect(panel.getByText('E2E yorumu')).toBeVisible();
-  await panel.locator('select').first().selectOption('review');
+  await panel.getByRole('combobox', { name: 'Durum' }).selectOption('review');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 

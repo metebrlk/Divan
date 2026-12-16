@@ -143,6 +143,21 @@ test('yapay zekâ görev planı: anahtar yoksa kapalı, onaylanan plan yetkiye g
   for (const t of [parent, second]) await json(await ayse.delete(`/api/tasks/${t.id}`));
 });
 
+test('yorumda bahsetme: yalnızca projeyi görenlere bildirim gider', async () => {
+  const task = await json(await ayse.post(`/api/projects/${ids.project}/tasks`, { data: { title: 'Bahsetme denemesi' } }), 201);
+  const content = `@[Burak Test](${ids.burak}) ve @[Cem Test](${ids.cem}) bakar mısınız? @[Biri](999999)`;
+  const comment = await json(await ayse.post(`/api/tasks/${task.id}/comments`, { data: { content } }), 201);
+  expect(comment.content).toBe(content);
+
+  type Note = { type: string; related_entity_id: number };
+  const mentions = async (c: APIRequestContext) =>
+    (await json<Note[]>(await c.get('/api/notifications'))).filter((n) => n.type === 'task_mention' && n.related_entity_id === task.id);
+  expect(await mentions(burak)).toHaveLength(1);
+  expect(await mentions(cem)).toHaveLength(1);
+  expect(await mentions(outsider)).toHaveLength(0);
+  await json(await ayse.delete(`/api/tasks/${task.id}`));
+});
+
 test('pano sırası: üye sütunu sıralar, izleyici sıralayamaz, yabancı liste reddedilir', async () => {
   const make = async (title: string) => (await json(await burak.post(`/api/projects/${ids.project}/tasks`, { data: { title } }), 201)).id as number;
   const [a, b, c] = [await make('Sıra A'), await make('Sıra B'), await make('Sıra C')];

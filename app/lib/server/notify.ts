@@ -6,6 +6,7 @@ export type NotificationType =
   | 'task_due_soon'
   | 'task_overdue'
   | 'task_comment'
+  | 'task_mention'
   | 'meeting_invite'
   | 'team_invite'
   | 'team_assigned'

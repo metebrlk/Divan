@@ -1098,3 +1098,18 @@ input.detailTitle:focus {
   .aiLong { display: none; }
   .aiShort { display: inline; }
 }
+
+/* Yorumda @bahsetme rozeti */
+.mention {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--garnet);
+  font-weight: 700;
+}
+
+.mentionMe {
+  background: var(--deep-garnet);
+  color: #fff;
+}

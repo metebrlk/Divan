@@ -7,18 +7,24 @@ import {
   PointerSensor,
   TouchSensor,
   KeyboardSensor,
-  useDraggable,
+  closestCorners,
   useDroppable,
   useSensor,
   useSensors,
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { CheckSquare, ChevronDown, Circle, CircleCheck, MessageSquare, Plus, Users } from 'lucide-react';
 import Avatar from '@/app/components/ui/Avatar';
 import { formatDate, isOverdue, PRIORITY_LABELS } from '@/app/lib/client/format';
 import type { Task } from '@/app/lib/client/types';
+import { planDrop } from '@/app/lib/client/task-order';
 import styles from './kanban.module.css';
+
+// Sıralama kapalıyken kartlar sürükleme sırasında yer değiştirmiş gibi kaymasın
+const noShift = () => null;
 
 export const COLUMNS = [
   { status: 'todo', name: 'Yapılacak', color: 'var(--deep-slate)' },
@@ -35,42 +41,50 @@ interface BoardProps {
   onAdd: (status: string) => void;
   onOpen: (task: Task) => void;
   onMove: (task: Task, status: string) => void;
+  /** Verilirse kartlar sütun içinde de sıralanabilir (filtre açıkken verilmez: gizli görevler sırayı bozar). */
+  onReorder?: (task: Task, status: string, ids: number[]) => void;
 }
 
-/** Durum sütunlarından oluşan sürükle-bırak pano. Sürükleme yalnızca sütunlar arası durum değişikliğidir. */
-export default function KanbanBoard({ tasks, subtasksByParent, canAdd, canMove, onAdd, onOpen, onMove }: BoardProps) {
+/** Durum sütunlarından oluşan sürükle-bırak pano: sütunlar arası durum değişikliği ve sütun içi sıralama. */
+export default function KanbanBoard({ tasks, subtasksByParent, canAdd, canMove, onAdd, onOpen, onMove, onReorder }: BoardProps) {
   const [dragging, setDragging] = useState<Task | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
   const onDragStart = (e: DragStartEvent) => setDragging(tasks.find((t) => t.id === e.active.id) ?? null);
   const onDragEnd = (e: DragEndEvent) => {
     setDragging(null);
     const task = tasks.find((t) => t.id === e.active.id);
-    const status = e.over?.id as string | undefined;
-    if (task && status && status !== task.status) onMove(task, status);
+    if (!task || !e.over) return;
+    const overId = e.over.id;
+    const plan = planDrop(tasks, task.id, typeof overId === 'number' ? { task: overId } : { column: String(overId) });
+    if (!plan) return;
+    if (onReorder) onReorder(task, plan.status, plan.ids);
+    else if (plan.status !== task.status) onMove(task, plan.status);
   };
 
   return (
     <div className={styles.boardContainer}>
-      <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
+      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
         <div className={styles.board}>
           {COLUMNS.map((col) => {
             const colTasks = tasks.filter((t) => t.status === col.status);
             return (
               <Column key={col.status} id={col.status} name={col.name} color={col.color} count={colTasks.length} canAdd={canAdd} onAdd={onAdd}>
-                {colTasks.map((task) => (
-                  <DraggableCard
-                    key={task.id}
-                    task={task}
-                    subtasks={subtasksByParent.get(task.id)}
-                    disabled={!canMove(task)}
-                    onOpen={onOpen}
-                  />
-                ))}
+                <SortableContext items={colTasks.map((t) => t.id)} strategy={onReorder ? verticalListSortingStrategy : noShift}>
+                  {colTasks.map((task) => (
+                    <DraggableCard
+                      key={task.id}
+                      task={task}
+                      subtasks={subtasksByParent.get(task.id)}
+                      disabled={!canMove(task)}
+                      onOpen={onOpen}
+                    />
+                  ))}
+                </SortableContext>
               </Column>
             );
           })}
@@ -131,13 +145,16 @@ function DraggableCard({
   disabled: boolean;
   onOpen: (task: Task) => void;
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, disabled });
+  const { attributes, listeners, setNodeRef, isDragging, transform, transition } = useSortable({
+    id: task.id,
+    disabled: disabled ? { draggable: true, droppable: false } : false,
+  });
   return (
     <div
       ref={setNodeRef}
       {...attributes}
       {...listeners}
-      style={{ opacity: isDragging ? 0.35 : 1 }}
+      style={{ opacity: isDragging ? 0.35 : 1, transform: CSS.Translate.toString(transform), transition }}
       onClick={() => onOpen(task)}
       onKeyDown={(e) => {
         if (e.key === 'Enter') onOpen(task);

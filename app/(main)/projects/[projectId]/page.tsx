@@ -26,6 +26,7 @@ import { useCurrentUser } from '@/app/lib/client/user';
 import { PRIORITY_LABELS } from '@/app/lib/client/format';
 import { can, type Label, type ProjectDetail, type ProjectMember, type ProjectTeam, type RoleInfo, type Task } from '@/app/lib/client/types';
 import { activeFilterCount, DUE_LABELS, EMPTY_FILTERS, filtersFromParams, filtersToSearch, filterTasks, type TaskFilters } from '@/app/lib/client/task-filter';
+import { byPosition } from '@/app/lib/client/task-order';
 import { projectUrls } from '@/app/lib/client/project-urls';
 import { SYSTEM_ROLES } from '@/app/lib/roles';
 import page from '@/app/components/projects/project-page.module.css';
@@ -142,7 +143,7 @@ function ProjectBoard() {
     if (id) setSelectedId(id);
   }, [searchParams]);
 
-  const topLevel = useMemo(() => tasks.filter((t) => t.parent_task_id === null), [tasks]);
+  const topLevel = useMemo(() => tasks.filter((t) => t.parent_task_id === null).sort(byPosition), [tasks]);
 
   const subtasksByParent = useMemo(() => {
     const map = new Map<number, Task[]>();
@@ -218,6 +219,25 @@ function ProjectBoard() {
     }
   };
 
+  // Sütun içi sıralama: yeni sıra hemen çizilir, durum değiştiyse önce o kaydedilir.
+  const reorderTask = async (task: Task, status: string, ids: number[]) => {
+    const snapshot = tasks;
+    const pos = new Map(ids.map((id, i) => [id, i]));
+    setTasks((prev) =>
+      prev.map((t) => (pos.has(t.id) ? { ...t, position: pos.get(t.id)!, ...(t.id === task.id ? { status } : {}) } : t)),
+    );
+    try {
+      if (status !== task.status) {
+        const saved = await api.patch<Task>(`/api/tasks/${task.id}`, { status });
+        setTasks((prev) => prev.map((t) => (t.id === saved.id ? { ...saved, position: pos.get(t.id)! } : t)));
+      }
+      await api.put(`/api/projects/${projectId}/tasks/order`, { status, ids });
+    } catch (err) {
+      setTasks(snapshot);
+      toast.error(errorMessage(err));
+    }
+  };
+
   const deleteTask = async (task: Task) => {
     const ok = await confirm({
       title: 'Görevi sil',
@@ -268,6 +288,7 @@ function ProjectBoard() {
     onOpen: (t: Task) => setSelectedId(t.id),
     onMove: moveTask,
   };
+  const canReorder = can(access, 'task.update') && !filtersActive;
 
   const viewIndex = VIEWS.findIndex((v) => v.id === view);
 
@@ -363,7 +384,7 @@ function ProjectBoard() {
           </div>
 
           <div key={view} className={page.viewStage}>
-            {view === 'board' && <KanbanBoard {...viewProps} />}
+            {view === 'board' && <KanbanBoard {...viewProps} onReorder={canReorder ? reorderTask : undefined} />}
             {view === 'list' && <TaskListView {...viewProps} />}
             {view === 'timeline' && <TaskTimelineView {...viewProps} />}
           </div>

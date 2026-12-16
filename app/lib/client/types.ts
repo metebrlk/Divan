@@ -73,6 +73,7 @@ export interface Task {
   due_date: string | null;
   started_at: string | null;
   completed_at: string | null;
+  position: number | null;
   created_at: string;
   created_by: number;
   creator: UserSummary;

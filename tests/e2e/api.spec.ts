@@ -143,6 +143,28 @@ test('yapay zekâ görev planı: anahtar yoksa kapalı, onaylanan plan yetkiye g
   for (const t of [parent, second]) await json(await ayse.delete(`/api/tasks/${t.id}`));
 });
 
+test('pano sırası: üye sütunu sıralar, izleyici sıralayamaz, yabancı liste reddedilir', async () => {
+  const make = async (title: string) => (await json(await burak.post(`/api/projects/${ids.project}/tasks`, { data: { title } }), 201)).id as number;
+  const [a, b, c] = [await make('Sıra A'), await make('Sıra B'), await make('Sıra C')];
+  const url = `/api/projects/${ids.project}/tasks/order`;
+
+  expect((await cem.put(url, { data: { status: 'todo', ids: [c, a, b] } })).status()).toBe(403);
+  expect((await outsider.put(url, { data: { status: 'todo', ids: [c, a, b] } })).status()).toBe(404);
+  // Başka sütundaki ya da başka projedeki görev listeye karışamaz
+  expect((await burak.put(url, { data: { status: 'done', ids: [c, a, b] } })).status()).toBe(400);
+  expect((await burak.put(url, { data: { status: 'todo', ids: [c, a, 999999] } })).status()).toBe(400);
+
+  await json(await burak.put(url, { data: { status: 'todo', ids: [c, a, b] } }));
+  const list = await json<{ id: number }[]>(await burak.get(`/api/projects/${ids.project}/tasks`));
+  const order = list.map((t) => t.id).filter((id) => [a, b, c].includes(id));
+  expect(order).toEqual([c, a, b]);
+
+  // Durum değişince eski sıra silinir (yeni sütunda sona düşer)
+  const moved = await json(await burak.patch(`/api/tasks/${c}`, { data: { status: 'review' } }));
+  expect(moved.position).toBeNull();
+  for (const id of [a, b, c]) await json(await ayse.delete(`/api/tasks/${id}`));
+});
+
 test('proje rolü: yönetici bir üyeyi izleyiciye düşürebilir', async () => {
   await json(await ayse.post(`/api/projects/${ids.project}/members`, { data: { user_id: ids.burak, role_id: 4 } }));
   const members = await json<{ user: { id: number }; project_role_id: number }[]>(await ayse.get(`/api/projects/${ids.project}/members`));
